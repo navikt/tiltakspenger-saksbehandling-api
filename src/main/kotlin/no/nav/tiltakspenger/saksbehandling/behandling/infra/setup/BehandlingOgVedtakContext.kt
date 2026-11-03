@@ -44,6 +44,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.delautomatiskbehan
 import no.nav.tiltakspenger.saksbehandling.behandling.service.delautomatiskbehandling.DelautomatiskStansService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.PersonService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
+import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerKlient
 import no.nav.tiltakspenger.saksbehandling.distribusjon.Dokumentdistribusjonsklient
 import no.nav.tiltakspenger.saksbehandling.infra.setup.MdcKorrelasjon
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.BrukersMeldekortRepo
@@ -88,6 +89,7 @@ open class BehandlingOgVedtakContext(
     økonomisystemÅpningstider: ØkonomisystemÅpningstider,
     oppgaveKlient: OppgaveKlient,
     tiltakspengerArenaClient: TiltakspengerArenaClient,
+    dagpengerKlient: DagpengerKlient,
     tiltaksdeltakerRepo: TiltaksdeltakerRepo,
     tiltakshistorikkRepo: TiltakshistorikkRepo,
     sakRepo: SakRepo,
@@ -182,6 +184,7 @@ open class BehandlingOgVedtakContext(
             ungSakErPåslått = !erProd,
             clock = clock,
             tiltakspengerArenaClient = tiltakspengerArenaClient,
+            dagpengerKlient = dagpengerKlient,
             tiltaksdeltakerRepo = tiltaksdeltakerRepo,
         )
     }

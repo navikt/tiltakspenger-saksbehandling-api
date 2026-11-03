@@ -104,6 +104,8 @@ spec:
           namespace: tilgangsmaskin
         - application: entra-proxy
           namespace: sikkerhetstjenesten
+        - application: dp-datadeling
+          namespace: teamdagpenger
       external:
         - host: {{ urlPdl }}
         - host: {{ urlSkjerming }}
