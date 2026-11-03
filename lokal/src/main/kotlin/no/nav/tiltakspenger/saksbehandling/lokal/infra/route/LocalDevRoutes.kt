@@ -31,7 +31,7 @@ class LokaleRuter(private val applicationContext: LocalApplicationContext) : Til
         )
         route.settDagpengeperioderDevRoute(
             sakRepo = applicationContext.sakContext.sakRepo,
-            dagpengerFakeKlient = applicationContext.dagpengerKlient,
+            dagpengerKlient = applicationContext.dagpengerKlient,
         )
     }
 }
