@@ -62,6 +62,7 @@ tasks.test {
         "ROLE_VEILEDER",
         "ROLE_UTVIKLER",
         "ROLE_TILBAKEKREVING",
+        "ROLE_STRENGT_FORTROLIG_ADRESSE",
         "ELECTOR_PATH",
         "NAIS_APP_IMAGE",
         "DB_JDBC_URL",
