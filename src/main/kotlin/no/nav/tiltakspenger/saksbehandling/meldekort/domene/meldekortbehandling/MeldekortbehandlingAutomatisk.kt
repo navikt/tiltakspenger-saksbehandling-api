@@ -81,11 +81,20 @@ data class MeldekortBehandletAutomatisk(
 
     override val beregning: Beregning get() = meldeperioder.beregning!!
 
-    val brukersMeldekort: BrukersMeldekort by lazy { meldeperioder.single().brukersMeldekort.single() }
+    /**
+     * Det nyeste av meldekortene fra bruker som behandlingen er knyttet til, og som er grunnlaget for behandlingen.
+     * De eldre var ubehandlede da behandlingen ble opprettet, og er erstattet av dette, se [harNyereUbehandletMeldekort].
+     */
+    val brukersMeldekort: BrukersMeldekort by lazy { meldeperioder.single().brukersMeldekort.last() }
 
     init {
-        require(meldeperioder.single().brukersMeldekort.size == 1) {
-            "En automatisk behandling må være knyttet til nøyaktig ett meldekort fra bruker"
+        meldeperioder.single().brukersMeldekort.let { alle ->
+            require(alle.isNotEmpty()) {
+                "En automatisk behandling må være knyttet til minst ett meldekort fra bruker"
+            }
+            require(alle.dropLast(1).all { it.mottatt <= alle.last().mottatt }) {
+                "Meldekortet fra bruker som er grunnlaget for en automatisk behandling, må være det nyeste den er knyttet til"
+            }
         }
         require(status === MeldekortbehandlingStatus.AUTOMATISK_BEHANDLET) {
             "Ugyldig status for automatisk behandling: $status"
@@ -134,6 +143,9 @@ suspend fun Sak.opprettAutomatiskMeldekortbehandling(
 
     val meldekortbehandlingId = MeldekortId.random()
 
+    // Valideringen har sikret at ingen nyere meldekort på kjeden er ubehandlet, så dette er det nyeste.
+    val eldreUbehandlede = ubehandledeBrukersMeldekort(brukersMeldekort.kjedeId).filter { it.id != brukersMeldekort.id }
+
     val tidspunkt = nå(clock)
 
     val type = if (this.meldekortbehandlinger.hentIkkeAvbrutteBehandlingerForKjede(brukersMeldekort.kjedeId).isEmpty()) {
@@ -160,10 +172,11 @@ suspend fun Sak.opprettAutomatiskMeldekortbehandling(
         sistEndret = tidspunkt,
         meldeperioder = Meldeperiodebehandlinger(
             meldeperioder = nonEmptyListOf(
-                brukersMeldekort.markerSomBehandlet(meldekortbehandlingId).tilMeldeperiodebehandling(
-                    type,
-                    meldekortbehandlingId,
-                ),
+                brukersMeldekort.tilMeldeperiodebehandling(
+                    type = type,
+                    meldekortbehandlingId = meldekortbehandlingId,
+                    erstattede = eldreUbehandlede,
+                ).markerBrukersMeldekortSomBehandlet(),
             ),
             beregning = beregning,
         ),

@@ -35,10 +35,32 @@ fun Sak.venterPåBehandling(brukersMeldekort: BrukersMeldekort): Boolean {
 
 /**
  * Om en nyere innsending for kjeden er behandlet, slik at meldekortet er erstattet av den.
- * Det skjer når den nyere innsendingen behandles automatisk, siden en automatisk behandling bare behandler sitt eget meldekort.
+ * Det skjer når meldekortet lagres etter at den nyere innsendingen er behandlet, siden behandlingen da ikke kunne knyttes til det.
  */
 private fun Sak.erErstattetAvNyereBehandlet(brukersMeldekort: BrukersMeldekort): Boolean {
     return this.brukersMeldekort.any {
         it.kjedeId == brukersMeldekort.kjedeId && it.behandlingId != null && it.mottatt > brukersMeldekort.mottatt
     }
+}
+
+/**
+ * Om et nyere meldekort fra bruker på kjeden er ubehandlet, slik at det er grunnlaget for neste behandling av kjeden i stedet for [brukersMeldekort].
+ * Bare det nyeste ubehandlede meldekortet er grunnlag for behandlingen, men alle de ubehandlede knyttes til den og regnes som behandlet når den iverksettes.
+ * Er ingen tidligere innsending i kjeden behandlet, behandles det nyeste derfor som førstegangsinnsending, også når bruker har sendt det som en korrigering.
+ * Er [brukersMeldekort] allerede erstattet av en nyere behandlet innsending, er det den som erstatter det, se [erErstattetAvNyereBehandlet].
+ */
+fun Sak.harNyereUbehandletMeldekort(brukersMeldekort: BrukersMeldekort): Boolean {
+    if (erErstattetAvNyereBehandlet(brukersMeldekort)) {
+        return false
+    }
+    return ubehandledeBrukersMeldekort(brukersMeldekort.kjedeId).any { it.mottatt > brukersMeldekort.mottatt }
+}
+
+/**
+ * De ubehandlede meldekortene fra bruker på kjeden som er eldre enn [brukersMeldekort] og fortsatt venter på automatisk behandling, sortert eldst først.
+ * De er erstattet av [brukersMeldekort], og skal ikke behandles automatisk for seg selv, se [MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT].
+ */
+fun Sak.eldreMeldekortSomVenterPåAutomatiskBehandling(brukersMeldekort: BrukersMeldekort): List<BrukersMeldekort> {
+    return ubehandledeBrukersMeldekort(brukersMeldekort.kjedeId)
+        .filter { it.id != brukersMeldekort.id && it.behandlesAutomatisk && it.mottatt <= brukersMeldekort.mottatt }
 }

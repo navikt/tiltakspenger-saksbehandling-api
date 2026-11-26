@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo
 
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -357,7 +358,8 @@ class BrukersMeldekortKoblingMigreringTest {
             tac.utbetalingContext.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
             tac.utbetalingContext.oppdaterUtbetalingsstatusJobb.oppdaterUtbetalingsstatus()
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
-            tac.hentBehandlingId(listOf(nyere.id))[nyere.id] shouldNotBe null
+            val nyereAutomatiske = tac.hentBehandlingId(listOf(nyere.id))[nyere.id].shouldNotBeNull()
+            tac.knyttKunTilGrunnlaget(nyereAutomatiske, nyere.id)
             val (_, _, manuell) = opprettOgIverksettMeldekortbehandling(tac = tac, sakId = sak.id, kjedeId = kjedeId)!!
             // Etterligner at korrigeringen kom inn mens jobben var stengt, slik at den ellers ville blitt markert til etterkontroll.
             tac.settIverksattTidspunktMellom(førsteAutomatiske.id, erstattet.id, nyere.id)
@@ -476,6 +478,31 @@ class BrukersMeldekortKoblingMigreringTest {
                     where id = :id
                     """,
                     mapOf("id" to meldekortbehandlingId.toString()),
+                ).asUpdate,
+            )
+        }
+    }
+
+    /**
+     * Før koblingene ble innført, behandlet en automatisk behandling bare meldekortet som var grunnlaget for den.
+     * Nå knyttes den også til eldre ubehandlede meldekort på kjeden, så koblingen settes tilbake slik den var.
+     */
+    private fun TestApplicationContextMedPostgres.knyttKunTilGrunnlaget(
+        meldekortbehandlingId: MeldekortId,
+        grunnlag: MeldekortId,
+    ) {
+        (sessionFactory as PostgresSessionFactory).withSession { session ->
+            session.run(
+                queryOf(
+                    """
+                    update meldekortbehandling
+                    set meldeperioder = (
+                        select jsonb_agg(meldeperiode || jsonb_build_object('brukersMeldekortIder', jsonb_build_array(:grunnlag)) order by ordinalitet)
+                        from jsonb_array_elements(meldeperioder) with ordinality as t(meldeperiode, ordinalitet)
+                    )
+                    where id = :id
+                    """,
+                    mapOf("id" to meldekortbehandlingId.toString(), "grunnlag" to grunnlag.toString()),
                 ).asUpdate,
             )
         }

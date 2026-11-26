@@ -1601,23 +1601,241 @@ class AutomatiskMeldekortbehandlingJobbTest {
                     meldeperiode = kjede.hentSisteMeldeperiode(),
                     mottatt = nå(clock),
                 )
+                brukersMeldekortRepo.lagre(korrigertMeldekort)
+                service.behandleBrukersMeldekort(clock)
+
+                brukersMeldekortRepo.hentForMeldekortId(korrigertMeldekort.id)!!
+                    .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.TIDLIGERE_BEHANDLET_MANUELT
+
                 // Nyere innsending sjekkes før om tidligere behandlinger var manuelle.
+                // Den eldre korrigeringen lagres først nå, ellers ville den blitt erstattet av den nyere.
                 val eldreKorrigering = ObjectMother.brukersMeldekort(
                     behandlesAutomatisk = true,
                     sakId = sak.id,
                     meldeperiode = kjede.hentSisteMeldeperiode(),
                     mottatt = førsteMeldekort.mottatt.minusMinutes(1),
                 )
-                brukersMeldekortRepo.lagre(korrigertMeldekort)
                 brukersMeldekortRepo.lagre(eldreKorrigering)
-                // Jobben behandler ett meldekort per sak om gangen.
-                service.behandleBrukersMeldekort(clock)
                 service.behandleBrukersMeldekort(clock)
 
-                brukersMeldekortRepo.hentForMeldekortId(korrigertMeldekort.id)!!
-                    .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.TIDLIGERE_BEHANDLET_MANUELT
                 brukersMeldekortRepo.hentForMeldekortId(eldreKorrigering.id)!!
                     .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.NYERE_INNSENDING_ER_BEHANDLET
+            }
+        }
+    }
+
+    @Test
+    fun `skal bare behandle det nyeste meldekortet når flere venter på samme kjede, og behandle en korrigering som førstegangsinnsending`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val meldeperiode = sak.meldeperiodeKjeder.first().hentSisteMeldeperiode()
+
+                // Førstegangsinnsendingen og to korrigeringer er mottatt før jobben har kjørt.
+                // Lagres i en annen rekkefølge enn de er mottatt, så det er mottatt-tidspunktet som avgjør hvilken som er nyest.
+                val førstegangsinnsending = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = meldeperiode,
+                    mottatt = 1.april(2025).atTime(9, 0),
+                )
+                val sisteKorrigering = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = meldeperiode,
+                    mottatt = 1.april(2025).atTime(11, 0),
+                )
+                val førsteKorrigering = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = meldeperiode,
+                    mottatt = 1.april(2025).atTime(10, 0),
+                )
+                brukersMeldekortRepo.lagre(førstegangsinnsending)
+                brukersMeldekortRepo.lagre(sisteKorrigering)
+                brukersMeldekortRepo.lagre(førsteKorrigering)
+
+                service.behandleBrukersMeldekort(clock)
+
+                val behandling = meldekortbehandlingRepo.hentForSakId(sak.id)!!.godkjenteMeldekort.single()
+                    .shouldBeInstanceOf<MeldekortBehandletAutomatisk>()
+                behandling.brukersMeldekort.id shouldBe sisteKorrigering.id
+                behandling.brukersMeldekort.dager shouldBe sisteKorrigering.dager
+                // Behandlingen knyttes til alle de ubehandlede meldekortene, eldst først, slik at alle regnes som behandlet.
+                behandling.meldeperioder.single().brukersMeldekort.map { it.id } shouldBe
+                    listOf(førstegangsinnsending.id, førsteKorrigering.id, sisteKorrigering.id)
+                // Ingen tidligere innsending i kjeden er behandlet, så den siste korrigeringen er første behandling av kjeden.
+                behandling.harKorrigering shouldBe false
+                listOf(førstegangsinnsending, førsteKorrigering, sisteKorrigering).forEach {
+                    brukersMeldekortRepo.hentForMeldekortId(it.id)!!.behandlingId shouldBe behandling.id
+                }
+
+                brukersMeldekortRepo.hentForMeldekortId(sisteKorrigering.id)!!
+                    .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.BEHANDLET
+                listOf(førstegangsinnsending, førsteKorrigering).forEach {
+                    brukersMeldekortRepo.hentForMeldekortId(it.id)!!.let { lagret ->
+                        lagret.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT
+                        lagret.behandlesAutomatisk shouldBe false
+                        // Markeringen er ikke et forsøk på å behandle meldekortet.
+                        lagret.behandletAutomatiskForsøkshistorikk shouldBe it.behandletAutomatiskForsøkshistorikk
+                    }
+                }
+
+                // Køen er tom, så de erstattede meldekortene behandles ikke ved neste kjøring heller.
+                service.behandleBrukersMeldekort(clock.plus(1, ChronoUnit.MINUTES))
+                meldekortbehandlingRepo.hentForSakId(sak.id)!!.godkjenteMeldekort.size shouldBe 1
+            }
+        }
+    }
+
+    @Test
+    fun `skal ikke behandle eldre meldekort på kjeden når det nyeste går til manuell behandling`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val meldeperiode = sak.meldeperiodeKjeder.first().hentSisteMeldeperiode()
+
+                val førstegangsinnsending = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = meldeperiode,
+                    mottatt = 1.april(2025).atTime(9, 0),
+                )
+                val korrigeringMedForMyeFravær = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = meldeperiode,
+                    mottatt = 1.april(2025).atTime(10, 0),
+                    dager = førstegangsinnsending.dager.map {
+                        if (it.status == InnmeldtStatus.DELTATT_UTEN_LØNN_I_TILTAKET) it.copy(status = InnmeldtStatus.FRAVÆR_GODKJENT_AV_NAV) else it
+                    },
+                )
+                brukersMeldekortRepo.lagre(førstegangsinnsending)
+                brukersMeldekortRepo.lagre(korrigeringMedForMyeFravær)
+
+                service.behandleBrukersMeldekort(clock)
+                service.behandleBrukersMeldekort(clock.plus(1, ChronoUnit.MINUTES))
+
+                brukersMeldekortRepo.hentForMeldekortId(korrigeringMedForMyeFravær.id)!!
+                    .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FOR_MANGE_DAGER_GODKJENT_FRAVÆR
+                brukersMeldekortRepo.hentForMeldekortId(førstegangsinnsending.id)!!.let {
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT
+                    it.behandlesAutomatisk shouldBe false
+                    // Meldekortet behandles først når saksbehandler behandler det nyeste.
+                    it.behandlingId shouldBe null
+                }
+
+                // Det nyeste meldekortet er lagt i akkumulatoren, og det eldre er knyttet til samme meldeperiodebehandling.
+                val akkumulator = tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.single()
+                akkumulator.erAkkumulator shouldBe true
+                akkumulator.meldeperioder!!.brukersMeldekort.map { it.id } shouldBe
+                    listOf(førstegangsinnsending.id, korrigeringMedForMyeFravær.id)
+            }
+        }
+    }
+
+    /** Brukeren er skjermet, så meldekortet hadde fått en Gosys-oppgave om det hadde gått til manuell behandling for seg selv. */
+    @Test
+    fun `skal ikke behandle automatisk et eldre meldekort når et nyere på kjeden venter på manuell behandling`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
+                val oppgaveKlient = tac.oppgaveKlient as OppgaveFakeKlient
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val meldeperiode = sak.meldeperiodeKjeder.first().hentSisteMeldeperiode()
+                (tac.personContext.fellesSkjermingsklient as FellesFakeSkjermingsklient).leggTil(sak.fnr, true)
+
+                // Det nyere meldekortet er lagret først og har allerede gått til manuell behandling.
+                val nyere = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = false,
+                    sakId = sak.id,
+                    meldeperiode = meldeperiode,
+                    mottatt = 1.april(2025).atTime(10, 0),
+                )
+                val eldre = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = meldeperiode,
+                    mottatt = 1.april(2025).atTime(9, 0),
+                )
+                brukersMeldekortRepo.lagre(nyere)
+                brukersMeldekortRepo.lagre(eldre)
+                val oppgaverFørJobben = oppgaveKlient.opprettedeOppgaveIder
+
+                service.behandleBrukersMeldekort(clock)
+
+                tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
+                brukersMeldekortRepo.hentForMeldekortId(eldre.id)!!.let {
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT
+                    it.behandlesAutomatisk shouldBe false
+                    it.behandlingId shouldBe null
+                }
+                oppgaveKlient.opprettedeOppgaveIder shouldBe oppgaverFørJobben
+            }
+        }
+    }
+
+    @Test
+    fun `skal ikke markere eldre meldekort som erstattet mens det nyeste venter på å prøves på nytt`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val kjede = sak.meldeperiodeKjeder.first()
+
+                // En åpen behandling av kjeden gjør at det nyeste meldekortet må prøves på nytt.
+                tac.nyOpprettetMeldekortbehandling(
+                    sakId = sak.id,
+                    kjedeId = kjede.kjedeId,
+                )
+                val eldre = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = 1.april(2025).atTime(9, 0),
+                )
+                val nyeste = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = 1.april(2025).atTime(10, 0),
+                )
+                brukersMeldekortRepo.lagre(eldre)
+                brukersMeldekortRepo.lagre(nyeste)
+
+                service.behandleBrukersMeldekort(clock)
+
+                brukersMeldekortRepo.hentForMeldekortId(nyeste.id)!!.let {
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.HAR_ÅPEN_BEHANDLING
+                    it.behandlesAutomatisk shouldBe true
+                }
+                brukersMeldekortRepo.hentForMeldekortId(eldre.id)!!.let {
+                    it.behandletAutomatiskStatus shouldBe eldre.behandletAutomatiskStatus
+                    it.behandlesAutomatisk shouldBe true
+                }
             }
         }
     }
@@ -2406,7 +2624,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
     }
 
     /**
-     * Den nyere innsendingen er behandlet automatisk og har erstattet den eldre, som ikke kunne behandles automatisk.
+     * Den nyere innsendingen er behandlet automatisk og har erstattet den eldre, som ble lagret etter behandlingen og ikke kunne behandles automatisk.
      * En manuell behandling av kjeden tar derfor ikke med den eldre innsendingen.
      */
     @Test
@@ -2433,10 +2651,10 @@ class AutomatiskMeldekortbehandlingJobbTest {
                     meldeperiode = kjede.hentSisteMeldeperiode(),
                     mottatt = nå(clock),
                 )
-                brukersMeldekortRepo.lagre(erstattet)
                 brukersMeldekortRepo.lagre(nyere)
                 tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
                 brukersMeldekortRepo.hentForMeldekortId(nyere.id)!!.behandlingId shouldNotBe null
+                brukersMeldekortRepo.lagre(erstattet)
 
                 val (_, manuell) = tac.nyOpprettetMeldekortbehandling(
                     sakId = sak.id,
@@ -2445,6 +2663,47 @@ class AutomatiskMeldekortbehandlingJobbTest {
 
                 manuell.meldeperioder!!.brukersMeldekort.shouldBeEmpty()
                 brukersMeldekortRepo.hentForMeldekortId(erstattet.id)!!.behandlingId shouldBe null
+            }
+        }
+    }
+
+    @Test
+    fun `automatisk behandling knytter også et eldre meldekort som venter på manuell behandling`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val kjede = sak.meldeperiodeKjeder.first()
+
+                val tilManuell = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = false,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = nå(clock).minusHours(1),
+                    behandletAutomatiskStatus = MeldekortBehandletAutomatiskStatus.FOR_MANGE_DAGER_GODKJENT_FRAVÆR,
+                )
+                val nyere = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = nå(clock),
+                )
+                brukersMeldekortRepo.lagre(tilManuell)
+                brukersMeldekortRepo.lagre(nyere)
+                tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
+
+                val behandling = tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.godkjenteMeldekort.single()
+                    .shouldBeInstanceOf<MeldekortBehandletAutomatisk>()
+                behandling.brukersMeldekort.id shouldBe nyere.id
+                brukersMeldekortRepo.hentForMeldekortId(tilManuell.id)!!.let {
+                    it.behandlingId shouldBe behandling.id
+                    // Statusen forteller hvorfor meldekortet ikke ble behandlet automatisk, og endres ikke.
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FOR_MANGE_DAGER_GODKJENT_FRAVÆR
+                }
             }
         }
     }

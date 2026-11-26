@@ -70,13 +70,18 @@ fun Meldeperiode.tilMeldeperiodebehandling(
     )
 }
 
+/**
+ * Meldekortet fra bruker er grunnlaget for meldeperiodebehandlingen.
+ * @param erstattede eldre ubehandlede meldekort på kjeden, sortert eldst først, som behandlingen også knyttes til uten at de er grunnlag for den.
+ */
 fun BrukersMeldekort.tilMeldeperiodebehandling(
     type: MeldeperiodebehandlingType,
     meldekortbehandlingId: MeldekortId,
+    erstattede: List<BrukersMeldekort> = emptyList(),
 ): Meldeperiodebehandling {
     return Meldeperiodebehandling(
         dager = this.tilUtfyltMeldeperiode(),
-        brukersMeldekort = listOf(this),
+        brukersMeldekort = erstattede + this,
         type = type,
         meldekortbehandlingId = meldekortbehandlingId,
     )
