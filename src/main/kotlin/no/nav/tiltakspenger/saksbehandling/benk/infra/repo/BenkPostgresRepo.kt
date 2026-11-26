@@ -496,11 +496,13 @@ class BenkPostgresRepo(
                 'KLAR_TIL_BEHANDLING'::text,
                 /* TODO: Fjern MELDEKORT_TIL_ETTERKONTROLL og kolonnen til_etterkontroll når alle meldekortene V289 markerte, er kontrollert. */
                 case when siste.til_etterkontroll then 'MELDEKORT_TIL_ETTERKONTROLL'::text
+                /* Et meldekort med FINNES_NYERE_MELDEKORT er erstattet av et nyere før noe på kjeden ble behandlet, så det nyeste er da en førstegangsinnsending. */
                 when exists (
                     select 1 from meldekort_bruker tidligere
                     where tidligere.sak_id = siste.sak_id
                       and tidligere.meldeperiode_kjede_id = siste.meldeperiode_kjede_id
                       and tidligere.id != siste.id
+                      and tidligere.behandlet_automatisk_status is distinct from 'FINNES_NYERE_MELDEKORT'
                 ) then 'KORRIGERT_MELDEKORT'::text else 'INNSENDT_MELDEKORT'::text end,
                 jsonb_build_array(mp.kjede_id),
                 null::int,

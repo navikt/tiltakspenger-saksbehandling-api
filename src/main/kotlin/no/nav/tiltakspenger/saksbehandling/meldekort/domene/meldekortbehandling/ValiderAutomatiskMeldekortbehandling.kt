@@ -32,6 +32,11 @@ private fun Sak.validerTilstanderSomIkkeKanPrøvesPåNytt(
         return MeldekortBehandletAutomatiskStatus.SKAL_IKKE_BEHANDLES_AUTOMATISK.left()
     }
 
+    // Det nyere meldekortet er grunnlaget for behandlingen av kjeden, og behandlingen knyttes også til dette.
+    if (harNyereUbehandletMeldekort(brukersMeldekort)) {
+        return MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT.left()
+    }
+
     val behandledeMeldekort = this.meldekortbehandlinger.hentBehandledeMeldekortForKjede(kjedeId)
 
     if (behandledeMeldekort.isNotEmpty()) {

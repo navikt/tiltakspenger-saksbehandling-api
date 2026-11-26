@@ -14,6 +14,7 @@ private enum class MeldekortBehandletAutomatiskStatusDb {
     FOR_SENT_Å_KORRIGERE,
     TIDLIGERE_BEHANDLET_MANUELT,
     NYERE_INNSENDING_ER_BEHANDLET,
+    FINNES_NYERE_MELDEKORT,
     UTDATERT_MELDEPERIODE,
     BEHANDLET_I_AVBRUTT_BEHANDLING,
     ER_UNDER_REVURDERING,
@@ -42,6 +43,7 @@ fun MeldekortBehandletAutomatiskStatus.tilDb(): String = when (this) {
     MeldekortBehandletAutomatiskStatus.FOR_SENT_Å_KORRIGERE -> MeldekortBehandletAutomatiskStatusDb.FOR_SENT_Å_KORRIGERE
     MeldekortBehandletAutomatiskStatus.TIDLIGERE_BEHANDLET_MANUELT -> MeldekortBehandletAutomatiskStatusDb.TIDLIGERE_BEHANDLET_MANUELT
     MeldekortBehandletAutomatiskStatus.NYERE_INNSENDING_ER_BEHANDLET -> MeldekortBehandletAutomatiskStatusDb.NYERE_INNSENDING_ER_BEHANDLET
+    MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT -> MeldekortBehandletAutomatiskStatusDb.FINNES_NYERE_MELDEKORT
     MeldekortBehandletAutomatiskStatus.UTDATERT_MELDEPERIODE -> MeldekortBehandletAutomatiskStatusDb.UTDATERT_MELDEPERIODE
     MeldekortBehandletAutomatiskStatus.BEHANDLET_I_AVBRUTT_BEHANDLING -> MeldekortBehandletAutomatiskStatusDb.BEHANDLET_I_AVBRUTT_BEHANDLING
     MeldekortBehandletAutomatiskStatus.ER_UNDER_REVURDERING -> MeldekortBehandletAutomatiskStatusDb.ER_UNDER_REVURDERING
@@ -71,6 +73,7 @@ fun String.tilMeldekortBehandletAutomatiskStatus(): MeldekortBehandletAutomatisk
         MeldekortBehandletAutomatiskStatusDb.FOR_SENT_Å_KORRIGERE -> MeldekortBehandletAutomatiskStatus.FOR_SENT_Å_KORRIGERE
         MeldekortBehandletAutomatiskStatusDb.TIDLIGERE_BEHANDLET_MANUELT -> MeldekortBehandletAutomatiskStatus.TIDLIGERE_BEHANDLET_MANUELT
         MeldekortBehandletAutomatiskStatusDb.NYERE_INNSENDING_ER_BEHANDLET -> MeldekortBehandletAutomatiskStatus.NYERE_INNSENDING_ER_BEHANDLET
+        MeldekortBehandletAutomatiskStatusDb.FINNES_NYERE_MELDEKORT -> MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT
         MeldekortBehandletAutomatiskStatusDb.UTDATERT_MELDEPERIODE -> MeldekortBehandletAutomatiskStatus.UTDATERT_MELDEPERIODE
         MeldekortBehandletAutomatiskStatusDb.BEHANDLET_I_AVBRUTT_BEHANDLING -> MeldekortBehandletAutomatiskStatus.BEHANDLET_I_AVBRUTT_BEHANDLING
         MeldekortBehandletAutomatiskStatusDb.ER_UNDER_REVURDERING -> MeldekortBehandletAutomatiskStatus.ER_UNDER_REVURDERING

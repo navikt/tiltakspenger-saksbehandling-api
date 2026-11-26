@@ -20,6 +20,10 @@ interface BrukersMeldekortRepo {
         sessionContext: SessionContext? = null,
     ): BrukersMeldekort?
 
+    /**
+     * Gir ett meldekort per sak: det nyeste meldekortet i den eldste kjeden som har meldekort som venter på automatisk behandling.
+     * Bare det nyeste ubehandlede meldekortet i en kjede er grunnlag for behandlingen, se [no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.harNyereUbehandletMeldekort].
+     */
     fun hentMeldekortSomSkalBehandlesAutomatisk(
         limit: Int = 100,
         sessionContext: SessionContext? = null,

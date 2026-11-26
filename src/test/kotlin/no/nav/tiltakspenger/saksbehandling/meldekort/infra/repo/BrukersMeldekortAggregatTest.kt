@@ -15,6 +15,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverkse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.tilUtfyltFraBruker
 import org.junit.jupiter.api.Test
+import java.util.UUID
 
 /**
  * Aggregat-test for køen av brukers meldekort som skal behandles automatisk, jf. testtaksonomien i `AGENTS.md`.
@@ -22,7 +23,7 @@ import org.junit.jupiter.api.Test
  * Spørringen velger ut på tvers av alle saker, så testen bygger flere saker og asserter hele køen, uten å filtrere på `sakId`.
  *
  * Merk at `order by` her finnes for `distinct on (mk.sak_id)`, ikke for å gi en rekkefølge på tvers av saker.
- * Rekkefølgen *innenfor* en sak er kontrakten — eldste kjede først — mens rekkefølgen mellom saker er et biprodukt, og asserteres derfor ikke.
+ * Rekkefølgen *innenfor* en sak er kontrakten — eldste kjede først, og nyeste meldekort i kjeden — mens rekkefølgen mellom saker er et biprodukt, og asserteres derfor ikke.
  */
 class BrukersMeldekortAggregatTest {
 
@@ -57,6 +58,31 @@ class BrukersMeldekortAggregatTest {
             // Med utbetalingen kvittert ut rykker køen fram til neste kjede på begge sakene.
             repo.hentMeldekortSomSkalBehandlesAutomatisk(limit = 10).map { it.id } shouldContainExactlyInAnyOrder
                 listOf(aAndre, bAndre)
+        }
+    }
+
+    @Test
+    @IsolatedDatabaseTest
+    fun `køen tar det nyeste meldekortet i den eldste kjeden når flere venter på samme kjede`() {
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
+            runIsolated = true,
+        ) { tac ->
+            val (sak) = iverksettSøknadsbehandling(tac = tac)
+            val mottatt = listOf(0, 0, 1, 0).map { kjedeIndeks ->
+                val meldeperiode = sak.meldeperiodeKjeder[kjedeIndeks].hentSisteMeldeperiode()
+                mottaMeldekortRequest(
+                    tac = tac,
+                    meldeperiodeId = meldeperiode.id,
+                    sakId = sak.id,
+                    dager = meldeperiode.tilUtfyltFraBruker(kanSendeInnHelgForMeldekort = sak.kanSendeInnHelgForMeldekort),
+                    journalpostId = UUID.randomUUID().toString(),
+                ).second!!.id
+            }
+
+            // Det siste meldekortet på første kjede er mottatt etter meldekortet på andre kjede, men den eldste kjeden står fortsatt for tur.
+            tac.meldekortContext.brukersMeldekortRepo.hentMeldekortSomSkalBehandlesAutomatisk(limit = 10)
+                .map { it.id } shouldBe listOf(mottatt.last())
         }
     }
 

@@ -13,6 +13,7 @@ import no.nav.tiltakspenger.libs.httpklient.loggFeil
 import no.nav.tiltakspenger.libs.jobber.TaskResultat
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Task
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
+import no.nav.tiltakspenger.libs.persistering.domene.TransactionContext
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.OppgaveKlient
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Oppgavebehov
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
@@ -28,6 +29,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.Bru
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatisk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandlinger
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.eldreMeldekortSomVenterPåAutomatiskBehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.opprettAutomatiskMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.utledPrioriteringAvKorrigering
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.opprettVedtak
@@ -193,8 +195,10 @@ class AutomatiskMeldekortbehandlingJobb(
 
     /**
      * Når meldekortet gis opp og går til manuell behandling, prioriteres det i benken dersom det er en korrigering som må behandles raskt for å rekke utbetalingen.
+     * Eldre meldekort på kjeden som venter på automatisk behandling, er erstattet av dette, og markeres i samme transaksjon, se [eldreMeldekortSomVenterPåAutomatiskBehandling].
+     * Er meldekortet selv erstattet av et nyere, er det nyere meldekortet grunnlaget for behandlingen av kjeden, så dette får verken prioritering eller oppgave.
      * @param sak hentes bare dersom meldekortet gis opp.
-     * Kan ikke saken hentes, prioriteres ikke meldekortet.
+     * Kan ikke saken hentes, prioriteres ikke meldekortet, og de eldre meldekortene markeres først når de selv behandles.
      */
     private suspend fun håndterOpprettBehandlingFeil(
         status: MeldekortBehandletAutomatiskStatus,
@@ -208,7 +212,8 @@ class AutomatiskMeldekortbehandlingJobb(
             "Kunne ikke opprette automatisk behandling for brukers meldekort ${meldekort.id} på sak ${meldekort.sakId} - Status: $status"
 
         val skalPrøvePåNytt = meldekort.skalPrøvePåNytt(status, clock)
-        val prioritering = if (skalPrøvePåNytt) {
+        val erErstattet = status == MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT
+        val hentetSak = if (skalPrøvePåNytt || erErstattet) {
             null
         } else {
             Either.catch { sak.value }
@@ -216,7 +221,13 @@ class AutomatiskMeldekortbehandlingJobb(
                     logger.warn(it) { "Kunne ikke hente sak for å vurdere prioritering av brukers meldekort ${meldekort.id} på sak ${meldekort.sakId}" }
                     null
                 }
-                ?.utledPrioriteringAvKorrigering(meldekort, status, simuleringViserTidligereUtbetaling)
+        }
+        val prioritering = hentetSak?.utledPrioriteringAvKorrigering(meldekort, status, simuleringViserTidligereUtbetaling)
+        // Et meldekort som allerede er behandlet manuelt eller i en avbrutt behandling, er ikke ubehandlet, og har ingen erstattede meldekort.
+        val erstattede = if (meldekort.behandlingId == null) {
+            hentetSak?.eldreMeldekortSomVenterPåAutomatiskBehandling(meldekort).orEmpty()
+        } else {
+            emptyList()
         }
 
         if (skalPrøvePåNytt) {
@@ -225,24 +236,49 @@ class AutomatiskMeldekortbehandlingJobb(
             logger.at(status.loggnivå) { message = logMsg + if (prioritering != null) " - Prioriteres i benken" else "" }
 
             // Et meldekort som allerede er behandlet manuelt eller i en avbrutt behandling, trenger ingen oppgave.
+            // Det gjør heller ikke et meldekort som er erstattet av et nyere, siden det nyere får oppgaven.
             // Ved Left hopper vi over statusoppdateringen under, slik at meldekortet (og dermed gosysoppgaven) prøves på nytt neste kjøring.
             // Oppgaveopprettelsen har allerede logget.
-            if (meldekort.behandlingId == null) {
+            if (meldekort.behandlingId == null && !erErstattet) {
                 meldekort.opprettOppgaveHvisAdressebeskyttetEllerSkjermetBruker(correlationId)
                     .getOrElse { return }
             }
         }
 
-        brukersMeldekortRepo.oppdaterAutomatiskBehandletStatus(
-            meldekortId = meldekort.id,
-            status = status,
-            behandlesAutomatisk = skalPrøvePåNytt,
-            metadata = meldekort.behandletAutomatiskForsøkshistorikk.inkrementer(
-                delays = venteIntervaller,
-                clock = clock,
-            ),
-            prioritering = prioritering,
-        )
+        sessionFactory.withTransactionContext { tx ->
+            brukersMeldekortRepo.oppdaterAutomatiskBehandletStatus(
+                meldekortId = meldekort.id,
+                status = status,
+                behandlesAutomatisk = skalPrøvePåNytt,
+                metadata = meldekort.behandletAutomatiskForsøkshistorikk.inkrementer(
+                    delays = venteIntervaller,
+                    clock = clock,
+                ),
+                prioritering = prioritering,
+                sessionContext = tx,
+            )
+            markerSomErstattet(erstattede, tx)
+        }
+        if (erstattede.isNotEmpty()) {
+            logger.info { "Brukers meldekort ${erstattede.map { it.id }} på sak ${meldekort.sakId} er erstattet av brukers meldekort ${meldekort.id}, som gikk til manuell behandling" }
+        }
+    }
+
+    /**
+     * Markerer meldekortene som er erstattet av et nyere meldekort på kjeden, slik at de ikke behandles automatisk for seg selv.
+     * Markeringen teller ikke som et forsøk.
+     */
+    private fun markerSomErstattet(erstattede: List<BrukersMeldekort>, tx: TransactionContext) {
+        erstattede.forEach {
+            brukersMeldekortRepo.oppdaterAutomatiskBehandletStatus(
+                meldekortId = it.id,
+                status = MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT,
+                behandlesAutomatisk = false,
+                metadata = it.behandletAutomatiskForsøkshistorikk,
+                prioritering = null,
+                sessionContext = tx,
+            )
+        }
     }
 
     private suspend fun opprettMeldekortbehandling(
@@ -326,6 +362,9 @@ class AutomatiskMeldekortbehandlingJobb(
             return IkkeBehandlet.Feilet(MeldekortBehandletAutomatiskStatus.UTBETALING_FEILET_PÅ_SAK).left()
         }
 
+        // Behandlingen er knyttet til alle de ubehandlede meldekortene på kjeden, men bare dette er grunnlaget for den.
+        val erstattede = meldekortbehandling.meldeperioder.brukersMeldekort.filter { it.id != meldekortId && it.behandlesAutomatisk }
+
         val statistikkDTO = statistikkService.generer(
             Statistikkhendelser(meldekortbehandling.tilStatistikkMeldekortDTO(clock)),
         )
@@ -349,6 +388,7 @@ class AutomatiskMeldekortbehandlingJobb(
                 ),
                 tx,
             )
+            markerSomErstattet(erstattede, tx)
             statistikkService.lagre(statistikkDTO, tx)
             sakService.markerSkalSendesTilMeldekortApi(sakId = sak.id, sessionContext = tx)
             tatteKjeder

@@ -31,6 +31,7 @@ enum class MeldekortBehandletAutomatiskStatusDTO {
     FOR_SENT_Å_KORRIGERE,
     TIDLIGERE_BEHANDLET_MANUELT,
     NYERE_INNSENDING_ER_BEHANDLET,
+    FINNES_NYERE_MELDEKORT,
     UTDATERT_MELDEPERIODE,
     BEHANDLET_I_AVBRUTT_BEHANDLING,
     ER_UNDER_REVURDERING,
@@ -93,6 +94,7 @@ private fun MeldekortBehandletAutomatiskStatus.tilBehandletAutomatiskStatusDTO()
         MeldekortBehandletAutomatiskStatus.FOR_SENT_Å_KORRIGERE -> MeldekortBehandletAutomatiskStatusDTO.FOR_SENT_Å_KORRIGERE
         MeldekortBehandletAutomatiskStatus.TIDLIGERE_BEHANDLET_MANUELT -> MeldekortBehandletAutomatiskStatusDTO.TIDLIGERE_BEHANDLET_MANUELT
         MeldekortBehandletAutomatiskStatus.NYERE_INNSENDING_ER_BEHANDLET -> MeldekortBehandletAutomatiskStatusDTO.NYERE_INNSENDING_ER_BEHANDLET
+        MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT -> MeldekortBehandletAutomatiskStatusDTO.FINNES_NYERE_MELDEKORT
         MeldekortBehandletAutomatiskStatus.UTDATERT_MELDEPERIODE -> MeldekortBehandletAutomatiskStatusDTO.UTDATERT_MELDEPERIODE
         MeldekortBehandletAutomatiskStatus.BEHANDLET_I_AVBRUTT_BEHANDLING -> MeldekortBehandletAutomatiskStatusDTO.BEHANDLET_I_AVBRUTT_BEHANDLING
         MeldekortBehandletAutomatiskStatus.ER_UNDER_REVURDERING -> MeldekortBehandletAutomatiskStatusDTO.ER_UNDER_REVURDERING
