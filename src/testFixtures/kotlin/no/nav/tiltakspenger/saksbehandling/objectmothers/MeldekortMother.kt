@@ -1046,7 +1046,7 @@ interface MeldekortMother : MotherOfAllMothers {
             },
         behandletAutomatiskForsøkshistorikk: Forsøkshistorikk = Forsøkshistorikk.opprett(clock = clock),
         prioritering: Prioritering? = null,
-        behandletAv: MeldekortId? = null,
+        behandlingId: MeldekortId? = null,
     ): BrukersMeldekort {
         return BrukersMeldekort(
             id = id,
@@ -1059,7 +1059,7 @@ interface MeldekortMother : MotherOfAllMothers {
             behandletAutomatiskStatus = behandletAutomatiskStatus,
             behandletAutomatiskForsøkshistorikk = behandletAutomatiskForsøkshistorikk,
             prioritering = prioritering,
-            behandletAv = behandletAv,
+            behandlingId = behandlingId,
         )
     }
 
