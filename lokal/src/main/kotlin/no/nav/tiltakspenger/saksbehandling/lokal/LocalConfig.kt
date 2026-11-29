@@ -17,7 +17,7 @@ private data object LokalSaksnummerGenerator : SaksnummerGenerator {
 }
 
 /**
- * Konfigurasjonen for lokal kjøring, levert av [LokalKonfigurasjonsleverandør].
+ * Konfigurasjonen for lokal kjøring, levert av [LocalConfigProvider].
  * Ligger bare i lokalmodulen, så verken produksjons- eller utviklingsimaget kan starte med den.
  * `LokalMain` bruker normalt fakes i stedet for URL-ene, mens `LokalComposeMain` bruker dem mot Wiremock og de andre tjenestene i docker-compose.
  */

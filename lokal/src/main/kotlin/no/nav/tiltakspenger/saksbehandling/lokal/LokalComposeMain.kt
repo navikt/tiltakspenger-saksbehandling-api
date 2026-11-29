@@ -8,6 +8,6 @@ import no.nav.tiltakspenger.saksbehandling.startIMiljø
  * [main] i `LokalMain.kt` er den andre lokale flyten, med fakes og bare 127.0.0.1.
  */
 fun main() {
-    krevLokalKlynge(System.getenv("NAIS_CLUSTER_NAME"))
+    requireLocalCluster(System.getenv("NAIS_CLUSTER_NAME"))
     startIMiljø()
 }

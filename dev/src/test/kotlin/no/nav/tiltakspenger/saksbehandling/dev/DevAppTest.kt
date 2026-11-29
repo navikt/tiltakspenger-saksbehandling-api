@@ -16,7 +16,7 @@ class DevAppTest {
         var appenErStartet = false
 
         startDevApp("dev-gcp") {
-            Configuration.environmentProfile shouldBe EnvironmentProfile.ANNEN_NAIS_KLYNGE
+            Configuration.environmentProfile shouldBe EnvironmentProfile.OTHER_NAIS_CLUSTER
             Configuration.isNais() shouldBe true
             Configuration.isProd() shouldBe false
             Configuration.tilbakekrevingshendelsePolicy shouldBe DevConfig.tilbakekrevingshendelsePolicy
@@ -27,11 +27,11 @@ class DevAppTest {
     }
 
     @Test
-    fun `utviklingsimaget avviser prod og andre klynger før appen starter`() {
-        listOf("prod-gcp", "dev-fss", "", null).forEach { klynge ->
+    fun `utviklingsimaget avviser prod og andre clustere før appen starter`() {
+        listOf("prod-gcp", "dev-fss", "", null).forEach { cluster ->
             shouldThrow<IllegalStateException> {
-                startDevApp(klynge) { throw AssertionError("Appen skal ikke starte") }
-            }.message shouldBe "Utviklingsimaget kan bare starte i dev-gcp, men NAIS_CLUSTER_NAME er $klynge."
+                startDevApp(cluster) { throw AssertionError("Appen skal ikke starte") }
+            }.message shouldBe "Utviklingsimaget kan bare starte i dev-gcp, men NAIS_CLUSTER_NAME er $cluster."
         }
     }
 }

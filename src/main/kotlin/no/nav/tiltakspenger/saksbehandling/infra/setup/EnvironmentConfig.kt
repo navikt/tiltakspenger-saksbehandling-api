@@ -8,8 +8,8 @@ import java.time.LocalDateTime
 enum class EnvironmentProfile {
     LOCAL,
 
-    /** En Nais-klynge ut over prod, med konfigurasjon fra en [Miljøkonfigurasjonsleverandør]. */
-    ANNEN_NAIS_KLYNGE,
+    /** Et Nais-cluster ut over prod, med konfigurasjon fra en [EnvironmentConfigProvider]. */
+    OTHER_NAIS_CLUSTER,
     PROD,
 }
 

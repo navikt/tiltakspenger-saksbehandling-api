@@ -17,13 +17,13 @@ Les disse først.
   `dev` har bare `implementation(project(":"))` som prosjektavhengighet, og produksjonskoden i rota skal aldri avhenge av `dev`.
   Rota har bare en ikke-transitiv `testImplementation` på `dev`, slik at testene kan bruke dev-rutene.
   Dev-spesifikk kode hører hjemme i `dev`, aldri i rotas hovedkildekode.
-  Hovedkildekoden har konfigurasjonen `ProdConfig`, og grensesnittet `Miljøkonfigurasjonsleverandør` for alt annet.
-  I `prod-gcp` brukes `ProdConfig` uten oppslag av leverandører.
-  Alle andre klynger krever nøyaktig én leverandør for klyngen, lastet med `ServiceLoader`, ellers feiler oppstarten.
-  Uten `NAIS_CLUSTER_NAME` brukes leverandøren for klyngen `lokal`.
-  `LocalConfig`, leverandøren for `lokal` og `META-INF/services`-fila for den ligger bare i `lokal`, så verken prod- eller utviklingsimaget kan starte lokalt.
-  `DevConfig`, leverandøren og `META-INF/services`-fila ligger bare i `dev`, så produksjonsimaget kan ikke starte i dev-gcp.
-  `DevApp` avviser alle andre klynger enn dev-gcp, også prod.
+  Hovedkildekoden har konfigurasjonen `ProdConfig`, og grensesnittet `EnvironmentConfigProvider` for alt annet.
+  I `prod-gcp` brukes `ProdConfig` uten oppslag av providere.
+  Alle andre clustere krever nøyaktig én provider for clusteret, lastet med `ServiceLoader`, ellers feiler oppstarten.
+  Uten `NAIS_CLUSTER_NAME` brukes provideren for clusteret `lokal`.
+  `LocalConfig`, provideren for `lokal` og `META-INF/services`-fila for den ligger bare i `lokal`, så verken prod- eller utviklingsimaget kan starte lokalt.
+  `DevConfig`, provideren og `META-INF/services`-fila ligger bare i `dev`, så produksjonsimaget kan ikke starte i dev-gcp.
+  `DevApp` avviser alle andre clustere enn dev-gcp, også prod.
   Ruteregistreringen for utviklingsimaget ligger i `DevApp.kt`.
   `GET /sak/{saksnummer}` registreres én gang under Azure AD og bruker samme saksbehandlertilgang i alle miljøer.
   Bare utviklingsimaget godtar også maskintoken på ruten, med krav om klient-ID og med usladdet svar.
@@ -40,7 +40,7 @@ Les disse først.
   Begge rutene bruker klient-ID i auditloggen for maskinoppslag og deler maskintilgangen i `dev/sak/infra/route/maskinoppslag/`.
   `:dev:verifiserDevDistribusjon` kjører i `check` og kontrollerer at utviklingsdistribusjonen inneholder de samme JAR-filene som produksjon pluss én egen JAR.
   Kontrollen feiler hvis produksjon inneholder dev-pakken eller hvis JAR-fila fra `dev` overlapper med klasser og ressurser fra produksjon.
-  Den feiler også hvis en produksjons-JAR har `META-INF/services`-fila for `Miljøkonfigurasjonsleverandør`, eller hvis JAR-fila fra `dev` ikke registrerer nøyaktig én leverandør fra dev-pakken.
+  Den feiler også hvis en produksjons-JAR har `META-INF/services`-fila for `EnvironmentConfigProvider`, eller hvis JAR-fila fra `dev` ikke registrerer nøyaktig én provider fra dev-pakken.
   Distribusjonskontrollen feiler dessuten hvis en JAR i produksjons- eller utviklingsdistribusjonen har lokalpakken, `db/lokal` eller `logback.local.xml`, eller hvis en av distribusjonene har rotas testfixtures-JAR.
 
 ## Pakkestruktur

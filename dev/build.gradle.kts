@@ -104,7 +104,7 @@ val verifiserDevDistribusjon = tasks.register("verifiserDevDistribusjon") {
     val devHovedklasse = application.mainClass.get()
     val devKlasse = devHovedklasse.replace('.', '/') + ".class"
     val java25 = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
-    val spiFil = "META-INF/services/no.nav.tiltakspenger.saksbehandling.infra.setup.Miljøkonfigurasjonsleverandør"
+    val spiFil = "META-INF/services/no.nav.tiltakspenger.saksbehandling.infra.setup.EnvironmentConfigProvider"
     val fixturesJarNavn = rootProject.tasks.named<Jar>("testFixturesJar").get().archiveFileName.get()
     doLast {
         fun oppføringer(jar: File): Set<String> =
@@ -137,56 +137,64 @@ val verifiserDevDistribusjon = tasks.register("verifiserDevDistribusjon") {
         check(devKlasse in devOppføringer) { "$devJarNavn mangler inngangspunktet $devKlasse." }
         val devPakke = devKlasse.substringBeforeLast('/') + "/"
         check(spiFil in devOppføringer) { "$devJarNavn mangler $spiFil." }
-        val leverandører = ZipFile(devJar).use { zip ->
+        val providers = ZipFile(devJar).use { zip ->
             zip.getInputStream(zip.getEntry(spiFil)).bufferedReader().readLines()
         }.map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
-        check(leverandører.size == 1) { "$spiFil må ha nøyaktig én leverandør, men har $leverandører." }
-        val leverandørKlasse = leverandører.single().replace('.', '/') + ".class"
-        check(leverandørKlasse.startsWith(devPakke) && leverandørKlasse in devOppføringer) {
-            "Leverandøren ${leverandører.single()} ligger ikke i dev-pakken i $devJarNavn."
+        check(providers.size == 1) { "$spiFil må ha nøyaktig én provider, men har $providers." }
+        val providerKlasse = providers.single().replace('.', '/') + ".class"
+        check(providerKlasse.startsWith(devPakke) && providerKlasse in devOppføringer) {
+            "Provideren ${providers.single()} ligger ikke i dev-pakken i $devJarNavn."
         }
         prodJarer.forEach { prod ->
             val prodOppføringer = oppføringer(prod)
             kontrollerUtenLokal(prod.name, prodOppføringer)
             check(prodOppføringer.none { it.startsWith(devPakke) }) { "${prod.name} inneholder dev-pakken $devPakke." }
-            check(spiFil !in prodOppføringer) { "${prod.name} har en leverandør i $spiFil, og det skal bare dev ha." }
+            check(spiFil !in prodOppføringer) { "${prod.name} har en provider i $spiFil, og det skal bare dev ha." }
             val overlapp = devOppføringer intersect prodOppføringer
             check(overlapp.isEmpty()) { "$devJarNavn overlapper med ${prod.name}: $overlapp" }
         }
 
-        fun kontrollerOppstart(lib: File, hovedklasse: String, klynge: String?, melding: String) {
+        fun kontrollerOppstart(lib: File, hovedklasse: String, cluster: String?, melding: String) {
             val utdata = temporaryDir.resolve("oppstart.log")
-            val prosess = ProcessBuilder(java25.get().executablePath.asFile.absolutePath, "-cp", "$lib/*", hovedklasse)
+            // Miljøet tømmes, så uten locale ville JVM-en skrevet særnorske tegn i meldingen som '?'.
+            val prosess = ProcessBuilder(
+                java25.get().executablePath.asFile.absolutePath,
+                "-Dstdout.encoding=UTF-8",
+                "-Dstderr.encoding=UTF-8",
+                "-cp",
+                "$lib/*",
+                hovedklasse,
+            )
                 .redirectErrorStream(true)
                 .redirectOutput(utdata)
                 .apply {
                     environment().clear()
-                    if (klynge != null) environment()["NAIS_CLUSTER_NAME"] = klynge
+                    if (cluster != null) environment()["NAIS_CLUSTER_NAME"] = cluster
                 }.start()
             try {
-                check(prosess.waitFor(15, TimeUnit.SECONDS)) { "$hovedklasse med klynge $klynge stoppet ikke innen 15 sekunder." }
+                check(prosess.waitFor(15, TimeUnit.SECONDS)) { "$hovedklasse med cluster $cluster stoppet ikke innen 15 sekunder." }
                 check(prosess.exitValue() != 0 && utdata.useLines { linjer ->
                     linjer.any {
                         it == "Exception in thread \"main\" java.lang.IllegalStateException: $melding" ||
                             it == "Caused by: java.lang.IllegalStateException: $melding"
                     }
-                }) { "$hovedklasse med klynge $klynge ga exitkode ${prosess.exitValue()} uten forventet oppstartssperre: $melding" }
+                }) { "$hovedklasse med cluster $cluster ga exitkode ${prosess.exitValue()} uten forventet oppstartssperre: $melding" }
             } finally {
                 if (prosess.isAlive) prosess.destroyForcibly().waitFor()
                 utdata.delete()
             }
         }
 
-        listOf("prod-gcp", null).forEach { klynge ->
-            kontrollerOppstart(devLib, devHovedklasse, klynge, "Utviklingsimaget kan bare starte i dev-gcp, men NAIS_CLUSTER_NAME er $klynge.")
+        listOf("prod-gcp", null).forEach { cluster ->
+            kontrollerOppstart(devLib, devHovedklasse, cluster, "Utviklingsimaget kan bare starte i dev-gcp, men NAIS_CLUSTER_NAME er $cluster.")
         }
         kontrollerOppstart(
             prodLib, prodHovedklasse, "dev-gcp",
-            "NAIS_CLUSTER_NAME er dev-gcp, og det krever nøyaktig én Miljøkonfigurasjonsleverandør for klyngen, men fant 0.",
+            "NAIS_CLUSTER_NAME er dev-gcp, og det krever nøyaktig én EnvironmentConfigProvider for clusteret, men fant 0.",
         )
         kontrollerOppstart(
             prodLib, prodHovedklasse, null,
-            "NAIS_CLUSTER_NAME mangler, og lokal kjøring krever nøyaktig én Miljøkonfigurasjonsleverandør for lokal fra lokalmodulen, men fant 0.",
+            "NAIS_CLUSTER_NAME mangler, og lokal kjøring krever nøyaktig én EnvironmentConfigProvider for lokal fra lokalmodulen, men fant 0.",
         )
     }
 }

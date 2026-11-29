@@ -4,7 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.saksbehandling.infra.setup.EnvironmentProfile
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ProdConfig
-import no.nav.tiltakspenger.saksbehandling.infra.setup.miljøkonfigurasjonFor
+import no.nav.tiltakspenger.saksbehandling.infra.setup.environmentConfigFor
 import no.nav.tiltakspenger.saksbehandling.tilbakekreving.infra.TilbakekrevingshendelsePolicy
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import org.junit.jupiter.api.Test
@@ -14,25 +14,25 @@ import java.time.LocalDateTime
 class DevConfigTest {
     @Test
     fun `dev-gcp velger DevConfig`() {
-        miljøkonfigurasjonFor("dev-gcp") shouldBe DevConfig
-        DevConfig.environmentProfile shouldBe EnvironmentProfile.ANNEN_NAIS_KLYNGE
+        environmentConfigFor("dev-gcp") shouldBe DevConfig
+        DevConfig.environmentProfile shouldBe EnvironmentProfile.OTHER_NAIS_CLUSTER
         DevConfig.gcpProsjektId shouldBe "tpts-dev-6211"
     }
 
     @Test
-    fun `prod-gcp bruker ProdConfig selv om dev-leverandøren er på classpath`() {
-        val konfigurasjon = miljøkonfigurasjonFor("prod-gcp")
+    fun `prod-gcp bruker ProdConfig selv om dev-provideren er på classpath`() {
+        val konfigurasjon = environmentConfigFor("prod-gcp")
 
         konfigurasjon shouldBe ProdConfig
         konfigurasjon.tilbakekrevingshendelsePolicy shouldBe TilbakekrevingshendelsePolicy.BeholdAlle
         konfigurasjon.gcpProsjektId shouldBe "tpts-prod-b5ff"
-        miljøkonfigurasjonFor("prod-gcp") { throw AssertionError("Prod skal ikke lete etter leverandører") } shouldBe ProdConfig
+        environmentConfigFor("prod-gcp") { throw AssertionError("Prod skal ikke lete etter providere") } shouldBe ProdConfig
     }
 
     @Test
-    fun `utviklingsimaget kan ikke starte uten klyngenavn fordi lokalmodulen mangler`() {
-        shouldThrow<IllegalStateException> { miljøkonfigurasjonFor(null) }.message shouldBe
-            "NAIS_CLUSTER_NAME mangler, og lokal kjøring krever nøyaktig én Miljøkonfigurasjonsleverandør for lokal fra lokalmodulen, men fant 0."
+    fun `utviklingsimaget kan ikke starte uten clusternavn fordi lokalmodulen mangler`() {
+        shouldThrow<IllegalStateException> { environmentConfigFor(null) }.message shouldBe
+            "NAIS_CLUSTER_NAME mangler, og lokal kjøring krever nøyaktig én EnvironmentConfigProvider for lokal fra lokalmodulen, men fant 0."
     }
 
     @Test

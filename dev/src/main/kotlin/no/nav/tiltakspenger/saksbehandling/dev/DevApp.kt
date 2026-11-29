@@ -30,9 +30,9 @@ fun main() {
  * Utviklingsimaget starter bare i dev-gcp, så det avviser blant annet prod før noe bruker `Configuration`.
  * [startApp] er et eget argument slik at sperren kan testes uten å starte serveren.
  */
-fun startDevApp(klynge: String?, startApp: () -> Unit) {
-    check(klynge == DevKonfigurasjonsleverandør.KLYNGE) {
-        "Utviklingsimaget kan bare starte i ${DevKonfigurasjonsleverandør.KLYNGE}, men NAIS_CLUSTER_NAME er $klynge."
+fun startDevApp(cluster: String?, startApp: () -> Unit) {
+    check(cluster == DevConfigProvider.CLUSTER) {
+        "Utviklingsimaget kan bare starte i ${DevConfigProvider.CLUSTER}, men NAIS_CLUSTER_NAME er $cluster."
     }
     startApp()
 }

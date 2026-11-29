@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 data object DevConfig : EnvironmentConfig {
-    override val environmentProfile = EnvironmentProfile.ANNEN_NAIS_KLYNGE
+    override val environmentProfile = EnvironmentProfile.OTHER_NAIS_CLUSTER
     override val httpPort = 8080
     override val logbackConfigurationFile = "logback.xml"
 

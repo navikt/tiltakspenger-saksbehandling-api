@@ -68,9 +68,9 @@ Den avhenger av rota, `dev` og rotas testfixtures i `src/testFixtures`, og verke
 I rota er `dev` og `lokal` bare med på testenes classpath.
 Testene kompilerer mot `dev`, mens `lokal` bare er med når de kjører.
 `ProdConfig` brukes i `prod-gcp`.
-Ellers lastes konfigurasjonen med `ServiceLoader` i Java, og oppstarten krever nøyaktig én leverandør for klyngen.
+Ellers lastes konfigurasjonen med `ServiceLoader` i Java, og oppstarten krever nøyaktig én provider for clusteret.
 `DevConfig` for dev-gcp ligger i `dev`, og `LocalConfig` ligger i `lokal`.
-Leverandøren i `lokal` brukes med `NAIS_CLUSTER_NAME=lokal` (som Compose setter) eller når variabelen mangler.
+Provideren i `lokal` brukes med `NAIS_CLUSTER_NAME=lokal` (som Compose setter) eller når variabelen mangler.
 Lokal kode er ikke med i prod- eller utviklingsdistribusjonen.
 Produksjonsimaget kan derfor verken starte lokalt eller i dev-gcp, og utviklingsimaget starter bare i dev-gcp.
 Diagnostikkruten `GET /sak/{saksnummer}/oppdragstilstand` finnes bare i utviklingsimaget, i tester og i `LokalMain`.
