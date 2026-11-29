@@ -127,4 +127,12 @@ fun KanIkkeOppretteMeldekortbehandling.tilStatusOgErrorJson(): Pair<HttpStatusCo
             kode = "kjede_er_under_behandling",
         ),
     )
+
+    is KanIkkeOppretteMeldekortbehandling.KjedeBleTattSamtidig -> Pair(
+        HttpStatusCode.Conflict,
+        ErrorJson(
+            melding = "Meldeperiodekjedene ${this.kjedeIder} ble behandlet av en annen behandling samtidig. Last saken på nytt og prøv igjen.",
+            kode = "kjede_ble_tatt_samtidig",
+        ),
+    )
 }

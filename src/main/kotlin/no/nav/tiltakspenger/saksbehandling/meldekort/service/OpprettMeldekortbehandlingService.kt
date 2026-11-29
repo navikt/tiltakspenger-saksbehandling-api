@@ -18,6 +18,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.klage.domene.KlagebehandlingId
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortbehandlingRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandling
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandlinger
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.opprettManuellMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.oppfølgingsenhet.NavkontorService
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
@@ -89,9 +90,19 @@ class OpprettMeldekortbehandlingService(
         val statistikk = statistikkService.generer(
             oppdatertSak.genererSaksstatistikk(meldekortbehandling, StatistikkhendelseType.OPPRETTET_BEHANDLING),
         )
-        sessionFactory.withTransactionContext { tx ->
-            meldekortbehandlingRepo.lagre(meldekortbehandling, null, tx)
-            statistikkService.lagre(statistikk, tx)
+        val tatteKjeder = sessionFactory.withTransactionContext { tx ->
+            meldekortbehandlingRepo.låsKjedeendringer(sak.id, tx)
+            val lagrede = meldekortbehandlingRepo.hentForSakId(sak.id, tx) ?: Meldekortbehandlinger.empty()
+            sak.meldekortbehandlinger.kjederTattAvAndreBehandlinger(lagrede, meldekortbehandling.kjedeIder).also {
+                if (it.isEmpty()) {
+                    meldekortbehandlingRepo.lagre(meldekortbehandling, null, tx)
+                    statistikkService.lagre(statistikk, tx)
+                }
+            }
+        }
+        if (tatteKjeder.isNotEmpty()) {
+            logger.warn { "Kunne ikke opprette meldekortbehandling på sak ${sak.id}, siden kjedene $tatteKjeder ble tatt av en annen behandling samtidig" }
+            return KanIkkeOppretteMeldekortbehandling.KjedeBleTattSamtidig(tatteKjeder).left()
         }
 
         logger.info { "Opprettet behandling ${meldekortbehandling.id} på meldeperiodekjedene ${kommando.kjedeIder} for sak ${kommando.sakId}" }
@@ -118,6 +129,11 @@ sealed interface KanIkkeOppretteMeldekortbehandling {
 
     /** En meldeperiodekjede kan bare være omfattet av én åpen meldekortbehandling om gangen. */
     data class KjedeErUnderBehandling(
+        val kjedeIder: Set<MeldeperiodeKjedeId>,
+    ) : KanIkkeOppretteMeldekortbehandling
+
+    /** En annen behandling tok kjedene mens behandlingen ble opprettet, så den bygger på et utdatert bilde av saken. */
+    data class KjedeBleTattSamtidig(
         val kjedeIder: Set<MeldeperiodeKjedeId>,
     ) : KanIkkeOppretteMeldekortbehandling
 }

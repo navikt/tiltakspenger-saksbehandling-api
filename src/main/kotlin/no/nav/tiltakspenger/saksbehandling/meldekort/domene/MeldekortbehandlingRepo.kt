@@ -33,7 +33,7 @@ interface MeldekortbehandlingRepo {
     fun oppdater(
         meldekortbehandling: Meldekortbehandling,
         simuleringMedMetadata: SimuleringMedMetadata?,
-        transactionContext: TransactionContext? = null,
+        transactionContext: TransactionContext?,
     )
 
     fun hentForSakId(
@@ -102,4 +102,14 @@ interface MeldekortbehandlingRepo {
     fun hentBehandlingerTilDatadeling(limit: Int = 10): List<Meldekortbehandling>
 
     fun markerBehandlingSendtTilDatadeling(meldekortId: MeldekortId, tidspunkt: LocalDateTime)
+
+    /**
+     * Låser sakens meldekortbehandlinger mot samtidige endringer av hvilke kjeder de omfatter, fram til transaksjonen avsluttes.
+     * Tas før sakens behandlinger hentes på nytt og sjekkes, når en behandling opprettes eller oppdateres.
+     * Uten låsen kan automatisk og manuell behandling begge se en kjede som ledig og lagre hver sin behandling av den.
+     */
+    fun låsKjedeendringer(
+        sakId: SakId,
+        transactionContext: TransactionContext,
+    )
 }

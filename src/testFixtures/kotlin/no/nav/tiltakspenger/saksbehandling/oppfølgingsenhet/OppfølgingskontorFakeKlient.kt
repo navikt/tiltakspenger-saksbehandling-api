@@ -37,9 +37,18 @@ class OppfølgingskontorFakeKlient(
         ).right()
     },
 ) : OppfølgingskontorKlient {
+    /**
+     * Kjøres én gang ved neste oppslag av kontortilhørighet, slik at tester kan la et annet kall endre saken mens oppslaget pågår.
+     * Nullstilles før den kjøres, så den ikke kjøres på nytt av oppslag den selv utløser.
+     */
+    var underOppslag: (suspend () -> Unit)? = null
+
     override suspend fun hentKontorTilhørighet(
         fnr: Fnr,
-    ): Either<KanIkkeHenteOppfølgingskontor, KontorTilhørighetMedMetadata> = kontorTilhørighet(fnr)
+    ): Either<KanIkkeHenteOppfølgingskontor, KontorTilhørighetMedMetadata> {
+        underOppslag?.also { underOppslag = null }?.invoke()
+        return kontorTilhørighet(fnr)
+    }
 
     override suspend fun hentKontorhistorikk(
         fnr: Fnr,

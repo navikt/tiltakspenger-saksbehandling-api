@@ -27,6 +27,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortbehandlingR
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatisk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandlinger
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.opprettAutomatiskMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.utledPrioriteringAvKorrigering
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.opprettVedtak
@@ -223,10 +224,13 @@ class AutomatiskMeldekortbehandlingJobb(
         } else {
             logger.at(status.loggnivå) { message = logMsg + if (prioritering != null) " - Prioriteres i benken" else "" }
 
+            // Et meldekort som allerede er behandlet manuelt eller i en avbrutt behandling, trenger ingen oppgave.
             // Ved Left hopper vi over statusoppdateringen under, slik at meldekortet (og dermed gosysoppgaven) prøves på nytt neste kjøring.
             // Oppgaveopprettelsen har allerede logget.
-            meldekort.opprettOppgaveHvisAdressebeskyttetEllerSkjermetBruker(correlationId)
-                .getOrElse { return }
+            if (meldekort.behandlingId == null) {
+                meldekort.opprettOppgaveHvisAdressebeskyttetEllerSkjermetBruker(correlationId)
+                    .getOrElse { return }
+            }
         }
 
         brukersMeldekortRepo.oppdaterAutomatiskBehandletStatus(
@@ -326,9 +330,17 @@ class AutomatiskMeldekortbehandlingJobb(
             Statistikkhendelser(meldekortbehandling.tilStatistikkMeldekortDTO(clock)),
         )
 
-        sessionFactory.withTransactionContext { tx ->
+        // Sjekkes på nytt under sakens lås, siden saksbehandler kan ha tatt kjeden mens saken var hentet, typisk under simuleringen.
+        val tatteKjeder = sessionFactory.withTransactionContext { tx ->
+            meldekortbehandlingRepo.låsKjedeendringer(sak.id, tx)
+            val lagrede = meldekortbehandlingRepo.hentForSakId(sak.id, tx) ?: Meldekortbehandlinger.empty()
+            val tatteKjeder = sak.meldekortbehandlinger.kjederTattAvAndreBehandlinger(lagrede, meldekortbehandling.kjedeIder)
+            if (tatteKjeder.isNotEmpty()) {
+                return@withTransactionContext tatteKjeder
+            }
             meldekortbehandlingRepo.lagre(meldekortbehandling, simulering, tx)
             meldekortvedtakRepo.lagre(meldekortvedtak, tx)
+            brukersMeldekortRepo.markerSomBehandlet(meldekortbehandling, tx)
             brukersMeldekortRepo.markerSomAutomatiskBehandlet(
                 meldekortId = meldekortId,
                 metadata = meldekort.behandletAutomatiskForsøkshistorikk.inkrementer(
@@ -339,6 +351,14 @@ class AutomatiskMeldekortbehandlingJobb(
             )
             statistikkService.lagre(statistikkDTO, tx)
             sakService.markerSkalSendesTilMeldekortApi(sakId = sak.id, sessionContext = tx)
+            tatteKjeder
+        }
+        if (tatteKjeder.isNotEmpty()) {
+            val status = MeldekortBehandletAutomatiskStatus.HAR_ÅPEN_BEHANDLING
+            logger.at(status.loggnivå) {
+                message = "Kjedene $tatteKjeder ble tatt av en annen behandling mens brukers meldekort $meldekortId ble behandlet automatisk - ${meldekortbehandling.loggkontekst()}"
+            }
+            return IkkeBehandlet.Feilet(status).left()
         }
 
         return meldekortbehandling.right()

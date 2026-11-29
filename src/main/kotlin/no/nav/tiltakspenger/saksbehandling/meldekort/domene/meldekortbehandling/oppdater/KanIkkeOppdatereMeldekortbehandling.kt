@@ -20,4 +20,9 @@ sealed interface KanIkkeOppdatereMeldekortbehandling {
     data class KjedeErUnderBehandling(
         val kjedeIder: Set<MeldeperiodeKjedeId>,
     ) : KanIkkeOppdatereMeldekortbehandling
+
+    /** En annen behandling tok kjedene mens behandlingen ble oppdatert, så oppdateringen bygger på et utdatert bilde av saken. */
+    data class KjedeBleTattSamtidig(
+        val kjedeIder: Set<MeldeperiodeKjedeId>,
+    ) : KanIkkeOppdatereMeldekortbehandling
 }

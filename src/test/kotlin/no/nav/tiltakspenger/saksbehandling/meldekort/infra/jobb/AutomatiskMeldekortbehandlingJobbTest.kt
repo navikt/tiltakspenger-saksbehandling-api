@@ -7,8 +7,11 @@ import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlinx.coroutines.test.runTest
+import no.nav.tiltakspenger.libs.common.CorrelationId
+import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.common.fixedClockAt
+import no.nav.tiltakspenger.libs.common.getOrFail
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.common.plus
 import no.nav.tiltakspenger.libs.dato.april
@@ -31,6 +34,8 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.Bru
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.InnmeldtStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatisk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortUnderBehandling
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.avbryt.AvbrytMeldekortbehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandlingIverksatt
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.Meldeperiode
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.nyOpprettetMeldekortbehandling
@@ -38,6 +43,8 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.httpKlientUventetStatus
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.objectmothers.søknadsbehandlingIverksattMedMeldeperioder
+import no.nav.tiltakspenger.saksbehandling.oppgave.infra.OppgaveFakeKlient
+import no.nav.tiltakspenger.saksbehandling.person.infra.http.FellesFakeSkjermingsklient
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettRevurderingInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgBehandleMeldekortAutomatisk
@@ -86,6 +93,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
 
             sisteMeldekortbehandling.shouldBeInstanceOf<MeldekortBehandletAutomatisk>()
             sisteMeldekortbehandling.brukersMeldekort.id shouldBe brukersMeldekort.id
+            sisteMeldekortbehandling.brukersMeldekort.behandlingId shouldBe sisteMeldekortbehandling.id
             // Team Sak vil bare ha de manuelle meldekortbehandlingene i saksstatistikken.
             tac.sessionFactory.hentSaksstatistikk(sak.id).none { it.behandlingType == StatistikkBehandlingType.MELDEKORT } shouldBe true
 
@@ -2038,6 +2046,149 @@ class AutomatiskMeldekortbehandlingJobbTest {
                     // Statusen kan prøves på nytt, så meldekortet plukkes opp igjen når saksbehandler er ferdig.
                     it.behandlesAutomatisk shouldBe true
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `skal ikke behandle automatisk når saksbehandler tar kjeden mens jobben simulerer`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val kjede = sak.meldeperiodeKjeder.first()
+
+                val brukersMeldekort = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = nå(clock),
+                )
+                brukersMeldekortRepo.lagre(brukersMeldekort)
+
+                // Jobben har hentet saken og venter på simuleringen når saksbehandler oppretter en behandling av samme kjede.
+                tac.utbetalingFakeKlient.underSimulering = {
+                    tac.nyOpprettetMeldekortbehandling(sakId = sak.id, kjedeId = kjede.kjedeId)
+                }
+
+                tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
+
+                // Saksbehandlers behandling er den eneste, og eier fortsatt brukers meldekort.
+                val manuell = meldekortbehandlingRepo.hentForSakId(sak.id)!!.single()
+                manuell.shouldBeInstanceOf<MeldekortUnderBehandling>()
+                manuell.meldeperioder.brukersMeldekort.map { it.id } shouldBe listOf(brukersMeldekort.id)
+
+                brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!.let {
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.HAR_ÅPEN_BEHANDLING
+                    it.behandlesAutomatisk shouldBe true
+                    it.behandlingId shouldBe null
+                }
+            }
+        }
+    }
+
+    /** Brukeren er skjermet, så meldekortet hadde fått en Gosys-oppgave om det ikke allerede var behandlet. */
+    @Test
+    fun `skal ikke behandle automatisk et meldekort som var knyttet til en avbrutt behandling`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
+                val oppgaveKlient = tac.oppgaveKlient as OppgaveFakeKlient
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val kjede = sak.meldeperiodeKjeder.first()
+                (tac.personContext.fellesSkjermingsklient as FellesFakeSkjermingsklient).leggTil(sak.fnr, true)
+
+                val brukersMeldekort = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = nå(clock),
+                )
+                brukersMeldekortRepo.lagre(brukersMeldekort)
+
+                // Saksbehandler tar kjeden før jobben har kjørt, og behandlingen knyttes til meldekortet.
+                val (_, behandling) = tac.nyOpprettetMeldekortbehandling(
+                    sakId = sak.id,
+                    kjedeId = kjede.kjedeId,
+                )
+                service.behandleBrukersMeldekort(clock)
+                brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!
+                    .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.HAR_ÅPEN_BEHANDLING
+
+                tac.meldekortContext.avbrytMeldekortbehandlingService.avbryt(
+                    AvbrytMeldekortbehandlingKommando(
+                        sakId = sak.id,
+                        meldekortId = behandling.id,
+                        begrunnelse = "Behandles ikke".toNonBlankString(),
+                        saksbehandler = ObjectMother.saksbehandler(),
+                        correlationId = CorrelationId.generate(),
+                    ),
+                ).getOrFail()
+                val oppgaverFørJobben = oppgaveKlient.opprettedeOppgaveIder
+
+                service.behandleBrukersMeldekort(clock = fixedClockAt(nå(clock).plusMinutes(2)))
+
+                tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.godkjenteMeldekort.shouldBeEmpty()
+                brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!.let {
+                    it.behandlingId shouldBe behandling.id
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.BEHANDLET_I_AVBRUTT_BEHANDLING
+                    it.behandlesAutomatisk shouldBe false
+                }
+                oppgaveKlient.opprettedeOppgaveIder shouldBe oppgaverFørJobben
+            }
+        }
+    }
+
+    /**
+     * Den nyere innsendingen er behandlet automatisk og har erstattet den eldre, som ikke kunne behandles automatisk.
+     * En manuell behandling av kjeden tar derfor ikke med den eldre innsendingen.
+     */
+    @Test
+    fun `manuell behandling knytter ikke et meldekort som er erstattet av en nyere, automatisk behandlet innsending`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val kjede = sak.meldeperiodeKjeder.first()
+
+                val erstattet = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = false,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = nå(clock).minusHours(1),
+                )
+                val nyere = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = nå(clock),
+                )
+                brukersMeldekortRepo.lagre(erstattet)
+                brukersMeldekortRepo.lagre(nyere)
+                tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
+                brukersMeldekortRepo.hentForMeldekortId(nyere.id)!!.behandlingId shouldNotBe null
+
+                val (_, manuell) = tac.nyOpprettetMeldekortbehandling(
+                    sakId = sak.id,
+                    kjedeId = kjede.kjedeId,
+                )
+
+                manuell.meldeperioder.brukersMeldekort.shouldBeEmpty()
+                brukersMeldekortRepo.hentForMeldekortId(erstattet.id)!!.behandlingId shouldBe null
             }
         }
     }

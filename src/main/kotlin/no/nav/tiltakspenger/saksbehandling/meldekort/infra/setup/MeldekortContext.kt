@@ -98,6 +98,7 @@ open class MeldekortContext(
         IverksettMeldekortbehandlingService(
             oppdaterBeregningOgSimuleringMeldekortService = oppdaterBeregningOgSimuleringMeldekortService,
             meldekortbehandlingRepo = meldekortbehandlingRepo,
+            brukersMeldekortRepo = brukersMeldekortRepo,
             meldeperiodeRepo = meldeperiodeRepo,
             sessionFactory = sessionFactory,
             sakService = sakService,
@@ -112,6 +113,7 @@ open class MeldekortContext(
             meldekortbehandlingRepo = meldekortbehandlingRepo,
             sakService = sakService,
             simulerService = simulerService,
+            sessionFactory = sessionFactory,
         )
     }
     val opprettMeldekortbehandlingService by lazy {
@@ -220,6 +222,7 @@ open class MeldekortContext(
     val avbrytMeldekortbehandlingService by lazy {
         AvbrytMeldekortbehandlingService(
             meldekortbehandlingRepo = meldekortbehandlingRepo,
+            brukersMeldekortRepo = brukersMeldekortRepo,
             sakService = sakService,
             clock = clock,
             sessionFactory = sessionFactory,
