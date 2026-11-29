@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.opprett
 
 import arrow.core.Tuple5
+import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -29,7 +30,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIn
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
 
 /**
- * Route: [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.opprettMeldekortbehandlingRoute]
+ * Route: [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.opprettMeldekortbehandlingRoute] og [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.opprettMeldekortbehandlingerRoute]
  */
 interface OpprettMeldekortbehandlingBuilder {
 
@@ -139,5 +140,46 @@ interface OpprettMeldekortbehandlingBuilder {
             meldekortbehandling,
             jsonObject,
         )
+    }
+
+    /**
+     * Oppretter meldekortbehandlinger for kjeder fra en eller flere saker.
+     * Returnerer sakene og behandlingene i rekkefølgen fra responsen, eller null dersom responsen ikke er 200 OK.
+     */
+    suspend fun ApplicationTestBuilder.opprettMeldekortbehandlinger(
+        tac: TestApplicationContext,
+        kjeder: List<Pair<SakId, MeldeperiodeKjedeId>>,
+        saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
+        forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
+        medJsonBody: ((jsonBody: String) -> Unit)? = null,
+    ): List<Pair<Sak, MeldekortUnderBehandling>>? {
+        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        tac.leggTilBruker(jwt, saksbehandler)
+        val kjederJson = kjeder.joinToString(", ") { (sakId, kjedeId) ->
+            """{ "sakId": "$sakId", "kjedeId": "${kjedeId.verdi}" }"""
+        }
+        val response = defaultRequestWithAssertions(
+            HttpMethod.POST,
+            "/meldekort/opprettBehandlinger",
+            jwt = jwt,
+            forventet = forventet,
+            body = """{ "kjeder": [ $kjederJson ] }""",
+        )
+        if (medJsonBody != null) {
+            medJsonBody(response.body)
+        }
+
+        if (response.statusCode != 200) {
+            return null
+        }
+
+        return objectMapper.readTree(response.body).get("behandlinger").toList().map {
+            val behandling = tac.meldekortContext.meldekortbehandlingRepo.hent(
+                meldekortId = MeldekortId.fromString(it.get("behandlingId").asString()),
+            ) as MeldekortUnderBehandling
+            val sak = tac.sakContext.sakRepo.hentForSakId(behandling.sakId)!!
+            sak.saksnummer.toString() shouldBe it.get("saksnummer").asString()
+            sak to behandling
+        }
     }
 }
