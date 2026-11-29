@@ -119,7 +119,7 @@ class BrukersMeldekortKoblingMigreringTest {
 
     @Test
     @IsolatedDatabaseTest
-    fun `beholder eksisterende koblinger, hopper over automatiske behandlinger, og knytter avbrutte og åpne behandlinger til meldekortene som ikke er behandlet tidligere`() {
+    fun `beholder eksisterende koblinger, hopper over automatiske behandlinger, og knytter avbrutte og åpne behandlinger til meldekortene mottatt før de sist ble endret`() {
         // Automatisk behandling krever en hverdag innenfor økonomisystemets åpningstider.
         withTestApplicationContextAndPostgres(
             clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
@@ -137,6 +137,7 @@ class BrukersMeldekortKoblingMigreringTest {
             )!!
             avbrytMeldekortbehandling(tac = tac, sakId = sak.id, meldekortId = avbruttBehandling.id)!!
 
+            val mottattFørLagring = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
             val (_, åpenBehandling, _) = opprettOgOppdaterMeldekortbehandling(
                 tac = tac,
                 sakId = sak.id,
@@ -151,11 +152,14 @@ class BrukersMeldekortKoblingMigreringTest {
 
             tac.hentKoblinger(automatiskBehandling.id) shouldBe mapOf(kjedeId to listOf(automatiskBehandletMeldekort.id))
             tac.hentKoblinger(avbruttBehandling.id) shouldBe mapOf(kjedeId to listOf(korrigertMeldekort.id))
-            tac.hentKoblinger(åpenBehandling.id) shouldBe mapOf(kjedeId to listOf(mottattEtterLagring.id))
+            // Meldekortet mottatt etter at den åpne behandlingen sist ble endret, kan ikke saksbehandler ha sett, og knyttes ikke.
+            tac.hentKoblinger(åpenBehandling.id) shouldBe mapOf(kjedeId to listOf(mottattFørLagring.id))
             // Den avbrutte behandlingen markerer meldekortene sine som behandlet, mens den åpne ikke gjør det.
-            tac.hentBehandlingId(listOf(automatiskBehandletMeldekort.id, korrigertMeldekort.id, mottattEtterLagring.id)) shouldBe mapOf(
+            val meldekortIder = listOf(automatiskBehandletMeldekort.id, korrigertMeldekort.id, mottattFørLagring.id, mottattEtterLagring.id)
+            tac.hentBehandlingId(meldekortIder) shouldBe mapOf(
                 automatiskBehandletMeldekort.id to automatiskBehandling.id,
                 korrigertMeldekort.id to avbruttBehandling.id,
+                mottattFørLagring.id to null,
                 mottattEtterLagring.id to null,
             )
         }

@@ -1,6 +1,9 @@
 -- Knytter manuelle meldekortbehandlinger fra før koblingene ble innført til meldekortene fra bruker som de behandlet.
 -- En manuell behandling behandlet meldekortene på kjedene sine som var mottatt før den sist ble sendt til beslutning, og som ikke er knyttet til en tidligere behandling.
--- Åpne behandlinger knyttes til alle ukoblede meldekort på kjedene sine, slik appen gjør når de lagres.
+-- En åpen behandling knyttes til de ukoblede meldekortene på kjedene sine som var mottatt før den sist ble endret.
+-- Appen knytter de ukoblede meldekortene når behandlingen lagres, og saksbehandler kan ikke ha sett meldekort som kom etterpå.
+-- Meldekort mottatt senere blir stående ukoblet, slik at de vises i benken og knyttes til behandlingen neste gang den lagres.
+-- sist_endret endres også når behandlingen blant annet tildeles, overtas eller legges tilbake, så grensen kan bli noe senere enn siste lagring.
 --
 -- Avbrutte behandlinger behandler også meldekortene de er knyttet til, slik at de ikke tas med i neste behandling.
 -- En avbrutt behandling knyttes til meldekortene på kjedene sine som var mottatt før den ble sendt til beslutning, eller før den ble avbrutt om tidspunktet for sendingen mangler.
@@ -10,6 +13,7 @@
 --
 -- Et ukoblet meldekort knyttes til den første manuelle eller avbrutte behandlingen av kjeden, sortert på frist, som det var mottatt før.
 -- En kjede kan bare ha én åpen behandling om gangen, så fristene følger rekkefølgen behandlingene av kjeden ble avsluttet i, med en åpen behandling sist.
+-- Den åpne behandlingen er sist også med sist_endret som frist, siden den ble opprettet eller utvidet med kjeden etter at forrige behandling av kjeden var avsluttet.
 -- Opprettet følger ikke den rekkefølgen, siden en eldre åpen behandling kan utvides med en kjede som en nyere behandling allerede har behandlet.
 -- Automatiske behandlinger er allerede knyttet til meldekortet de behandlet, og knyttes ikke til flere.
 --
@@ -23,7 +27,7 @@ WITH behandling_av_kjede AS (
            meldeperiode ->> 'kjedeId' AS kjede_id,
            meldeperiode -> 'brukersMeldekortIder' AS brukers_meldekort_ider,
            CASE
-               WHEN m.status IN ('KLAR_TIL_BEHANDLING', 'UNDER_BEHANDLING') THEN 'infinity'::timestamptz
+               WHEN m.status IN ('KLAR_TIL_BEHANDLING', 'UNDER_BEHANDLING') THEN m.sist_endret
                WHEN m.status = 'AVBRUTT' THEN coalesce(m.sendt_til_beslutning, (m.avbrutt ->> 'avbruttTidspunkt')::timestamptz, m.sist_endret)
                ELSE m.sendt_til_beslutning
            END AS frist
