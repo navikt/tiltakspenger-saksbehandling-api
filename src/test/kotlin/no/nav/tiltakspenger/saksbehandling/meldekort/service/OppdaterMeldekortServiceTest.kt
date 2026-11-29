@@ -9,12 +9,16 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.CorrelationId
+import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
+import no.nav.tiltakspenger.libs.common.fixedClockAt
 import no.nav.tiltakspenger.libs.common.getOrFail
 import no.nav.tiltakspenger.libs.dato.februar
 import no.nav.tiltakspenger.libs.dato.januar
+import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.avbryt.AvbrytMeldekortbehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.KanIkkeOppdatereMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.OppdaterMeldekortbehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.OppdaterMeldekortbehandlingKommando.OppdatertMeldeperiode.OppdatertDag
@@ -370,6 +374,59 @@ class OppdaterMeldekortServiceTest {
                     ),
                     clock = clock,
                 ) shouldBe KanIkkeOppdatereMeldekortbehandling.KjedeErUnderBehandling(setOf(førsteKjedeId)).left()
+            }
+        }
+    }
+
+    @Test
+    fun `Kan ikke utvide en behandling med en kjede som en annen behandling tar under simuleringen`() {
+        val clock = TikkendeKlokke(fixedClockAt(3.mars(2025)))
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val (sak) = iverksettSøknadsbehandling(
+                    tac = tac,
+                    innvilgelsesperioder = ObjectMother.innvilgelsesperioder(
+                        Periode(6.januar(2025), 2.februar(2025)),
+                    ),
+                )
+                val førsteKjedeId = sak.meldeperiodeKjeder.first().kjedeId
+
+                // En behandling av første kjede gir utfylte dager å utvide med, og avbrytes så kjeden blir ledig.
+                val (_, avbrutt) = tac.nyOpprettetMeldekortbehandling(sakId = sak.id, kjedeId = førsteKjedeId)
+                tac.meldekortContext.avbrytMeldekortbehandlingService.avbryt(
+                    AvbrytMeldekortbehandlingKommando(
+                        sakId = sak.id,
+                        meldekortId = avbrutt.id,
+                        begrunnelse = "Behandles ikke".toNonBlankString(),
+                        saksbehandler = ObjectMother.saksbehandler(),
+                        correlationId = CorrelationId.generate(),
+                    ),
+                ).getOrFail()
+
+                val (_, behandlingPåAndreKjede) = tac.nyOpprettetMeldekortbehandling(
+                    sakId = sak.id,
+                    kjedeId = sak.meldeperiodeKjeder[1].kjedeId,
+                )
+
+                // En annen saksbehandler tar første kjede mens utvidelsen simuleres.
+                tac.utbetalingFakeKlient.underSimulering = {
+                    tac.nyOpprettetMeldekortbehandling(sakId = sak.id, kjedeId = førsteKjedeId)
+                }
+
+                val saksbehandler = ObjectMother.saksbehandler()
+                tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
+                    kommando = ObjectMother.oppdaterMeldekortKommando(
+                        sakId = sak.id,
+                        meldekortId = behandlingPåAndreKjede.id,
+                        saksbehandler = saksbehandler,
+                        meldeperioder = avbrutt.tilOppdaterMeldekortKommando(saksbehandler).meldeperioder +
+                            behandlingPåAndreKjede.tilOppdaterMeldekortKommando(saksbehandler).meldeperioder,
+                    ),
+                    clock = clock,
+                ) shouldBe KanIkkeOppdatereMeldekortbehandling.KjedeBleTattSamtidig(setOf(førsteKjedeId)).left()
+
+                tac.meldekortContext.meldekortbehandlingRepo.hent(behandlingPåAndreKjede.id)!!
+                    .kjedeIder shouldBe behandlingPåAndreKjede.kjedeIder
             }
         }
     }

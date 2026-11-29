@@ -101,6 +101,27 @@ data class Meldekortbehandlinger(
         return kjedeIder.filterTo(mutableSetOf()) { it in opptatteKjeder }
     }
 
+    /**
+     * Finner de av [kjedeIder] som en annen behandling har tatt etter at dette øyeblikksbildet ble hentet.
+     * [lagrede] må være hentet på nytt under [no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortbehandlingRepo.låsKjedeendringer], rett før behandlingen av kjedene lagres.
+     * En kjede er tatt dersom den har en åpen behandling annen enn [ekskluderBehandlingId], eller en behandling som ikke var med i øyeblikksbildet.
+     * Det siste fanger en automatisk behandling som er iverksatt i mellomtiden, og som har gjort øyeblikksbildets brukers meldekort og behandlingstyper utdaterte.
+     */
+    fun kjederTattAvAndreBehandlinger(
+        lagrede: Meldekortbehandlinger,
+        kjedeIder: Collection<MeldeperiodeKjedeId>,
+        ekskluderBehandlingId: MeldekortId? = null,
+    ): Set<MeldeperiodeKjedeId> {
+        val kjenteIder = this.map { it.id }.toSet()
+        val kjederMedNyeBehandlinger = lagrede
+            .filterNot { it.id in kjenteIder }
+            .flatMap { it.kjedeIder }
+            .toSet()
+
+        return lagrede.kjederMedAnnenÅpenBehandling(kjedeIder, ekskluderBehandlingId) +
+            kjedeIder.filterTo(mutableSetOf()) { it in kjederMedNyeBehandlinger }
+    }
+
     fun sendTilBeslutter(
         kommando: SendMeldekortbehandlingTilBeslutterKommando,
         clock: Clock,

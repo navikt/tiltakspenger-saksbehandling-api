@@ -113,6 +113,7 @@ open class MeldekortContext(
             meldekortbehandlingRepo = meldekortbehandlingRepo,
             sakService = sakService,
             simulerService = simulerService,
+            sessionFactory = sessionFactory,
         )
     }
     val opprettMeldekortbehandlingService by lazy {

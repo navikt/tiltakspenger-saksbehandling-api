@@ -91,6 +91,12 @@ class UtbetalingFakeKlient(
     /** Kjøres mens Hel Ved migrerer, slik at tester kan la et annet kall endre migreringen samtidig. */
     var underMigrering: (() -> Unit)? = null
 
+    /**
+     * Kjøres én gang ved neste simulering, slik at tester kan la et annet kall endre saken mens simuleringen pågår.
+     * Nullstilles før den kjøres, så den ikke kjøres på nytt av simuleringer den selv utløser.
+     */
+    var underSimulering: (suspend () -> Unit)? = null
+
     override suspend fun iverksett(
         utbetaling: VedtattUtbetaling,
         forrigeUtbetalingJson: String?,
@@ -143,6 +149,7 @@ class UtbetalingFakeKlient(
         forrigeUtbetalingId: UtbetalingId?,
         meldeperiodeKjeder: MeldeperiodeKjeder,
     ): Either<KunneIkkeSimulere, SimuleringMedMetadata> {
+        underSimulering?.also { underSimulering = null }?.invoke()
         simulerFeil?.let { return it.left() }
         simulering?.let { return it.right() }
 

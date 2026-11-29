@@ -542,6 +542,21 @@ class MeldekortbehandlingPostgresRepo(
         }
     }
 
+    /** Transaksjonslåsen slippes automatisk ved commit eller rollback. */
+    override fun låsKjedeendringer(
+        sakId: SakId,
+        transactionContext: TransactionContext,
+    ) {
+        sessionFactory.withTransaction(transactionContext) { tx ->
+            tx.run(
+                sqlQuery(
+                    "select pg_advisory_xact_lock(hashtext('meldekortbehandling'), hashtext(:sak_id))",
+                    "sak_id" to sakId.toString(),
+                ).asExecute,
+            )
+        }
+    }
+
     companion object {
         /**
          * Felles `set`-del for [oppdater] uten simulering og [oppdaterHvisFortsattUnderBeslutning], som legger til hver sin `where`.

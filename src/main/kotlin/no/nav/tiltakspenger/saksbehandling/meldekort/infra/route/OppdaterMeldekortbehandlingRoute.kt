@@ -1,10 +1,12 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.post
+import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
 import no.nav.tiltakspenger.libs.ktor.common.respond400BadRequest
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.ktor.common.withBody
@@ -110,6 +112,15 @@ suspend fun RoutingContext.respondWithError(meldekort: KanIkkeOppdatereMeldekort
             call.respond400BadRequest(
                 melding = "Meldeperiodekjedene ${meldekort.kjedeIder} er allerede omfattet av en annen åpen meldekortbehandling.",
                 kode = "kjede_er_under_behandling",
+            )
+        }
+
+        is KanIkkeOppdatereMeldekortbehandling.KjedeBleTattSamtidig -> {
+            call.respondJson(
+                statusAndValue = HttpStatusCode.Conflict to ErrorJson(
+                    melding = "Meldeperiodekjedene ${meldekort.kjedeIder} ble behandlet av en annen behandling samtidig. Last saken på nytt og prøv igjen.",
+                    kode = "kjede_ble_tatt_samtidig",
+                ),
             )
         }
     }

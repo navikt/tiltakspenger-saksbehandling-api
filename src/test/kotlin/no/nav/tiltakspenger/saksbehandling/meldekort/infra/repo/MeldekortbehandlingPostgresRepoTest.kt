@@ -1,7 +1,9 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.getOrFail
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortbehandlingStatus
@@ -20,6 +22,9 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.taMelde
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.tattMeldekortbehandlingMedKlageFraKlageRoute
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.underkjennMeldekortbehandling
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Tildelingsmetodene i [MeldekortbehandlingPostgresRepo] har en `where`-vakt på eierskap, og fungerer som en optimistisk lås.
@@ -32,6 +37,29 @@ import org.junit.jupiter.api.Test
  * Sann-siden av de samme vaktene er dekket av rutetestene i `meldekort/infra/route/`.
  */
 class MeldekortbehandlingPostgresRepoTest {
+
+    @Test
+    fun `låsKjedeendringer holder andre transaksjoner på samme sak ute til transaksjonen avsluttes`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val repo = tac.meldekortContext.meldekortbehandlingRepo
+            val sakId = SakId.random()
+
+            fun låsIEgenTransaksjon(sakId: SakId): CompletableFuture<Void> = CompletableFuture.runAsync {
+                tac.sessionFactory.withTransactionContext { repo.låsKjedeendringer(sakId, it) }
+            }
+
+            val venterPåSammeSak = tac.sessionFactory.withTransactionContext { tx ->
+                repo.låsKjedeendringer(sakId, tx)
+                val venter = låsIEgenTransaksjon(sakId)
+                // Låsen gjelder bare saken, så en annen sak låses uten å vente.
+                låsIEgenTransaksjon(SakId.random()).get(10, TimeUnit.SECONDS)
+                shouldThrow<TimeoutException> { venter.get(300, TimeUnit.MILLISECONDS) }
+                venter
+            }
+
+            venterPåSammeSak.get(10, TimeUnit.SECONDS)
+        }
+    }
 
     @Test
     fun `angreMeldekortbehandling gir sann når saksbehandler angrer meldekortbehandlingen sendt til beslutning`() {

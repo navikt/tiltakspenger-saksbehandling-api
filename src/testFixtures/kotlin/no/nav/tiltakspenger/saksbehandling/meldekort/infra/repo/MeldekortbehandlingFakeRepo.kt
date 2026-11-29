@@ -240,4 +240,10 @@ class MeldekortbehandlingFakeRepo : MeldekortbehandlingRepo {
     fun hentFnrForMeldekortId(
         meldekortId: MeldekortId,
     ): Fnr? = data.get()[meldekortId]?.fnr
+
+    /** Fake-repoet har ingen transaksjoner å låse. */
+    override fun låsKjedeendringer(
+        sakId: SakId,
+        transactionContext: TransactionContext,
+    ) = Unit
 }
