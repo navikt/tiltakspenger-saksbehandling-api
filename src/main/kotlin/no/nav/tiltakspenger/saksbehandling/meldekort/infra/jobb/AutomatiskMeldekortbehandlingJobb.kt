@@ -224,10 +224,13 @@ class AutomatiskMeldekortbehandlingJobb(
         } else {
             logger.at(status.loggnivå) { message = logMsg + if (prioritering != null) " - Prioriteres i benken" else "" }
 
+            // Et meldekort som allerede er behandlet manuelt eller i en avbrutt behandling, trenger ingen oppgave.
             // Ved Left hopper vi over statusoppdateringen under, slik at meldekortet (og dermed gosysoppgaven) prøves på nytt neste kjøring.
             // Oppgaveopprettelsen har allerede logget.
-            meldekort.opprettOppgaveHvisAdressebeskyttetEllerSkjermetBruker(correlationId)
-                .getOrElse { return }
+            if (meldekort.behandlingId == null) {
+                meldekort.opprettOppgaveHvisAdressebeskyttetEllerSkjermetBruker(correlationId)
+                    .getOrElse { return }
+            }
         }
 
         brukersMeldekortRepo.oppdaterAutomatiskBehandletStatus(

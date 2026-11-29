@@ -8,9 +8,19 @@ ALTER TABLE meldekort_bruker
     ADD COLUMN IF NOT EXISTS til_etterkontroll boolean NOT NULL DEFAULT false;
 
 -- Meldekort som er knyttet til en åpen behandling, blir behandlet av den og markeres ikke.
+-- Det gjør heller ikke meldekort som er erstattet av en nyere behandlet innsending, eller som fortsatt skal behandles automatisk, siden benken ikke viser dem.
 UPDATE meldekort_bruker mb
 SET til_etterkontroll = true
 WHERE mb.behandling_id IS NULL
+  AND mb.behandles_automatisk = false
+  AND NOT EXISTS (
+      SELECT 1
+      FROM meldekort_bruker nyere
+      WHERE nyere.sak_id = mb.sak_id
+        AND nyere.meldeperiode_kjede_id = mb.meldeperiode_kjede_id
+        AND nyere.mottatt > mb.mottatt
+        AND nyere.behandling_id IS NOT NULL
+  )
   AND NOT EXISTS (
       SELECT 1
       FROM meldekortbehandling m

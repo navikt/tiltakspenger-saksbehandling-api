@@ -16,6 +16,13 @@
 -- Den åpne behandlingen er sist også med sist_endret som frist, siden den ble opprettet eller utvidet med kjeden etter at forrige behandling av kjeden var avsluttet.
 -- Opprettet følger ikke den rekkefølgen, siden en eldre åpen behandling kan utvides med en kjede som en nyere behandling allerede har behandlet.
 -- Automatiske behandlinger er allerede knyttet til meldekortet de behandlet, og knyttes ikke til flere.
+-- Et meldekort er erstattet når en nyere innsending for kjeden er behandlet automatisk, og knyttes ikke til behandlinger med frist etter den automatiske iverksettelsen.
+-- Det er samme regel som appen bruker når den knytter ubehandlede meldekort til en behandling.
+-- Et erstattet meldekort blir stående ukoblet, men vises ikke i benken.
+--
+-- avbruttTidspunkt er en LocalDateTime uten tidssone, som appen skriver i JVM-ens tidssone.
+-- Castes den til timestamptz i sesjonen Flyway kjører i, tolkes den i samme tidssone som appen lagrer de andre tidspunktene med.
+-- En sesjon med annen tidssone gir feil frist, så migreringen skal ikke kjøres for hånd.
 --
 -- Eksisterende koblinger beholdes, og meldekort som allerede er knyttet til en behandling, knyttes ikke på nytt.
 -- Migreringen kan dermed kjøres flere ganger uten å endre resultatet.
@@ -39,6 +46,17 @@ koblet AS (
     FROM behandling_av_kjede b
     CROSS JOIN jsonb_array_elements_text(b.brukers_meldekort_ider) AS brukers_meldekort_id
 ),
+automatisk_behandlet AS (
+    SELECT mb.sak_id,
+           mb.meldeperiode_kjede_id,
+           mb.mottatt,
+           m.iverksatt_tidspunkt
+    FROM meldekortbehandling m
+    CROSS JOIN jsonb_array_elements(m.meldeperioder) AS meldeperiode
+    CROSS JOIN jsonb_array_elements_text(meldeperiode -> 'brukersMeldekortIder') AS k(brukers_meldekort_id)
+    JOIN meldekort_bruker mb ON mb.id = k.brukers_meldekort_id
+    WHERE m.status = 'AUTOMATISK_BEHANDLET'
+),
 ny_kobling AS (
     SELECT DISTINCT ON (mb.id) mb.id AS brukers_meldekort_id,
                                b.id AS meldekortbehandling_id,
@@ -50,6 +68,14 @@ ny_kobling AS (
         AND mb.mottatt < b.frist
     WHERE b.status <> 'AUTOMATISK_BEHANDLET'
       AND NOT EXISTS (SELECT 1 FROM koblet WHERE koblet.brukers_meldekort_id = mb.id)
+      AND NOT EXISTS (
+          SELECT 1
+          FROM automatisk_behandlet nyere
+          WHERE nyere.sak_id = mb.sak_id
+            AND nyere.meldeperiode_kjede_id = mb.meldeperiode_kjede_id
+            AND nyere.mottatt > mb.mottatt
+            AND nyere.iverksatt_tidspunkt < b.frist
+      )
     ORDER BY mb.id, b.frist, b.opprettet, b.id
 ),
 -- Bygger de nye listene med joins framfor korrelerte underspørringer per meldeperiode.

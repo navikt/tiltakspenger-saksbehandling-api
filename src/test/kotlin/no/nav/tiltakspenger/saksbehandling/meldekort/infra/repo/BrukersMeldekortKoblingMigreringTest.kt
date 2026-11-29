@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo
 
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotliquery.queryOf
 import no.nav.tiltakspenger.libs.common.MeldekortId
@@ -294,6 +295,7 @@ class BrukersMeldekortKoblingMigreringTest {
             val (sak, automatiskBehandletMeldekort) = this.iverksettSøknadsbehandlingOgBehandleMeldekortAutomatisk(tac)
             val automatiskBehandling = tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.single()
             val korrigering = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
+            tac.settBehandlesManuelt(korrigering.id)
             val mottattEtterIverksettelse = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
             // Etterligner feilen: korrigeringen kom inn mens jobben var stengt, og den automatiske behandlingen ble iverksatt etterpå.
             tac.settIverksattTidspunktMellom(automatiskBehandling.id, korrigering.id, mottattEtterIverksettelse.id)
@@ -322,6 +324,7 @@ class BrukersMeldekortKoblingMigreringTest {
             val (sak, _) = this.iverksettSøknadsbehandlingOgBehandleMeldekortAutomatisk(tac)
             val automatiskBehandling = tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.single()
             val korrigering = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
+            tac.settBehandlesManuelt(korrigering.id)
             opprettMeldekortbehandlingForSakId(tac = tac, sakId = sak.id, kjedeId = sak.meldeperiodeKjeder[0].kjedeId)!!
             val mottattEtterOpprettelse = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
             tac.settIverksattTidspunktMellom(automatiskBehandling.id, korrigering.id, mottattEtterOpprettelse.id)
@@ -329,6 +332,46 @@ class BrukersMeldekortKoblingMigreringTest {
             tac.kjørMigrering()
 
             tac.hentTilEtterkontroll(listOf(korrigering.id)) shouldBe mapOf(korrigering.id to false)
+        }
+    }
+
+    /**
+     * Korrigeringen kunne ikke behandles automatisk, og en nyere innsending ble behandlet automatisk og erstattet den.
+     * Den manuelle behandlingen etterpå tok derfor ikke med korrigeringen.
+     * Migreringene skal verken knytte den til den manuelle behandlingen eller markere den til etterkontroll.
+     */
+    @Test
+    @IsolatedDatabaseTest
+    fun `knytter ikke og markerer ikke et meldekort som er erstattet av en nyere, automatisk behandlet innsending`() {
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
+            runIsolated = true,
+        ) { tac ->
+            val (sak, _) = this.iverksettSøknadsbehandlingOgBehandleMeldekortAutomatisk(tac)
+            val kjedeId = sak.meldeperiodeKjeder[0].kjedeId
+            val førsteAutomatiske = tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.single()
+            val erstattet = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
+            tac.settBehandlesManuelt(erstattet.id)
+            val nyere = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
+            // Jobben venter til den forrige utbetalingen på saken er kvittert ut.
+            tac.utbetalingContext.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+            tac.utbetalingContext.oppdaterUtbetalingsstatusJobb.oppdaterUtbetalingsstatus()
+            tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
+            tac.hentBehandlingId(listOf(nyere.id))[nyere.id] shouldNotBe null
+            val (_, _, manuell) = opprettOgIverksettMeldekortbehandling(tac = tac, sakId = sak.id, kjedeId = kjedeId)!!
+            // Etterligner at korrigeringen kom inn mens jobben var stengt, slik at den ellers ville blitt markert til etterkontroll.
+            tac.settIverksattTidspunktMellom(førsteAutomatiske.id, erstattet.id, nyere.id)
+
+            tac.fjernKoblinger(manuell.id)
+            tac.fjernMarkeringer()
+            tac.kjørMigrering()
+
+            tac.hentKoblinger(manuell.id) shouldBe mapOf(kjedeId to emptyList())
+            tac.hentBehandlingId(listOf(erstattet.id, nyere.id)).let {
+                it[erstattet.id] shouldBe null
+                it[nyere.id] shouldNotBe null
+            }
+            tac.hentTilEtterkontroll(listOf(erstattet.id)) shouldBe mapOf(erstattet.id to false)
         }
     }
 
@@ -382,6 +425,20 @@ class BrukersMeldekortKoblingMigreringTest {
                 )!!
             }
         }
+
+    /**
+     * Ruta tar imot meldekortet med behandlesAutomatisk = true, og jobben setter det til false når meldekortet ikke kan behandles automatisk.
+     */
+    private fun TestApplicationContextMedPostgres.settBehandlesManuelt(meldekortId: MeldekortId) {
+        (sessionFactory as PostgresSessionFactory).withSession { session ->
+            session.run(
+                queryOf(
+                    "update meldekort_bruker set behandles_automatisk = false where id = :id",
+                    mapOf("id" to meldekortId.toString()),
+                ).asUpdate,
+            )
+        }
+    }
 
     private fun TestApplicationContextMedPostgres.fjernMarkeringer() {
         (sessionFactory as PostgresSessionFactory).withSession { session ->

@@ -15,3 +15,7 @@ DROP INDEX IF EXISTS idx_meldekort_bruker_apent_kjede_mottatt;
 -- Benken bruker nå behandling_id og koblingene til åpne behandlinger, så ingen spørringer bruker den lenger.
 -- Oppslag på sak_id dekkes av idx_utfylt_meldekort_sak_id.
 DROP INDEX IF EXISTS idx_meldekortbehandling_kjede_jsonb_sist_endret;
+
+-- V287–V289 har oppdatert de fleste radene i tabellene, så statistikken oppdateres før appen starter mot dem.
+ANALYZE meldekortbehandling;
+ANALYZE meldekort_bruker;
