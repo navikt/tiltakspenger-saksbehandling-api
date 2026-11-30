@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.ta
 
 import arrow.core.Tuple5
+import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -8,6 +9,7 @@ import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.dato.april
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.HttpMethod
+import no.nav.tiltakspenger.libs.json.objectMapper
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
@@ -34,7 +36,7 @@ import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
 import org.json.JSONObject
 
 /**
- * Route: [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.taMeldekortbehandlingRoute]
+ * Route: [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.taMeldekortbehandlingRoute] og [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.taMeldekortbehandlingerRoute]
  * Dto: [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.dto.MeldekortbehandlingDTO]
  */
 interface TaMeldekortbehandlingBuilder {
@@ -183,6 +185,47 @@ interface TaMeldekortbehandlingBuilder {
                 oppdatertSak.hentMeldekortbehandling(meldekortId)!!,
                 jsonObject,
             )
+        }
+    }
+
+    /**
+     * Tar flere meldekortbehandlinger på én gang, på tvers av saker.
+     *
+     * @return sakene og behandlingene slik de er lagret etter at de er tatt, i samme rekkefølge som [behandlinger].
+     */
+    suspend fun ApplicationTestBuilder.taMeldekortbehandlinger(
+        tac: TestApplicationContext,
+        behandlinger: List<Pair<SakId, MeldekortId>>,
+        saksbehandlerEllerBeslutter: Saksbehandler = ObjectMother.saksbehandler(),
+        forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
+        medJsonBody: ((jsonBody: String) -> Unit)? = null,
+    ): List<Pair<Sak, Meldekortbehandling>>? {
+        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandlerEllerBeslutter)
+        tac.leggTilBruker(jwt, saksbehandlerEllerBeslutter)
+        val behandlingerJson = behandlinger.joinToString(", ") { (sakId, meldekortId) ->
+            """{ "sakId": "$sakId", "behandlingId": "$meldekortId" }"""
+        }
+        val response = defaultRequestWithAssertions(
+            HttpMethod.POST,
+            "/meldekort/ta",
+            jwt = jwt,
+            forventet = forventet,
+            body = """{ "behandlinger": [ $behandlingerJson ] }""",
+        )
+        if (medJsonBody != null) {
+            medJsonBody(response.body)
+        }
+
+        if (response.statusCode != 200) {
+            return null
+        }
+
+        return objectMapper.readTree(response.body).get("behandlinger").toList().map {
+            val meldekortId = MeldekortId.fromString(it.get("behandlingId").asString())
+            val sakId = behandlinger.single { (_, id) -> id == meldekortId }.first
+            val sak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
+            sak.saksnummer.toString() shouldBe it.get("saksnummer").asString()
+            sak to sak.hentMeldekortbehandling(meldekortId)!!
         }
     }
 }

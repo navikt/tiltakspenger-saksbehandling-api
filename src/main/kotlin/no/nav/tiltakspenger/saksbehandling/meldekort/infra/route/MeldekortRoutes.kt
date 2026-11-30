@@ -53,6 +53,7 @@ fun Route.meldekortRoutes(
     overtaMeldekortbehandlingRoute(overtaMeldekortbehandlingService, auditService, tilgangskontrollService, clock)
     mottaMeldekortRoute(mottaBrukerutfyltMeldekortService)
     taMeldekortbehandlingRoute(auditService, taMeldekortbehandlingService, tilgangskontrollService, clock)
+    taMeldekortbehandlingerRoute(auditService, taMeldekortbehandlingService, tilgangskontrollService)
     underkjennMeldekortbehandlingRoute(
         underkjennMeldekortbehandlingService,
         auditService,
