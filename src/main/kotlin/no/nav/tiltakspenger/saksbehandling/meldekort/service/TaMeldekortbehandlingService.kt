@@ -53,6 +53,7 @@ class TaMeldekortbehandlingService(
     /**
      * Tar alle meldekortbehandlingene, eller ingen av dem: kan én ikke tas, lagres ingenting.
      * Om behandlingen tas som saksbehandler eller beslutter avgjøres av statusen til hver enkelt behandling.
+     * Behandlingene lagres i fast rekkefølge, så samtidige forespørsler med de samme behandlingene ikke venter på hverandre i ring.
      */
     suspend fun taMeldekortbehandlinger(
         kommando: TaMeldekortbehandlingerKommando,
@@ -72,7 +73,7 @@ class TaMeldekortbehandlingService(
         }
 
         sessionFactory.withTransactionContext { tx ->
-            tatte.forEach { lagre(it, kommando.saksbehandler, tx) }
+            tatte.sortedBy { it.behandling.id.toString() }.forEach { lagre(it, kommando.saksbehandler, tx) }
         }
 
         tatte.forEach {

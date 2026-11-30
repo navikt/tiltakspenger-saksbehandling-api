@@ -75,6 +75,24 @@ class TaMeldekortbehandlingerRouteTest {
     }
 
     @Test
+    fun `feiler dersom samme behandling er sendt inn flere ganger`() {
+        withTestApplicationContext { tac ->
+            val (sak, _, _, behandling) = iverksettSøknadsbehandlingOpprettMeldekortbehandlingOgLeggTilbake(tac)!!
+
+            taMeldekortbehandlinger(
+                tac = tac,
+                behandlinger = listOf(sak.id to behandling.id, sak.id to behandling.id),
+                forventet = ForventetRespons(400, contentType = "application/json; charset=UTF-8"),
+                medJsonBody = { it harKode "duplikate_behandlinger" },
+            )
+
+            val ikkeTatt = tac.sakContext.sakRepo.hentForSakId(sak.id)!!.hentMeldekortbehandling(behandling.id)!!
+            ikkeTatt.status shouldBe MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING
+            ikkeTatt.saksbehandler shouldBe null
+        }
+    }
+
+    @Test
     fun `feiler dersom behandlinger er tom`() {
         withTestApplicationContext { tac ->
             taMeldekortbehandlinger(

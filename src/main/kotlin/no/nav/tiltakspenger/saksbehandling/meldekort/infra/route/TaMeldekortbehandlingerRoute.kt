@@ -74,6 +74,14 @@ fun Route.taMeldekortbehandlingerRoute(
                 )
             },
         )
+        val duplikater = kommando.behandlinger.groupBy { it.meldekortId }.filterValues { it.size > 1 }.keys
+        if (duplikater.isNotEmpty()) {
+            call.respond400BadRequest(
+                melding = "Behandlingene $duplikater er sendt inn mer enn én gang.",
+                kode = "duplikate_behandlinger",
+            )
+            return@post
+        }
 
         val correlationId = call.correlationId()
         krevSaksbehandlerEllerBeslutterRolle(saksbehandler)
