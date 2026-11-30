@@ -31,6 +31,7 @@ data object LocalConfig : EnvironmentConfig {
     override val roleVeileder = "13d39d54-4af9-44a8-a57c-e223df62ab86"
     override val roleUtvikler = "8e07be64-c44a-4730-8053-3910ff4e3e92"
     override val roleTilbakekreving = "bdfbab87-3016-4341-97ca-8053ff1e3962"
+    override val roleStrengtFortroligAdresse = "a1b518e2-3947-478d-8929-e5d685c47cac"
 
     // Brukes ikke lokalt
     override val electorPath = ""

@@ -32,6 +32,7 @@ interface EnvironmentConfig {
     val roleVeileder: String
     val roleUtvikler: String
     val roleTilbakekreving: String
+    val roleStrengtFortroligAdresse: String
 
     val electorPath: String
     val appImage: String
@@ -139,6 +140,7 @@ data object ProdConfig : EnvironmentConfig {
     override val roleVeileder: String = System.getenv("ROLE_VEILEDER")
     override val roleUtvikler: String = System.getenv("ROLE_UTVIKLER")
     override val roleTilbakekreving: String = System.getenv("ROLE_TILBAKEKREVING")
+    override val roleStrengtFortroligAdresse: String = System.getenv("ROLE_STRENGT_FORTROLIG_ADRESSE")
 
     override val electorPath: String = System.getenv("ELECTOR_PATH")
     override val appImage: String = System.getenv("NAIS_APP_IMAGE")
