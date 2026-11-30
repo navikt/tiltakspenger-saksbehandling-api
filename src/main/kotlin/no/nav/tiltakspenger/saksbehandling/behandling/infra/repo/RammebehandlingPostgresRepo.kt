@@ -325,12 +325,10 @@ class RammebehandlingPostgresRepo(
                     from behandling b
                     where
                       b.behandlingstype = 'REVURDERING' and
-                      b.status = 'UNDER_AUTOMATISK_BEHANDLING' and
-                      (b.venter_til is null or b.venter_til < :now)
+                      b.status = 'UNDER_AUTOMATISK_BEHANDLING'
                     order by b.opprettet
                     limit :limit
                     """.trimIndent(),
-                    "now" to nå(clock),
                     "limit" to limit,
                 ).map { RammebehandlingId.fromString(it.string("id")) }.asList,
             )

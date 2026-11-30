@@ -18,7 +18,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.RammebehandlingRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.StartRevurderingKommando
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.jobb.DelautomatiskRevurderingJobb
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.ForberedtRevurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.HentSaksopplysingerService
@@ -45,7 +44,7 @@ import java.time.LocalDateTime
 /**
  * Hendelsene tolkes ikke — consumerne setter bare en markør ([Tiltaksdeltaker.sisteUbehandletEndringTidspunkt]) på deltakeren, og jobben henter nå-tilstanden for deltakelsen ferskt fra tiltakshistorikk-tjenesten.
  * Nå-tilstanden sammenlignes med saken, og relevante endringer fører til at en revurdering opprettes automatisk.
- * Automatiske søknadsbehandlinger og forlengelser på vent får fremskyndet ny vurdering når deltakelsen endres.
+ * Automatiske søknadsbehandlinger på vent får fremskyndet ny vurdering når deltakelsen endres.
  * Har saken en åpen behandling, følges endringen ikke opp, siden saksbehandler da allerede ser på saken.
  * Er den åpne behandlingen en ubestemt revurdering, legges endringen i stedet til som en ny grunn i den.
  * Er den ubestemte revurderingen ikke tildelt en saksbehandler, hentes også saksopplysningene på nytt.
@@ -266,28 +265,18 @@ class OppdatertTiltaksdeltakelseJobb(
     }
 
     /**
-     * Oppdaterer venterTil for alle åpne søknadsbehandlinger og forlengelser for deltakeren som er under automatisk behandling og satt på vent.
+     * Oppdaterer venterTil for alle åpne søknadsbehandlinger for deltakeren som er under automatisk behandling og satt på vent.
      * Slik vurderes de på nytt med den oppdaterte deltakelsen, siden saksopplysningene hentes på nytt når de vekkes.
-     * Det opprettes ingen ny revurdering for endringen så lenge forlengelsen er åpen, se [finnEndringerForDeltakelse].
      */
     private fun Sak.oppdaterAutomatiskeBehandlingerPåVent(tiltaksdeltakerId: TiltaksdeltakerId) {
         val nyVenterTil = nå(clock).plusMinutes(MINUTTER_FORSINKELSE)
-        val søknadsbehandlinger = rammebehandlinger.åpneSøknadsbehandlinger
+        rammebehandlinger.åpneSøknadsbehandlinger
             .filter { it.søknad.tiltak?.tiltaksdeltakerId == tiltaksdeltakerId && it.erUnderAutomatiskBehandling && it.ventestatus.erSattPåVent }
             .map { it.oppdaterVenterTil(nyVenterTil = nyVenterTil, clock = clock) }
-        val forlengelser = rammebehandlinger.åpneBehandlinger
-            .filterIsInstance<Revurdering>()
-            .filter {
-                it.automatiskOpprettetGrunn?.tiltaksdeltakerId == tiltaksdeltakerId &&
-                    it.resultat is Revurderingsresultat.Innvilgelse &&
-                    it.erUnderAutomatiskBehandling &&
-                    it.ventestatus.erSattPåVent
+            .forEach {
+                rammebehandlingRepo.lagre(it)
+                log.info { "Har oppdatert venterTil for automatisk behandling med id ${it.id} pga endring på deltaker med intern id $tiltaksdeltakerId" }
             }
-            .map { it.oppdaterVenterTil(nyVenterTil = nyVenterTil, clock = clock) }
-        (søknadsbehandlinger + forlengelser).forEach {
-            rammebehandlingRepo.lagre(it)
-            log.info { "Har oppdatert venterTil for automatisk behandling med id ${it.id} pga endring på deltaker med intern id $tiltaksdeltakerId" }
-        }
     }
 
     /**
