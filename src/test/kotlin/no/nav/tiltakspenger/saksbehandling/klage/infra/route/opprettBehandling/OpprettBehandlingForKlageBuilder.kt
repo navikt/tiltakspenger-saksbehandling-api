@@ -97,7 +97,7 @@ interface OpprettBehandlingForKlageBuilder {
      *  4. vurderer klagebehandling til omgjøring
      *  5. oppretter ny revurdering
      *
-     *  @param type må være en av [REVURDERING_INNVILGELSE, REVURDERING_OMGJØRING]
+     *  @param type REVURDERING_OMGJØRING, eller en type ruten ikke godtar sammen med en [forventet] feilrespons.
      */
     suspend fun ApplicationTestBuilder.opprettetRevurderingForKlage(
         tac: TestApplicationContext,
@@ -122,7 +122,7 @@ interface OpprettBehandlingForKlageBuilder {
             vedtakIdSomOmgjøres = if (type == "REVURDERING_OMGJØRING") vedtakIdSomOmgjøres else null,
             type = type,
             forventet = forventet,
-        )!!
+        ) ?: return null
 
         return Triple(sakEtterOpprettelseAvKlage, revurdering as Revurdering, revurderingJson)
     }
@@ -136,7 +136,7 @@ interface OpprettBehandlingForKlageBuilder {
      *
      *  Dersom ny rammebehandling er en søknadsbehandling, brukes eksisterende søknad på saken.
      *
-     * @param behandlingstype En av: [SØKNADSBEHANDLING_INNVILGELSE, REVURDERING_INNVILGELSE, REVURDERING_OMGJØRING]
+     * @param behandlingstype En av: [SØKNADSBEHANDLING_INNVILGELSE, REVURDERING_OMGJØRING]
      */
     suspend fun ApplicationTestBuilder.opprettetRammebehandlingMedOpprettholdtKlage(
         tac: TestApplicationContext,
@@ -202,7 +202,7 @@ interface OpprettBehandlingForKlageBuilder {
 
     /**
      * oppretterholder klagebehandling som deretter fører til en omgjøring
-     * @param type En av: [SØKNADSBEHANDLING_INNVILGELSE, REVURDERING_INNVILGELSE, REVURDERING_OMGJØRING]
+     * @param type En av: [SØKNADSBEHANDLING_INNVILGELSE, REVURDERING_OMGJØRING]
      */
     suspend fun ApplicationTestBuilder.rammebehandlingMedFerdigstiltOpprettholdtKlage(
         tac: TestApplicationContext,
@@ -315,7 +315,7 @@ interface OpprettBehandlingForKlageBuilder {
 
     /**
      * Forventer at det allerede finnes en sak, formkravene er OK og man har vurdert til omgjøring.
-     * @param type En av: [SØKNADSBEHANDLING_INNVILGELSE, REVURDERING_INNVILGELSE, REVURDERING_OMGJØRING, MELDEKORTBEHANDLING]
+     * @param type En av: [SØKNADSBEHANDLING_INNVILGELSE, REVURDERING_OMGJØRING, MELDEKORTBEHANDLING]
      * @param søknadId Påkrevt ved [type] SØKNADSBEHANDLING_INNVILGELSE
      * @param kjedeId Påkrevd ved [type] MELDEKORTBEHANDLING
      * @param vedtakIdSomOmgjøres Påkrevt ved [type] REVURDERING_OMGJØRING & MELDEKORTBEHANDLING
@@ -362,7 +362,7 @@ interface OpprettBehandlingForKlageBuilder {
             return Triple(
                 oppdatertSak,
                 when (type) {
-                    "SØKNADSBEHANDLING_INNVILGELSE", "REVURDERING_INNVILGELSE", "REVURDERING_OMGJØRING" -> oppdatertSak.rammebehandlinger.last()
+                    "SØKNADSBEHANDLING_INNVILGELSE", "REVURDERING_OMGJØRING" -> oppdatertSak.rammebehandlinger.last()
                     "MELDEKORTBEHANDLING" -> oppdatertSak.meldekortbehandlinger.last()
                     else -> error("ukjent return-domene type for $type")
                 },

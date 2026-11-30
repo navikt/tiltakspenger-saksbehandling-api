@@ -17,13 +17,6 @@ data class StartRevurderingDTO(
         correlationId: CorrelationId,
     ): StartRevurderingKommando {
         return when (revurderingType) {
-            StartRevurderingTypeDTO.REVURDERING_INNVILGELSE -> StartRevurderingKommando.Innvilgelse(
-                sakId = sakId,
-                correlationId = correlationId,
-                saksbehandler = saksbehandler,
-                klagebehandlingId = null,
-            )
-
             StartRevurderingTypeDTO.STANS -> StartRevurderingKommando.Stans(
                 sakId = sakId,
                 correlationId = correlationId,
@@ -50,8 +43,8 @@ data class StartRevurderingDTO(
     }
 }
 
+/** Revurdering til innvilgelse er faset ut og kan ikke lenger startes eller konverteres til; bruk forlengelse eller omgjøring. */
 enum class StartRevurderingTypeDTO {
-    REVURDERING_INNVILGELSE,
     STANS,
     OMGJØRING,
     FORLENGELSE,

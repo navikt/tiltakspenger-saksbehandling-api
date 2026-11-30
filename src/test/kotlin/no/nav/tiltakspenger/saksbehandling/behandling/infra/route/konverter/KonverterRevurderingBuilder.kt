@@ -22,7 +22,7 @@ import no.nav.tiltakspenger.saksbehandling.sak.Sak
 interface KonverterRevurderingBuilder {
 
     /**
-     * [revurderingType] er verdien til `StartRevurderingTypeDTO`, f.eks. `STANS` eller `REVURDERING_INNVILGELSE`.
+     * [revurderingType] er verdien til `StartRevurderingTypeDTO`, f.eks. `STANS` eller `FORLENGELSE`.
      * [antallVisteAutomatiskOpprettedeGrunner] er som standard antallet grunner revurderingen har, slik frontend sender det.
      * Returnerer null dersom responsen ikke er 200 OK.
      */

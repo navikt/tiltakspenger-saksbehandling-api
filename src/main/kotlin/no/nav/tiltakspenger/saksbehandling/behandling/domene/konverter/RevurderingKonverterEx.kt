@@ -47,8 +47,6 @@ fun Sak.konverterRevurdering(
     val nyttResultat: Revurderingsresultat = when (kommando) {
         is KonverterRevurderingKommando.TilStans -> Revurderingsresultat.Stans.empty
 
-        is KonverterRevurderingKommando.TilInnvilgelse -> Revurderingsresultat.Innvilgelse.empty
-
         is KonverterRevurderingKommando.TilOmgjøring -> Omgjøringsresultat.OmgjøringIkkeValgt(OmgjørRammevedtak.empty)
 
         is KonverterRevurderingKommando.TilForlengelse -> {
@@ -91,7 +89,6 @@ fun Rammebehandling.kanKonvertere(saksbehandler: Saksbehandler): Either<KanIkkeK
 
 private fun Revurderingsresultat.harSammeTypeSom(kommando: KonverterRevurderingKommando): Boolean = when (kommando) {
     is KonverterRevurderingKommando.TilStans -> this is Revurderingsresultat.Stans
-    is KonverterRevurderingKommando.TilInnvilgelse -> this is Revurderingsresultat.Innvilgelse
     is KonverterRevurderingKommando.TilOmgjøring -> this is Omgjøringsresultat
     is KonverterRevurderingKommando.TilForlengelse -> this is Revurderingsresultat.Forlengelse
 }

@@ -26,13 +26,6 @@ sealed interface KonverterRevurderingKommando {
         override val antallVisteAutomatiskOpprettedeGrunner: Int,
     ) : KonverterRevurderingKommando
 
-    data class TilInnvilgelse(
-        override val sakId: SakId,
-        override val behandlingId: RammebehandlingId,
-        override val saksbehandler: Saksbehandler,
-        override val antallVisteAutomatiskOpprettedeGrunner: Int,
-    ) : KonverterRevurderingKommando
-
     /** Under-resultatet til omgjøringen velges av saksbehandler i behandlingen, slik som når en omgjøring startes. */
     data class TilOmgjøring(
         override val sakId: SakId,

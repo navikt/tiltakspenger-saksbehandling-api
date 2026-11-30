@@ -142,7 +142,7 @@ class ReversertOpphørTest {
     fun `kan ikke innvilge reversert opphør ved revurdering til innvilgelse`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, søknadsvedtak, opprinneligDeltakelse) = innvilgStansOgForkortDeltakelsen(tac)
-            val (_, revurdering) = startRevurderingInnvilgelse(tac, sak.id)!!
+            val (_, revurdering) = startRevurderingInnvilgelse(tac, sak.id)
 
             oppdaterRevurderingInnvilgelse(
                 tac = tac,

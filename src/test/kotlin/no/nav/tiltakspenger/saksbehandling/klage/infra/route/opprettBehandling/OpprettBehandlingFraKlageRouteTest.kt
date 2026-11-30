@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.klage.infra.route.opprettBehandling
 
 import arrow.core.nonEmptyListOf
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.dato.februar
@@ -100,67 +101,13 @@ class OpprettBehandlingFraKlageRouteTest {
     }
 
     @Test
-    fun `kan opprette revurdering innvilgelse for klagebehandling`() {
+    fun `kan ikke opprette revurdering innvilgelse for klagebehandling, som er faset ut`() {
         withTestApplicationContextAndPostgres { tac ->
-            val (sak, rammebehandlingMedKlagebehandling, json) = opprettetRevurderingForKlage(
+            opprettetRevurderingForKlage(
                 tac = tac,
                 type = "REVURDERING_INNVILGELSE",
-            )!!
-            val klagebehandling = rammebehandlingMedKlagebehandling.klagebehandling!!
-            klagebehandling shouldBe Klagebehandling(
-                id = klagebehandling.id,
-                sakId = sak.id,
-                opprettet = klagebehandling.opprettet,
-                sistEndret = klagebehandling.sistEndret,
-                saksnummer = sak.saksnummer,
-                fnr = sak.fnr,
-                status = Klagebehandlingsstatus.UNDER_BEHANDLING,
-                klagensJournalpostId = JournalpostId("12345"),
-                klagensJournalpostOpprettet = klagebehandling.klagensJournalpostOpprettet,
-                saksbehandler = "saksbehandlerKlagebehandling",
-                resultat = Klagebehandlingsresultat.Omgjør(
-                    årsak = KlageOmgjøringsårsak.PROSESSUELL_FEIL,
-                    begrunnelse = Begrunnelse.createOrThrow("Begrunnelse for omgjøring"),
-                    behandlingId = nonEmptyListOf(rammebehandlingMedKlagebehandling.id),
-                    ferdigstiltTidspunkt = null,
-                    begrunnelseFerdigstilling = null,
-                    åpenBehandlingId = rammebehandlingMedKlagebehandling.id,
-                ),
-                formkrav = KlageFormkrav(
-                    erKlagerPartISaken = true,
-                    klagesDetPåKonkreteElementerIVedtaket = true,
-                    erKlagefristenOverholdt = true,
-                    erKlagenSignert = true,
-                    erUnntakForKlagefrist = null,
-                    vedtakDetKlagesPå = sak.vedtaksliste.rammevedtaksliste.first().id,
-                    behandlingDetKlagesPå = sak.vedtaksliste.rammevedtaksliste.first().rammebehandling.id,
-                    innsendingsdato = 16.februar(2026),
-                    innsendingskilde = KlageInnsendingskilde.DIGITAL,
-                ),
-                iverksattTidspunkt = null,
-                avbrutt = null,
-                ventestatus = Ventestatus(),
-                forvaltningsmelding = null,
-            )
-
-            json.toString().shouldBeRevurderingDTO(
-                gyldigeKommandoer = listOf("Saksbehandle", "LeggTilbakeSaksbehandler", "SettPåVent", "Avbryt"),
-                behandlingId = rammebehandlingMedKlagebehandling.id,
-                status = "UNDER_BEHANDLING",
-                sakId = sak.id,
-                saksnummer = sak.saksnummer,
-                klagebehandlingId = klagebehandling.id,
-                rammevedtakId = null,
-                resultat = RammebehandlingResultatTypeDTO.REVURDERING_INNVILGELSE,
-                attesteringer = emptyList(),
-                iverksattTidspunkt = null,
-                beslutter = null,
-                vedtaksperiode = null,
-                barnetillegg = false,
-                innvilgelsesperiode = false,
-                internDeltakelseId = rammebehandlingMedKlagebehandling.saksopplysninger.tiltaksdeltakelser.first().internDeltakelseId.toString(),
-                eksternDeltagelseId = rammebehandlingMedKlagebehandling.saksopplysninger.tiltaksdeltakelser.first().eksternDeltakelseId,
-            )
+                forventet = ForventetRespons(400, contentType = "application/json; charset=UTF-8"),
+            ).shouldBeNull()
         }
     }
 

@@ -42,10 +42,6 @@ class OpprettBehandlingForKlageService(
                     sakId = kommando.sakId,
                     saksbehandler = kommando.saksbehandler,
                     klagebehandlingId = kommando.klagebehandlingId,
-                    type = when (kommando.type) {
-                        OpprettRevurderingFraKlageKommando.Type.INNVILGELSE -> OpprettRevurderingFraKlageKommando.Type.INNVILGELSE
-                        OpprettRevurderingFraKlageKommando.Type.OMGJØRING -> OpprettRevurderingFraKlageKommando.Type.OMGJØRING
-                    },
                     correlationId = kommando.correlationId,
                     vedtakIdSomOmgjøres = kommando.vedtakIdSomOmgjøres,
                 ),

@@ -37,7 +37,7 @@ interface OmgjørEtterKaKlagebehandlingBuilder {
      *
      *  Dersom ny rammebehandling er en søknadsbehandling, brukes eksisterende søknad på saken.
      *
-     * @param behandlingstype En av: [SØKNADSBEHANDLING_INNVILGELSE, REVURDERING_INNVILGELSE, REVURDERING_OMGJØRING]
+     * @param behandlingstype En av: [SØKNADSBEHANDLING_INNVILGELSE, REVURDERING_OMGJØRING]
      */
     suspend fun ApplicationTestBuilder.opprettSakOgOmgjørFraKaKlagebehandlingMedNyRammebehandling(
         tac: TestApplicationContext,

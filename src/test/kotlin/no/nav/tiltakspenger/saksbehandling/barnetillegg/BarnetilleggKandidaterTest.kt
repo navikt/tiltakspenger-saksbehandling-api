@@ -83,7 +83,7 @@ class BarnetilleggKandidaterTest {
                 barnFraSøknad = listOf(kari, lise),
             )
 
-            val (sakMedRevurdering, revurdering, revurderingJson) = startRevurderingInnvilgelse(tac, sak.id)!!
+            val (sakMedRevurdering, revurdering, revurderingJson) = startRevurderingInnvilgelse(tac, sak.id)
 
             // Kari er søkt for i begge søknadene og gir barnetillegg i det første vedtaket, og hentes fra den nyeste søknaden.
             // Ola er lagt til av saksbehandler i det første vedtaket.
@@ -126,7 +126,7 @@ class BarnetilleggKandidaterTest {
                 innvilgelsesperioder = innvilgelsesperioder(periode1, deltakelse),
                 barnFraSøknad = listOf(per),
             )
-            val (_, revurdering) = startRevurderingInnvilgelse(tac, sak.id)!!
+            val (_, revurdering) = startRevurderingInnvilgelse(tac, sak.id)
             val perMedValgtPeriode = per.tilBarnMedBarnetillegg(søknad.id).copy(perioder = nonEmptyListOf(1.februar(2025) til 28.februar(2025)))
 
             val (oppdatertSak, oppdatertRevurdering) = oppdaterRevurderingInnvilgelse(

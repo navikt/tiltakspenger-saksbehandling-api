@@ -71,22 +71,13 @@ private suspend fun Sak.opprettRevurderingFraKlage(
     opprettRevurdering: suspend (StartRevurderingKommando, Sak) -> Either<KanIkkeStarteRevurdering, Pair<Sak, Revurdering>>,
 ): Either<KanIkkeOppretteBehandlingFraKlage, Pair<Sak, Rammebehandling>> {
     return opprettRevurdering(
-        when (kommando.type) {
-            OpprettRevurderingFraKlageKommando.Type.INNVILGELSE -> StartRevurderingKommando.Innvilgelse(
-                sakId = kommando.sakId,
-                correlationId = kommando.correlationId,
-                saksbehandler = kommando.saksbehandler,
-                klagebehandlingId = kommando.klagebehandlingId,
-            )
-
-            OpprettRevurderingFraKlageKommando.Type.OMGJØRING -> StartRevurderingKommando.Omgjøring(
-                sakId = kommando.sakId,
-                correlationId = kommando.correlationId,
-                saksbehandler = kommando.saksbehandler,
-                vedtakIdSomOmgjøres = kommando.vedtakIdSomOmgjøres!!,
-                klagebehandlingId = kommando.klagebehandlingId,
-            )
-        },
+        StartRevurderingKommando.Omgjøring(
+            sakId = kommando.sakId,
+            correlationId = kommando.correlationId,
+            saksbehandler = kommando.saksbehandler,
+            vedtakIdSomOmgjøres = kommando.vedtakIdSomOmgjøres,
+            klagebehandlingId = kommando.klagebehandlingId,
+        ),
         this,
     ).mapLeft { KanIkkeOppretteBehandlingFraKlage.KunneIkkeStarteRevurdering(it) }
 }

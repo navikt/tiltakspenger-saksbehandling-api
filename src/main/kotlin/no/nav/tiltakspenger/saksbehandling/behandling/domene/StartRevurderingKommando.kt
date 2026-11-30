@@ -20,13 +20,6 @@ sealed interface StartRevurderingKommando {
         override val saksbehandler: Saksbehandler,
     ) : StartRevurderingKommando
 
-    data class Innvilgelse(
-        override val sakId: SakId,
-        override val correlationId: CorrelationId,
-        override val saksbehandler: Saksbehandler,
-        val klagebehandlingId: KlagebehandlingId?,
-    ) : StartRevurderingKommando
-
     data class Omgjøring(
         override val sakId: SakId,
         override val correlationId: CorrelationId,

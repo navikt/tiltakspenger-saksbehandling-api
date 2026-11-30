@@ -5,7 +5,9 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import no.nav.tiltakspenger.libs.dato.april
+import no.nav.tiltakspenger.libs.httpklient.infra.kall.HttpMethod
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
+import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
 import no.nav.tiltakspenger.libs.periodisering.SammenhengendePeriodisering
@@ -16,9 +18,10 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Omgjøringsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.tiltaksdeltakelse
-import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgStartRevurderingInnvilgelse
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgStartRevurderingOmgjøring
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgStartRevurderingStans
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterOmgjøringInnvilgelse
@@ -47,21 +50,21 @@ class StartRevurderingTest {
     }
 
     @Test
-    fun `kan starte revurdering innvilgelse`() {
+    fun `kan ikke starte revurdering innvilgelse, som er faset ut`() {
         withTestApplicationContext { tac ->
-            val (sak, _, _, revurdering) = iverksettSøknadsbehandlingOgStartRevurderingInnvilgelse(tac)
-            revurdering.shouldBeInstanceOf<Revurdering>()
-            revurdering.behandlingstype shouldBe Behandlingstype.REVURDERING
-            revurdering.status shouldBe Rammebehandlingsstatus.UNDER_BEHANDLING
-            revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Innvilgelse>()
-            revurdering.sakId shouldBe sak.id
-            revurdering.fritekstTilVedtaksbrev shouldBe null
-            revurdering.begrunnelseVilkårsvurdering shouldBe null
-            revurdering.saksbehandler shouldBe "Z12345"
-            revurdering.saksnummer shouldBe sak.saksnummer
-            revurdering.vedtaksperiode shouldBe null
-            revurdering.attesteringer shouldBe emptyList()
-            revurdering.saksopplysninger.shouldNotBeNull()
+            val (sak) = iverksettSøknadsbehandling(tac)
+            val jwt = tac.lagToken()
+            tac.leggTilBruker(jwt, ObjectMother.saksbehandler())
+
+            defaultRequestWithAssertions(
+                HttpMethod.POST,
+                "/sak/${sak.id}/revurdering/start",
+                jwt = jwt,
+                forventet = ForventetRespons(400, contentType = "application/json; charset=UTF-8"),
+                body = """{"revurderingType": "REVURDERING_INNVILGELSE"}""",
+            )
+
+            tac.sakContext.sakRepo.hentForSakId(sak.id)!!.rammebehandlinger.size shouldBe 1
         }
     }
 

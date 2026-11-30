@@ -24,8 +24,10 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Innvilgelsesperiode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.StartRevurderingKommando
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.opprettInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.RevurderingsresultatType
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.SøknadsbehandlingsresultatType
+import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.ForberedtRevurdering
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedPostgres
 import no.nav.tiltakspenger.saksbehandling.infra.route.RammebehandlingDTOJson
@@ -34,6 +36,9 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgels
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.tilStartRevurderingTypeDTO
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
+import no.nav.tiltakspenger.saksbehandling.statistikk.Statistikkhendelser
+import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.StatistikkhendelseType
+import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.rammebehandling.genererSaksstatistikk
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.Søknad
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIntern
@@ -181,11 +186,7 @@ interface StartRevurderingBuilder {
             oppdatertTiltaksdeltakelse,
         )
 
-        val (oppdatertSak, revurdering, jsonResponse) = startRevurderingForSakId(
-            tac,
-            sak.id,
-            RevurderingsresultatType.INNVILGELSE,
-        )!!
+        val (oppdatertSak, revurdering, jsonResponse) = startRevurderingInnvilgelse(tac, sak.id)
 
         return Tuple5(
             oppdatertSak,
@@ -197,23 +198,61 @@ interface StartRevurderingBuilder {
     }
 
     /**
-     * Starter en ny revurdering til innvilgelse på [sakId]
+     * Oppretter en revurdering til innvilgelse på [sakId], slik prod gjorde før revurdering til innvilgelse ble faset ut.
+     * Prod kan ikke lenger starte slike, så den lagres direkte i stedet for via ruten, mens åpne revurderinger fortsatt behandles via rutene.
      * Merk at denne ikke oppretter sak, søknad eller søknadsbehandling.
-     * */
+     */
     suspend fun ApplicationTestBuilder.startRevurderingInnvilgelse(
         tac: TestApplicationContext,
         sakId: SakId,
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
-        forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
-    ): Triple<Sak, Revurdering, RammebehandlingDTOJson>? {
-        return startRevurderingForSakId(
-            tac = tac,
-            sakId = sakId,
-            type = RevurderingsresultatType.INNVILGELSE,
-            saksbehandler = saksbehandler,
-            rammevedtakIdSomOmgjøres = null,
-            forventet = forventet,
+    ): Triple<Sak, Revurdering, RammebehandlingDTOJson> {
+        val sak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
+        require(sak.harFørstegangsvedtak) { "Må ha en tidligere vedtatt innvilgelse for å kunne revurdere" }
+        val saksopplysninger = tac.behandlingContext.hentSaksopplysingerService.hentSaksopplysningerFraRegistre(
+            fnr = sak.fnr,
+            correlationId = CorrelationId.generate(),
+            tiltaksdeltakelserDetErSøktTiltakspengerFor = sak.tiltaksdeltakelserDetErSøktTiltakspengerFor,
+            aktuelleTiltaksdeltakelserForBehandlingen = sak.tiltaksdeltakelserDetErSøktTiltakspengerFor.map { it.søknadstiltak.tiltaksdeltakerId }.distinct(),
+            inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            sakId = sak.id,
+            saksnummer = sak.saksnummer,
         )
+        val revurdering = Revurdering.opprettInnvilgelse(
+            sakId = sak.id,
+            saksnummer = sak.saksnummer,
+            fnr = sak.fnr,
+            saksbehandler = saksbehandler,
+            saksopplysninger = saksopplysninger,
+            opprettet = nå(tac.clock),
+            klagebehandling = null,
+        )
+        val statistikkService = tac.statistikkContext.statistikkService
+        val statistikk = statistikkService.generer(
+            Statistikkhendelser(revurdering.genererSaksstatistikk(hendelse = StatistikkhendelseType.OPPRETTET_REVURDERING)),
+        )
+        tac.sessionFactory.withTransactionContext { tx ->
+            tac.behandlingContext.startRevurderingService.lagre(ForberedtRevurdering(sak, revurdering, statistikk), tx)
+        }
+
+        val jwt = tac.lagToken()
+        tac.leggTilBruker(jwt, saksbehandler)
+        defaultRequestWithAssertions(
+            HttpMethod.GET,
+            "/sak/${sak.saksnummer.verdi}",
+            jwt = jwt,
+            forventet = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
+        ).apply {
+            val rammebehandlinger = JSONObject(body).getJSONArray("rammebehandlinger")
+            val json: RammebehandlingDTOJson = (0 until rammebehandlinger.length())
+                .map { rammebehandlinger.getJSONObject(it) }
+                .single { it.getString("id") == revurdering.id.toString() }
+            return Triple(
+                tac.sakContext.sakRepo.hentForSakId(sakId)!!,
+                tac.behandlingContext.rammebehandlingRepo.hent(revurdering.id) as Revurdering,
+                json,
+            )
+        }
     }
 
     /**

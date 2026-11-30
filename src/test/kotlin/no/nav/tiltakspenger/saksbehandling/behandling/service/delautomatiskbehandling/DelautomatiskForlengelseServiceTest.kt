@@ -1173,7 +1173,7 @@ class DelautomatiskForlengelseServiceTest {
                 tiltaksdeltakelse = deltakelse,
                 nåtilstand = deltakelse.medPeriode(tilOgMed = 30.juni(2025)),
             )
-            startRevurderingInnvilgelse(tac, sak.id).shouldNotBeNull()
+            startRevurderingInnvilgelse(tac, sak.id)
 
             tac.behandleForlengelseAutomatisk(revurdering)
 
@@ -1187,7 +1187,7 @@ class DelautomatiskForlengelseServiceTest {
             forlengOgBehandleAutomatisk(
                 tac,
                 nåtilstand = { it.medPeriode(fraOgMed = 6.januar(2025)) },
-                førBehandling = { sak -> startRevurderingInnvilgelse(tac, sak.id).shouldNotBeNull() },
+                førBehandling = { sak -> startRevurderingInnvilgelse(tac, sak.id) },
             ).skalVæreOverlattTilSaksbehandler(
                 ManueltBehandlesGrunn.ANNET_APEN_BEHANDLING,
                 ManueltBehandlesGrunn.FORLENGELSE_ENDRET_STARTDATO,
@@ -1329,7 +1329,7 @@ class DelautomatiskForlengelseServiceTest {
                 tiltaksdeltakelse = deltakelse,
                 innvilgelsesperioder = innvilgelsesperioder(deltakelse.lukketPeriode!!, deltakelse),
             )
-            val (_, revurdering) = startRevurderingInnvilgelse(tac, sak.id)!!
+            val (_, revurdering) = startRevurderingInnvilgelse(tac, sak.id)
 
             tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
 
