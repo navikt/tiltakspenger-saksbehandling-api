@@ -58,9 +58,10 @@ Lenker til grensesnittbeskrivelsen og Team Saks dokumentasjon står i KDoc på `
 - Team Sak slår opp behandlingstype, status, resultat og årsak i egne kodetabeller for kildesystemet `TILTAKSP`.
   En ny verdi som ikke finnes der, havner som ukjent, så avklar nye verdier med Team Sak før du tar dem i bruk.
 - Ved strengt fortrolig adresse (kode 6) skjermer vi etter Team Saks tekniske beskrivelse, og Team Sak kontrollerer skjermingen før dataene tas i bruk.
-  `opprettetav` og `ansvarligbeslutter` blir `SKJERMET`.
+  `opprettetav` blir `SKJERMET`.
   Ligger behandlingen hos Vikafossen, blir `ansvarligenhet` `2103` og `saksbehandler` saksbehandlerens fiktive ident; ellers blir begge `SKJERMET`.
   Behandlingen regnes å ligge hos Vikafossen når saksbehandleren har rollen for strengt fortrolig adresse, slått opp i entra-proxy; feiler oppslaget, blir det `SKJERMET`.
+  `ansvarligbeslutter` blir beslutterens fiktive ident når behandlingen ligger hos Vikafossen og beslutteren også har rollen; ellers blir den `SKJERMET`.
   Kode 7 skjermes ikke, og ingen rader holdes tilbake.
   Rader skrevet før endringen har `-5` i stedet for `SKJERMET`.
 

@@ -88,7 +88,10 @@ data class SaksstatistikkDTO(
      * Ved strengt fortrolig adresse saksbehandlerens fiktive Vikafossen-ident når behandlingen ligger hos Vikafossen, ellers `SKJERMET`.
      */
     val saksbehandler: String?,
-    /** `ansvarligbeslutter`: NAV-ident, eller `SKJERMET` ved strengt fortrolig adresse; alltid null for klage. */
+    /**
+     * `ansvarligbeslutter`: NAV-ident; alltid null for klage.
+     * Ved strengt fortrolig adresse beslutterens fiktive Vikafossen-ident når behandlingen ligger hos Vikafossen og beslutteren har rollen for strengt fortrolig adresse, ellers `SKJERMET`.
+     */
     val ansvarligBeslutter: String?,
     /** `tilbakekrevingsbelop`: bare for tilbakekreving, som Team Sak får fra tilbakeløsningen; alltid null hos oss. */
     val tilbakekrevingsbeløp: Double?,

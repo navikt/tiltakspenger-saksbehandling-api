@@ -35,7 +35,8 @@ data class SaksstatistikkAnsvar(
  * Behandlingen regnes å ligge hos Vikafossen når saksbehandleren har rollen for strengt fortrolig adresse.
  * Da sendes saksbehandlerens fiktive ident og Vikafossens enhet 2103, ellers `SKJERMET`.
  * Det gir `SKJERMET` også i tiden før Vikafossen har fått behandlingen, slik Team Sak ber om.
- * Opprettet av og ansvarlig beslutter er alltid `SKJERMET`.
+ * Ligger behandlingen hos Vikafossen og beslutteren også har rollen, sendes beslutterens fiktive ident, ellers `SKJERMET`.
+ * Opprettet av er alltid `SKJERMET`.
  * Felter uten verdi forblir tomme, siden de ikke avslører noe.
  */
 suspend fun Skjermingsoppslag.ansvar(
@@ -55,7 +56,11 @@ suspend fun Skjermingsoppslag.ansvar(
     return SaksstatistikkAnsvar(
         opprettetAv = SKJERMET,
         saksbehandler = if (liggerHosVikafossen) saksbehandler else saksbehandler?.let { SKJERMET },
-        ansvarligBeslutter = ansvarligBeslutter?.let { SKJERMET },
+        ansvarligBeslutter = when {
+            ansvarligBeslutter == null -> null
+            liggerHosVikafossen && harRolleForStrengtFortroligAdresse(ansvarligBeslutter) -> ansvarligBeslutter
+            else -> SKJERMET
+        },
         ansvarligenhet = if (liggerHosVikafossen) VIKAFOSSEN else SKJERMET,
     )
 }

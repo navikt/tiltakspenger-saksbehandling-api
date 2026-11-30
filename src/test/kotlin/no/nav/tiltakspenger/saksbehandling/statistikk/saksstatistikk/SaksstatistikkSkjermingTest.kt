@@ -29,6 +29,18 @@ class SaksstatistikkSkjermingTest {
     }
 
     @Test
+    fun `strengt fortrolig adresse hos Vikafossen sender beslutterens fiktive ident når beslutteren har rollen`() = runTest {
+        skjermingsoppslag(kode6 = true, vikafossenIdenter = setOf("Z111111", "Z222222")).ansvar(fnr, saksbehandler = "Z111111", ansvarligBeslutter = "Z222222") shouldBe
+            SaksstatistikkAnsvar(opprettetAv = SKJERMET, saksbehandler = "Z111111", ansvarligBeslutter = "Z222222", ansvarligenhet = "2103")
+    }
+
+    @Test
+    fun `beslutter med rollen skjermes når behandlingen ikke ligger hos Vikafossen`() = runTest {
+        skjermingsoppslag(kode6 = true, vikafossenIdenter = setOf("Z222222")).ansvar(fnr, saksbehandler = "Z111111", ansvarligBeslutter = "Z222222") shouldBe
+            SaksstatistikkAnsvar(opprettetAv = SKJERMET, saksbehandler = SKJERMET, ansvarligBeslutter = SKJERMET, ansvarligenhet = SKJERMET)
+    }
+
+    @Test
     fun `strengt fortrolig adresse utenfor Vikafossen skjermer ident og enhet`() = runTest {
         skjermingsoppslag(kode6 = true).ansvar(fnr, saksbehandler = "Z111111", ansvarligBeslutter = "Z222222") shouldBe
             SaksstatistikkAnsvar(opprettetAv = SKJERMET, saksbehandler = SKJERMET, ansvarligBeslutter = SKJERMET, ansvarligenhet = SKJERMET)
