@@ -136,6 +136,7 @@ spec:
               - "hent_eller_opprett_sak"
               - "lagre_soknad"
               - "lagre_meldekort"
+              - "hent_utbetaldata"
       {{/if}}
   env:
   {{#each azure.groups}}

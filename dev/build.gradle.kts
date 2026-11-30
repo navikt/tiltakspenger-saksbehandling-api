@@ -37,6 +37,8 @@ dependencies {
     // Alt dev bruker, må allerede ligge i produksjonsdistribusjonen, og verifiserDevDistribusjon kontrollerer det.
     implementation("no.nav.tiltakspenger.libs:common:$felleslibVersion")
     implementation("no.nav.tiltakspenger.libs:ktor-common:$felleslibVersion")
+    implementation("no.nav.tiltakspenger.libs:logging:$felleslibVersion")
+    implementation("no.nav.tiltakspenger.libs:periodisering:$felleslibVersion")
     implementation("no.nav.tiltakspenger.libs:texas:$felleslibVersion")
     implementation("io.ktor:ktor-server-auth:$ktorVersion")
     implementation("io.ktor:ktor-server-core:$ktorVersion")

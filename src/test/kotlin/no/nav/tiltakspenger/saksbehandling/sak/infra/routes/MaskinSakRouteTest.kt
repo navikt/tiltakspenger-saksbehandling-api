@@ -189,20 +189,21 @@ fun medMaskinrute(
 ) {
     val texasClient = object : TexasClientFake(fixedClock) {
         override suspend fun introspectToken(token: String, identityProvider: IdentityProvider): TexasIntrospectionResponse {
-            if (identityProvider != IdentityProvider.AZUREAD || token !in setOf("maskin", "maskin-uten-klient", "maskin-med-blank-klient")) {
+            if (identityProvider != IdentityProvider.AZUREAD || token !in setOf("maskin", "maskin-uten-klient", "maskin-med-blank-klient", "maskin-med-utbetaldata")) {
                 return super.introspectToken(token, identityProvider)
             }
+            val roller = if (token == "maskin-med-utbetaldata") listOf("hent_utbetaldata") else null
             return TexasIntrospectionResponse(
                 active = true,
                 error = null,
                 groups = null,
-                roles = null,
+                roles = roller,
                 other = mutableMapOf(
                     "azp_name" to token,
                     "idtyp" to "app",
                 ).apply {
                     when (token) {
-                        "maskin" -> put("azp", "maskin-id")
+                        "maskin", "maskin-med-utbetaldata" -> put("azp", "maskin-id")
                         "maskin-med-blank-klient" -> put("azp", " ")
                     }
                 },

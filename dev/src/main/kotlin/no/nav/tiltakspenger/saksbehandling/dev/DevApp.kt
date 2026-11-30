@@ -3,6 +3,8 @@ package no.nav.tiltakspenger.saksbehandling.dev
 import io.ktor.server.routing.Route
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.oppdragstilstand.hentOppdragstilstandRoute
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.saksoppslag.utviklingstilgangForSaksoppslag
+import no.nav.tiltakspenger.saksbehandling.dev.utbetaling.infra.route.utbetaldataRoute
+import no.nav.tiltakspenger.saksbehandling.dev.utbetaling.service.UtbetaldataService
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext
 import no.nav.tiltakspenger.saksbehandling.startIMiljø
 
@@ -13,6 +15,16 @@ val registrerUtviklingsruter: Route.(ApplicationContext) -> Unit = { context ->
         auditService = context.personContext.auditService,
         tilgangskontrollService = context.tilgangskontrollService,
         tillatMaskintoken = true,
+    )
+    utbetaldataRoute(
+        service = UtbetaldataService(
+            sakService = context.sakContext.sakService,
+            auditService = context.personContext.auditService,
+            personService = context.personContext.personService,
+            utbetalingsoversiktklient = context.utbetalingContext.utbetalingsoversiktklient,
+            tilgangskontrollService = context.tilgangskontrollService,
+        ),
+        clock = context.clock,
     )
 }
 

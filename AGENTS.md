@@ -38,6 +38,12 @@ Les disse først.
   Oppdragstilstandsruten registreres i dev og lokalt, men bare `registrerUtviklingsruter` aktiverer maskintilgang.
   Saksbehandleroppslag krever Texas-rolle og persontilgang, mens maskinoppslag bruker verifisert systemidentitet og klient-ID uten å slå opp saksbehandlerens persontilgang.
   Begge rutene bruker klient-ID i auditloggen for maskinoppslag og deler maskintilgangen i `dev/sak/infra/route/maskinoppslag/`.
+  Utbetaldataruten `GET /sak/{saksnummer}/utbetaldata` ligger i `dev/utbetaling/infra/route/`, og bare `registrerUtviklingsruter` registrerer den.
+  Maskintoken på utbetaldataruten krever klient-ID og applikasjonsrollen `hent_utbetaldata`, som bare `azure-token-generator` får i dev, og uten rollen avvises kallet i stedet for å falle tilbake på testident eller saksbehandlertilgang.
+  Saksbehandler på utbetaldataruten krever en rolle i `ROLLER_MED_PERSONINNSYN` og persontilgang.
+  Etter persontilgang og audit krever ruten at sakens fnr og alle historiske identer fra PDL har 32 eller høyere i sifrene for måned, og ellers avvises hele kallet med 403 uten kildekall og uten fnr i logg eller feilsvar.
+  Oppslaget bruker forespurt periode som utbetalingsperiode, filtrerer på posteringsdato og avgrenser ytelsene til sakens behandlingsgrunnlagsperioder.
+  Mangler saken behandlingsgrunnlag, svarer ruten med tomme utbetalinger uten kildekall.
   `:dev:verifiserDevDistribusjon` kjører i `check` og kontrollerer at utviklingsdistribusjonen inneholder de samme JAR-filene som produksjon pluss én egen JAR.
   Kontrollen feiler hvis produksjon inneholder dev-pakken eller hvis JAR-fila fra `dev` overlapper med klasser og ressurser fra produksjon.
   Den feiler også hvis en produksjons-JAR har `META-INF/services`-fila for `EnvironmentConfigProvider`, eller hvis JAR-fila fra `dev` ikke registrerer nøyaktig én provider fra dev-pakken.
