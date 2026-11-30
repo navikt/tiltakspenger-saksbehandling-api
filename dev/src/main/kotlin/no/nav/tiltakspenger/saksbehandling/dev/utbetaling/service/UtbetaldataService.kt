@@ -8,7 +8,6 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.common.Saksnummer
-import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.saksbehandling.auditlog.AuditLogEvent
@@ -16,6 +15,7 @@ import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.PersonService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
+import no.nav.tiltakspenger.saksbehandling.dev.person.SyntetiskIdentSperre
 import no.nav.tiltakspenger.saksbehandling.felles.exceptions.IkkeFunnetException
 import no.nav.tiltakspenger.saksbehandling.felles.loggFeil
 import no.nav.tiltakspenger.saksbehandling.person.KunneIkkeHenteFødselsnumre
@@ -35,11 +35,12 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 class UtbetaldataService(
     private val sakService: SakService,
     private val auditService: AuditService,
-    private val personService: PersonService,
+    personService: PersonService,
     private val utbetalingsoversiktklient: Utbetalingsoversiktklient,
     private val tilgangskontrollService: TilgangskontrollService,
 ) {
     private val logger = KotlinLogging.logger {}
+    private val syntetiskIdentSperre = SyntetiskIdentSperre(personService)
 
     /** Den som gjør oppslaget, med identen auditloggen bruker. */
     sealed interface Aktør {
@@ -90,15 +91,14 @@ class UtbetaldataService(
             contextMessage = "Henter utbetaldata for saken",
             correlationId = correlationId,
         )
-        if (!sak.fnr.erSyntetisk()) {
-            return Feil.IkkeSyntetiskIdent.left()
-        }
-        val fødselsnumre = personService.hentNåværendeOgHistoriskeFnr(sak.fnr).getOrElse { feil ->
-            feil.loggFeil(logger, Sikkerlogg, "Ved henting av identer til oppslag av utbetaldata i dev")
-            return Feil.KunneIkkeHenteIdenter(feil).left()
-        }
-        if (fødselsnumre.alle.any { !it.erSyntetisk() }) {
-            return Feil.IkkeSyntetiskIdent.left()
+        val fødselsnumre = syntetiskIdentSperre.kontroller(
+            saksident = sak.fnr,
+            loggkontekst = "Ved henting av identer til oppslag av utbetaldata i dev",
+        ).getOrElse { feil ->
+            return when (feil) {
+                SyntetiskIdentSperre.Feil.IkkeSyntetiskIdent -> Feil.IkkeSyntetiskIdent
+                is SyntetiskIdentSperre.Feil.KunneIkkeHenteIdenter -> Feil.KunneIkkeHenteIdenter(feil.årsak)
+            }.left()
         }
         val periodetype = Oppslagsperiodetype.UTBETALINGSPERIODE
         if (sak.behandlingsgrunnlagsperioder == null) {
@@ -116,9 +116,3 @@ class UtbetaldataService(
         return Resultat(periodetype, oversikt.utbetalinger).right()
     }
 }
-
-/**
- * En ident regnes som syntetisk i dev når sifrene for måned er 32 eller høyere.
- * [Fnr] har allerede nøyaktig 11 siffer, så sifrene kan leses direkte.
- */
-private fun Fnr.erSyntetisk(): Boolean = verdi.substring(2, 4).toInt() >= 32

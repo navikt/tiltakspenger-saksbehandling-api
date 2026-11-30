@@ -13,7 +13,7 @@ import no.nav.tiltakspenger.saksbehandling.infra.setup.CALL_ID_MDC_KEY
 import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ktorSetup
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.OpprettSaksoppslagstilgang
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.saksbehandlertilgangForSaksoppslag
+import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.standardtilgangForSaksoppslag
 import java.time.Clock
 
 fun main() {
@@ -22,7 +22,7 @@ fun main() {
 
 /** Oppstarten på Nais, der [tilleggsruter] lar et annet inngangspunkt legge til egne ruter. */
 fun startIMiljø(
-    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
+    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = standardtilgangForSaksoppslag,
     tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
 ) {
     System.setProperty("logback.configurationFile", Configuration.logbackConfigurationFile)
@@ -64,7 +64,7 @@ fun start(
         tilbakekrevingshendelsePolicy = Configuration.tilbakekrevingshendelsePolicy,
         erProd = Configuration.isProd(),
     ),
-    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
+    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = standardtilgangForSaksoppslag,
     tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
 ) {
     log.info { "App context initialized" }

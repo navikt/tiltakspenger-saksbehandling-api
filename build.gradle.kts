@@ -427,6 +427,7 @@ val rutepakkerMedDekningskrav = listOf(
     "no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.*",
     "no.nav.tiltakspenger.saksbehandling.dev.utbetaling.infra.route.*",
     "no.nav.tiltakspenger.saksbehandling.dev.utbetaling.service.*",
+    "no.nav.tiltakspenger.saksbehandling.dev.person.*",
 )
 
 // `*`-suffikset tar med indre klasser og lambdaer.

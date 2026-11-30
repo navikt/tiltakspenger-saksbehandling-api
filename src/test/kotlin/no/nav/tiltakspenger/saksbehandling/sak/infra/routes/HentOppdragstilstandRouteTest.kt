@@ -36,7 +36,7 @@ class HentOppdragstilstandRouteTest {
     @Test
     fun `henter oppdragstilstand for sak på oppdragsversjon 2`() {
         withTestApplicationContext(tilleggsruter = registrerUtviklingsruter) { tac ->
-            val (sak) = opprettSakOgSøknad(tac = tac)
+            val (sak) = opprettSakOgSøknad(tac = tac, fnr = fnrMedMåned("32"))
 
             val oppdragstilstandJson = hentOppdragstilstandForSaksnummer(
                 tac = tac,
@@ -55,7 +55,7 @@ class HentOppdragstilstandRouteTest {
     @Test
     fun `henter oppdragstilstand for sak som er migrert til oppdragsversjon 3`() {
         withTestApplicationContext(tilleggsruter = registrerUtviklingsruter) { tac ->
-            val (sak) = opprettSakOgSøknad(tac = tac)
+            val (sak) = opprettSakOgSøknad(tac = tac, fnr = fnrMedMåned("32"))
             migrerTilOppdragsversjon3(tac = tac, sakId = sak.id)
 
             val oppdragstilstandJson = hentOppdragstilstandForSaksnummer(
@@ -88,7 +88,7 @@ class HentOppdragstilstandRouteTest {
     @Test
     fun `nektet persontilgang gir 403`() {
         withTestApplicationContext(tilleggsruter = registrerUtviklingsruter) { tac ->
-            val (sak) = opprettSakOgSøknad(tac = tac)
+            val (sak) = opprettSakOgSøknad(tac = tac, fnr = fnrMedMåned("32"))
             tac.tilgangsmaskinFakeClient.leggTil(
                 sak.fnr,
                 Tilgangsvurdering.Avvist(
@@ -132,7 +132,7 @@ class HentOppdragstilstandRouteTest {
 
     @Test
     fun `dev-maskin får samme svar uten persontilgang og logges med faktisk klient-ID`() = medMaskinrute { kontekst ->
-        val (sak) = opprettSakOgSøknad(tac = kontekst)
+        val (sak) = opprettSakOgSøknad(tac = kontekst, fnr = fnrMedMåned("32"))
         val saksbehandler = ObjectMother.saksbehandler()
         kontekst.leggTilBruker("saksbehandler", saksbehandler)
         val sti = "/sak/${sak.saksnummer}/oppdragstilstand"
@@ -183,17 +183,18 @@ class HentOppdragstilstandRouteTest {
     }
 
     @Test
-    fun `lokal standardregistrering avviser maskin og støtter saksbehandler`() = medMaskinrute(
+    fun `lokal registrering uten sperre avviser maskin og slipper gjennom ekte ident for saksbehandler`() = medMaskinrute(
         tilleggsruter = { kontekst ->
             hentOppdragstilstandRoute(
                 sakService = kontekst.sakContext.sakService,
                 utbetalingRepo = kontekst.utbetalingContext.utbetalingRepo,
                 auditService = kontekst.personContext.auditService,
                 tilgangskontrollService = kontekst.tilgangskontrollService,
+                syntetiskIdentSperre = null,
             )
         },
     ) { kontekst ->
-        val (sak) = opprettSakOgSøknad(tac = kontekst)
+        val (sak) = opprettSakOgSøknad(tac = kontekst, fnr = fnrMedMåned("31"))
         val sti = "/sak/${sak.saksnummer}/oppdragstilstand"
         kontekst.leggTilBruker("saksbehandler", ObjectMother.saksbehandler())
         client.get(sti) { bearerAuth("maskin") }.status shouldBe HttpStatusCode.Forbidden

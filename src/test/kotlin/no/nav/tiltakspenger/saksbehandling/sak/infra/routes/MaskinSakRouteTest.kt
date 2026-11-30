@@ -17,6 +17,8 @@ import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.common.Saksbehandlerrolle
 import no.nav.tiltakspenger.libs.common.Saksbehandlerroller
 import no.nav.tiltakspenger.libs.common.Saksnummer
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
 import no.nav.tiltakspenger.libs.texas.client.TexasIntrospectionResponse
 import no.nav.tiltakspenger.saksbehandling.auth.infra.TexasClientFake
@@ -33,6 +35,7 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.hentSakForSaksnummer
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingKlarTilBehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.taRammebehandlinger
+import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.OpprettSaksoppslagstilgang
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
 import org.skyscreamer.jsonassert.JSONAssert
@@ -69,7 +72,7 @@ class MaskinSakRouteTest {
 
     @Test
     fun `maskin får usladdet sak med kommandoer for valgt testaktør`() = medMaskinrute { kontekst ->
-        val (sak, _, behandling) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst)
+        val (sak, _, behandling) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
         val standard = ObjectMother.saksbehandler(navIdent = "TEST-SAKSBEHANDLER")
         val annenIdent = ObjectMother.saksbehandler(navIdent = "TEST-BESLUTTER")
         val annenRolle = ObjectMother.beslutter(navIdent = "TEST-SAKSBEHANDLER")
@@ -143,7 +146,7 @@ class MaskinSakRouteTest {
 
     @Test
     fun `leserolle får sladdet sak selv med testparametere`() = medMaskinrute { kontekst ->
-        val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst)
+        val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
         kontekst.leggTilBruker("utvikler", ObjectMother.utvikler())
         val respons = client.get("/sak/${sak.saksnummer.verdi}?testident=TEST-SAKSBEHANDLER&rolle=SAKSBEHANDLER") {
             bearerAuth("utvikler")
@@ -162,7 +165,7 @@ class MaskinSakRouteTest {
 
     @Test
     fun `testparametere overstyrer ikke saksbehandlers persontilgang`() = medMaskinrute { kontekst ->
-        val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst)
+        val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
         val saksbehandler = ObjectMother.saksbehandler()
         kontekst.leggTilBruker("saksbehandler", saksbehandler)
         kontekst.tilgangsmaskinFakeClient.leggTil(
@@ -185,6 +188,7 @@ const val MASKINOPPSLAG_LOGGER = "no.nav.tiltakspenger.saksbehandling.dev.sak.in
 
 fun medMaskinrute(
     tilleggsruter: Route.(ApplicationContext) -> Unit = registrerUtviklingsruter,
+    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::utviklingstilgangForSaksoppslag,
     test: suspend ApplicationTestBuilder.(TestApplicationContextMedInMemoryDb) -> Unit,
 ) {
     val texasClient = object : TexasClientFake(fixedClock) {
@@ -212,8 +216,11 @@ fun medMaskinrute(
     }
     withTestApplicationContext(
         texasClient = texasClient,
-        opprettSaksoppslagstilgang = ::utviklingstilgangForSaksoppslag,
+        opprettSaksoppslagstilgang = opprettSaksoppslagstilgang,
         tilleggsruter = tilleggsruter,
         testBlock = test,
     )
 }
+
+/** Lager en ident fra en generert ident med [måned] i sifrene for måned, der 32 eller høyere regnes som syntetisk i dev. */
+fun fnrMedMåned(måned: String): Fnr = Fnr.fromString(Fnr.random().verdi.replaceRange(2, 4, måned))

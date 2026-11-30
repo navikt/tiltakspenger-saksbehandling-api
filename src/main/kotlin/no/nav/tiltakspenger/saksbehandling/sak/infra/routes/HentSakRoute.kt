@@ -25,16 +25,19 @@ import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
 import no.nav.tiltakspenger.saksbehandling.infra.route.harPersoninnsyn
 import no.nav.tiltakspenger.saksbehandling.person.infra.route.FnrDTO
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
+import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.Saksoppslagstilgang
 import java.time.Clock
 
 /**
- *  Brukes i hovedsak til å slå opp sak på fnr fra frontend, men vi støtter også søk på saksnummer eller sak-id
- * */
+ * Brukes i hovedsak til å slå opp sak på fnr fra frontend, men vi støtter også søk på saksnummer eller sak-id.
+ * [saksoppslagstilgang] kan stanse søk på fnr før saken slås opp, og stanse svaret etter persontilgang og audit.
+ */
 fun Route.søkFnrSaksnummerOgSakIdRoute(
     sakService: SakService,
     auditService: AuditService,
     clock: Clock,
     tilgangskontrollService: TilgangskontrollService,
+    saksoppslagstilgang: Saksoppslagstilgang,
 ) {
     val logger = KotlinLogging.logger {}
 
@@ -52,6 +55,9 @@ fun Route.søkFnrSaksnummerOgSakIdRoute(
                             melding = "Rollen din har ikke innsyn i personopplysninger, og skal ikke kunne søke opp fødselsnummer. Bruk saksnummer eller sak-id for å hente sak.",
                             kode = "mangler_tilgang_personinnsyn",
                         )
+                        return@withBody
+                    }
+                    if (!saksoppslagstilgang.kontrollerFørSøk(call, fnr)) {
                         return@withBody
                     }
                     sakService.hentForFnr(fnr)
@@ -92,6 +98,10 @@ fun Route.søkFnrSaksnummerOgSakIdRoute(
                 contextMessage = "Søker opp alle sakene til brukeren",
                 correlationId = correlationId,
             )
+
+            if (!saksoppslagstilgang.kontrollerSøk(call, sak)) {
+                return@withBody
+            }
 
             call.respondJson(value = sak.toSakDTO(saksbehandler, clock))
         }

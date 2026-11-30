@@ -14,6 +14,8 @@ import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
 import no.nav.tiltakspenger.saksbehandling.auth.infra.autoriserteBrukerroller
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
+import no.nav.tiltakspenger.saksbehandling.dev.person.SyntetiskIdentSperre
+import no.nav.tiltakspenger.saksbehandling.dev.person.infra.route.kontrollerSyntetiskeIdenter
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.erVerifisertMaskin
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.loggMaskinoppslag
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.testaktør
@@ -36,11 +38,16 @@ private data class OppdragstilstandDTO(
     val migrertHosHelVedTidspunkt: String?,
 )
 
+/**
+ * Henter oppdragstilstanden til en sak.
+ * Med [syntetiskIdentSperre] avvises oppslaget etter persontilgang og audit, før oppdragstilstanden leses, når en av sakens identer ikke er syntetisk.
+ */
 fun Route.hentOppdragstilstandRoute(
     sakService: SakService,
     utbetalingRepo: UtbetalingRepo,
     auditService: AuditService,
     tilgangskontrollService: TilgangskontrollService,
+    syntetiskIdentSperre: SyntetiskIdentSperre?,
     tillatMaskintoken: Boolean = false,
 ) {
     authenticate(IdentityProvider.AZUREAD.value) {
@@ -72,6 +79,9 @@ fun Route.hentOppdragstilstandRoute(
                     contextMessage = "Henter oppdragstilstand for saken",
                     correlationId = call.correlationId(),
                 )
+                if (syntetiskIdentSperre != null && !call.kontrollerSyntetiskeIdenter(syntetiskIdentSperre, sak.fnr, "oppslag av oppdragstilstand")) {
+                    return@withSaksnummer
+                }
                 val oppdragstilstand = utbetalingRepo.hentOppdragstilstand(sak.id)
                 call.respondJson(
                     value = OppdragstilstandDTO(

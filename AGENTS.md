@@ -33,11 +33,17 @@ Les disse først.
   Tomme eller ugyldige verdier gir 400.
   Ved vellykket maskinoppslag skriver appen operasjonen, klient-ID, testident og roller på INFO-nivå i vanlig applogg, uten saks- eller personopplysninger.
   Saksoppslagets felles rute ligger i `sak/infra/routes/saksoppslag/`, og utviklingstilgangen ligger i `dev/sak/infra/route/saksoppslag/`.
-  Ved oppstart henter `ktorSetup` `TilgangskontrollService`, `AuditService` og `Clock` fra `ApplicationContext` og gir dem som eksplisitte avhengigheter til `opprettSaksoppslagstilgang`.
+  Ved oppstart henter `ktorSetup` `TilgangskontrollService`, `AuditService`, `Clock` og `PersonService` fra `ApplicationContext` og gir dem som eksplisitte avhengigheter til `opprettSaksoppslagstilgang`.
+  Tilgangen den lager, gjelder både `GET /sak/{saksnummer}` og `POST /sak`, og produksjon og lokal kjøring bruker `standardtilgangForSaksoppslag`.
   Oppdragstilstandsruten ligger i `dev/sak/infra/route/oppdragstilstand/`.
   Oppdragstilstandsruten registreres i dev og lokalt, men bare `registrerUtviklingsruter` aktiverer maskintilgang.
   Saksbehandleroppslag krever Texas-rolle og persontilgang, mens maskinoppslag bruker verifisert systemidentitet og klient-ID uten å slå opp saksbehandlerens persontilgang.
   Begge rutene bruker klient-ID i auditloggen for maskinoppslag og deler maskintilgangen i `dev/sak/infra/route/maskinoppslag/`.
+  I utviklingsimaget avviser `GET /sak/{saksnummer}`, `POST /sak` og oppdragstilstandsruten hele kallet med 403 når sakens fnr, fnr det ble søkt på eller en historisk ident fra PDL har under 32 i sifrene for måned, og med 500 når PDL feiler.
+  Ved `POST /sak` på fnr avvises ikke-syntetisk fnr med samme 403 etter personinnsyn og før saken slås opp, uten databaseoppslag eller kall til PDL.
+  For øvrige oppslag kjøres sperren etter persontilgang og audit og før svaret bygges, og sakens fnr kontrolleres før PDL kalles.
+  Sperren ligger i `dev/person/` og deles med utbetaldataruten, slik at hvert oppslag henter identene fra PDL høyst én gang.
+  Produksjon og lokal kjøring har ikke sperren, og lokal registrerer oppdragstilstandsruten uten den.
   Utbetaldataruten `GET /sak/{saksnummer}/utbetaldata` ligger i `dev/utbetaling/infra/route/`, og bare `registrerUtviklingsruter` registrerer den.
   Maskintoken på utbetaldataruten krever klient-ID og applikasjonsrollen `hent_utbetaldata`, som bare `azure-token-generator` får i dev, og uten rollen avvises kallet i stedet for å falle tilbake på testident eller saksbehandlertilgang.
   Saksbehandler på utbetaldataruten krever en rolle i `ROLLER_MED_PERSONINNSYN` og persontilgang.

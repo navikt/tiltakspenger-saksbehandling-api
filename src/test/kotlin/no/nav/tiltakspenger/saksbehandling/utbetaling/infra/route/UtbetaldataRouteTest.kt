@@ -20,8 +20,6 @@ import io.mockk.mockk
 import io.mockk.spyk
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.Saksnummer
-import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
-import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.json.lesTre
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.AvvistMetadata
@@ -29,6 +27,7 @@ import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangsvurderi
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangsvurderingAvvistÅrsak
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.PersonService
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.dev.person.SyntetiskIdentSperre
 import no.nav.tiltakspenger.saksbehandling.dev.utbetaling.infra.route.utbetaldataRoute
 import no.nav.tiltakspenger.saksbehandling.dev.utbetaling.service.UtbetaldataService
 import no.nav.tiltakspenger.saksbehandling.felles.Loggkontekst
@@ -36,6 +35,7 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.person.Fødselsnumre
 import no.nav.tiltakspenger.saksbehandling.person.KunneIkkeHenteFødselsnumre
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSakOgSøknad
+import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.fnrMedMåned
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.medMaskinrute
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Aktør
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.KunneIkkeHenteUtbetalingsoversikt
@@ -225,7 +225,7 @@ class UtbetaldataRouteTest {
             val (sak) = opprettSakOgSøknad(tac = kontekst, fnr = fnrMedMåned("32"))
             val dato = LocalDate.now(kontekst.clock)
             val auditlogger = LoggerFactory.getLogger("audit") as Logger
-            val servicelogger = LoggerFactory.getLogger(UtbetaldataService::class.java) as Logger
+            val servicelogger = LoggerFactory.getLogger(SyntetiskIdentSperre::class.java) as Logger
             val servicelogg = ListAppender<ILoggingEvent>().apply { start() }
             audit.start()
             auditlogger.addAppender(audit)
@@ -374,6 +374,3 @@ class UtbetaldataRouteTest {
 }
 
 private const val MASKINTOKEN = "maskin-med-utbetaldata"
-
-/** Lager en ident fra en generert ident med [måned] i sifrene for måned. */
-private fun fnrMedMåned(måned: String): Fnr = Fnr.fromString(Fnr.random().verdi.replaceRange(2, 4, måned))
