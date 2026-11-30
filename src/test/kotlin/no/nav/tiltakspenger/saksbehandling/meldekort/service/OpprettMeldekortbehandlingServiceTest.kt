@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.service
 
 import arrow.core.left
+import arrow.core.nonEmptyListOf
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
@@ -15,6 +16,7 @@ import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatisk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandlingIverksatt
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.nyOpprettetMeldekortbehandling
+import no.nav.tiltakspenger.saksbehandling.meldekort.service.OpprettMeldekortbehandlingerKommando.MeldeperiodeKjedeMedSakId
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.saksbehandler
@@ -273,6 +275,44 @@ class OpprettMeldekortbehandlingServiceTest {
             val automatisk = tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.single()
             automatisk.shouldBeInstanceOf<MeldekortBehandletAutomatisk>()
             tac.meldekortContext.brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!.behandlingId shouldBe automatisk.id
+        }
+    }
+
+    @Test
+    fun `Skal ikke opprette noen av behandlingene når den automatiske behandlingen tar en kjede på én av sakene samtidig`() {
+        // Jobben behandler bare meldekort på hverdager innenfor økonomisystemets åpningstider.
+        val clock = TikkendeKlokke(fixedClockAt(1.april(2025).atTime(12, 0)))
+        withTestApplicationContext(clock = clock) { tac ->
+            val periode = 6.januar(2025) til 31.mars(2025)
+            val sakMedAutomatiskBehandling = tac.søknadsbehandlingIverksattMedMeldeperioder(periode = periode, clock = clock)
+            val ledigSak = tac.søknadsbehandlingIverksattMedMeldeperioder(periode = periode, clock = clock)
+            val tattKjede = sakMedAutomatiskBehandling.meldeperiodeKjeder.first()
+            val brukersMeldekort = ObjectMother.brukersMeldekort(
+                behandlesAutomatisk = true,
+                sakId = sakMedAutomatiskBehandling.id,
+                meldeperiode = tattKjede.hentSisteMeldeperiode(),
+                mottatt = nå(clock),
+            )
+            tac.meldekortContext.brukersMeldekortRepo.lagre(brukersMeldekort)
+
+            // Saken er hentet med meldekortet ubehandlet, og jobben behandler det mens Nav-kontoret slås opp for den første saken.
+            tac.oppfølgingskontorKlient.underOppslag = {
+                tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
+            }
+
+            tac.meldekortContext.opprettMeldekortbehandlingService.opprettBehandlinger(
+                OpprettMeldekortbehandlingerKommando(
+                    saksbehandler = saksbehandler(),
+                    kjeder = nonEmptyListOf(
+                        MeldeperiodeKjedeMedSakId(sakMedAutomatiskBehandling.id, tattKjede.kjedeId),
+                        MeldeperiodeKjedeMedSakId(ledigSak.id, ledigSak.meldeperiodeKjeder.first().kjedeId),
+                    ),
+                ),
+            ) shouldBe KanIkkeOppretteMeldekortbehandling.KjedeBleTattSamtidig(setOf(tattKjede.kjedeId)).left()
+
+            tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(ledigSak.id) shouldBe null
+            tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sakMedAutomatiskBehandling.id)!!
+                .single().shouldBeInstanceOf<MeldekortBehandletAutomatisk>()
         }
     }
 }
