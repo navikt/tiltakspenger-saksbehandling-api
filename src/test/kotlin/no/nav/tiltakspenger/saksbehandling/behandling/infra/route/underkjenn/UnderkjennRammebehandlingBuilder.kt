@@ -67,9 +67,7 @@ interface UnderkjennRammebehandlingBuilder {
         begrunnelse: String = "send_tilbake_begrunnelse",
         beslutter: Saksbehandler = ObjectMother.beslutter(),
     ): String {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = beslutter,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, beslutter)
         defaultRequestWithAssertions(
             HttpMethod.POST,

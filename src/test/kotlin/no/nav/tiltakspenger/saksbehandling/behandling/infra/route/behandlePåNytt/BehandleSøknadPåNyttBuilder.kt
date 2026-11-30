@@ -45,7 +45,7 @@ interface BehandleSøknadPåNyttBuilder {
         sakId: SakId,
         søknadId: SøknadId,
     ): Pair<Rammebehandling, String> {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler()
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, ObjectMother.saksbehandler())
         val response = defaultRequestWithAssertions(
             HttpMethod.POST,
@@ -65,7 +65,7 @@ interface BehandleSøknadPåNyttBuilder {
         saksbehandler: Saksbehandler,
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ) {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler()
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         defaultRequestWithAssertions(
             HttpMethod.POST,

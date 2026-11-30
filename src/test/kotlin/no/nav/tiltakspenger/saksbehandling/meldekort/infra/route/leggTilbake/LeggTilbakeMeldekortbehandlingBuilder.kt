@@ -92,9 +92,7 @@ interface LeggTilbakeMeldekortbehandlingBuilder {
         saksbehandlerEllerBeslutter: Saksbehandler = ObjectMother.saksbehandlerOgBeslutter("saksbehandlerOgBeslutter"),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, Meldekortbehandling, JSONObject>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = saksbehandlerEllerBeslutter,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandlerEllerBeslutter)
         defaultRequestWithAssertions(
             HttpMethod.POST,

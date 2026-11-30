@@ -21,7 +21,7 @@ class HentPersonopplysningerRouteTest {
             val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = tac)
             val veileder = ObjectMother.veileder()
 
-            val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = veileder)
+            val jwt = tac.lagToken()
             tac.leggTilBruker(jwt, veileder)
             defaultRequestWithAssertions(
                 HttpMethod.GET,
@@ -43,7 +43,7 @@ class HentPersonopplysningerRouteTest {
             val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = tac)
             val utvikler = ObjectMother.utvikler()
 
-            val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = utvikler)
+            val jwt = tac.lagToken()
             tac.leggTilBruker(jwt, utvikler)
             defaultRequestWithAssertions(
                 HttpMethod.GET,

@@ -392,7 +392,7 @@ interface OppdaterRammebehandlingBuilder {
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
     ): Triple<Sak, Rammebehandling, String> {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         defaultRequestWithAssertions(
             HttpMethod.POST,

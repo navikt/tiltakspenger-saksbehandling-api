@@ -336,7 +336,7 @@ interface OpprettBehandlingForKlageBuilder {
         if (type == "REVURDERING_OMGJØRING") require(vedtakIdSomOmgjøres != null) { "vedtakIdSomSkalOmgjøres må oppgis ved type REVURDERING_OMGJØRING" }
         if (type == "MELDEKORTBEHANDLING") require(kjedeId != null) { "kjedeId på oppgis ved type MELDEKORTBEHANDLING" }
 
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         defaultRequestWithAssertions(
             HttpMethod.POST,

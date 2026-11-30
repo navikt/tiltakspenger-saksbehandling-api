@@ -20,9 +20,7 @@ interface OpprettSakRouteBuilder {
         tac: TestApplicationContext,
         fnr: Fnr = Fnr.random(),
     ): Saksnummer {
-        val jwt = tac.jwtGenerator.createJwtForSystembruker(
-            roles = listOf("hent_eller_opprett_sak"),
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, ObjectMother.systembrukerHentEllerOpprettSak())
         defaultRequestWithAssertions(
             HttpMethod.POST,
@@ -49,7 +47,7 @@ interface OpprettSakRouteBuilder {
         fnr: Fnr = Fnr.random(),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Saksnummer? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         defaultRequestWithAssertions(
             HttpMethod.PUT,

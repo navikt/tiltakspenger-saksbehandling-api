@@ -25,9 +25,7 @@ class HentEllerOpprettSakRouteTest {
     @Test
     fun `hentEllerOpprettSak - sak finnes ikke - oppretter sak`() {
         withTestApplicationContext { tac ->
-            val jwt = tac.jwtGenerator.createJwtForSystembruker(
-                roles = listOf("hent_eller_opprett_sak"),
-            )
+            val jwt = tac.lagToken()
             tac.leggTilBruker(jwt, systembruker)
             defaultRequestWithAssertions(
                 HttpMethod.POST,
@@ -45,9 +43,7 @@ class HentEllerOpprettSakRouteTest {
         withTestApplicationContext { tac ->
             val sak = ObjectMother.nySak(fnr = ident)
             tac.sakContext.sakRepo.opprettSak(sak, tac.sakContext.oppdragsversjonForNyeSaker)
-            val jwt = tac.jwtGenerator.createJwtForSystembruker(
-                roles = listOf("hent_eller_opprett_sak"),
-            )
+            val jwt = tac.lagToken()
             tac.leggTilBruker(jwt, systembruker)
             defaultRequestWithAssertions(
                 HttpMethod.POST,
@@ -67,9 +63,7 @@ class HentEllerOpprettSakRouteTest {
         withTestApplicationContext { tac ->
             val sak = ObjectMother.nySak(fnr = ident)
             tac.sakContext.sakRepo.opprettSak(sak, tac.sakContext.oppdragsversjonForNyeSaker)
-            val jwt = tac.jwtGenerator.createJwtForSystembruker(
-                roles = listOf("lagre_meldekort"),
-            )
+            val jwt = tac.lagToken()
             tac.leggTilBruker(jwt, ObjectMother.systembrukerLagreMeldekort())
             defaultRequestWithAssertions(
                 HttpMethod.POST,
@@ -87,7 +81,7 @@ class HentEllerOpprettSakRouteTest {
         withTestApplicationContextAndPostgres(runIsolated = true, oppdragsversjonForNyeSaker = Oppdragsversjon.V2) { tac ->
             tac.tilgangsmaskinFakeClient.leggTil(ident, Tilgangsvurdering.Godkjent)
             val saksbehandler = ObjectMother.saksbehandler()
-            val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+            val jwt = tac.lagToken()
             tac.leggTilBruker(jwt, saksbehandler)
             defaultRequestWithAssertions(
                 HttpMethod.PUT,

@@ -91,7 +91,7 @@ class BarnFraFolkeregisterRouteTest {
         status: Int = 200,
     ): String {
         val saksbehandler = ObjectMother.saksbehandler()
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         return defaultRequestWithAssertions(
             HttpMethod.POST,

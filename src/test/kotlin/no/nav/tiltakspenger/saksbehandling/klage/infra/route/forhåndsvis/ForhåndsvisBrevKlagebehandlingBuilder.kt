@@ -97,7 +97,7 @@ interface ForhåndsvisBrevKlagebehandlingBuilder {
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/pdf"),
         forventetPdf: PdfA? = null,
     ): PdfA? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val tekstTilVedtaksbrevListe = tekstTilVedtaksbrev.joinToString(separator = ",") {
             """

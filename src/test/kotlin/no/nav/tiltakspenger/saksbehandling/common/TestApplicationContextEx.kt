@@ -24,7 +24,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import java.time.Clock
 
 // Lat, slik at rene in-memory-tester aldri betaler containerstart og Flyway-migreringer.
-// Dette er den eneste databasecontaineren i testsuiten; parallelle og isolerte tester bruker hvert sitt skjema i den.
+// Dette er den eneste databasecontaineren i testsuiten; parallelle og isolerte tester bruker hver sine databaser i den.
 private val dbManager: TestDatabaseManager by lazy { TestDatabaseManager() }
 
 /**

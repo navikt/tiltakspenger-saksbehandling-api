@@ -2,7 +2,6 @@ package no.nav.tiltakspenger.saksbehandling.common
 
 import io.micrometer.prometheusmetrics.PrometheusConfig
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
-import no.nav.tiltakspenger.libs.auth.test.core.JwtGenerator
 import no.nav.tiltakspenger.libs.common.Bruker
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
@@ -103,6 +102,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingCont
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
 import java.time.LocalDateTime
+import java.util.concurrent.atomic.AtomicLong
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse as LibsTiltaksdeltakelse
 
 /**
@@ -118,10 +118,10 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse as LibsTilt
  *
  * Typiske operasjoner på `tac` (= TestApplicationContext) i en test:
  * - `tac.leggTilPerson(fnr, person, tiltaksdeltakelse)` — registrer en person i alle relevante fakes
- * - `tac.leggTilBruker(token, bruker)` — knytt JWT-token til en saksbehandler/systembruker
+ * - `tac.leggTilBruker(token, bruker)` — knytt et token til en saksbehandler/systembruker
  * - `tac.leggTilJournalpost(jpId, fnr)` — registrer en journalpost
  * - `tac.tiltaksdeltakelse()` — generer en unik tiltaksdeltakelse
- * - `tac.jwtGenerator.createJwtForSaksbehandler(...)` — lag JWT for HTTP-kall
+ * - `tac.lagToken()` — lag et unikt token for HTTP-kall
  *
  * ## Hvordan legge til et nytt repo som InMemory må kunne overstyre
  * 1. Lag `FooFakeRepo` (implementerer `FooRepo`).
@@ -194,7 +194,14 @@ sealed class TestApplicationContext(
     override val sokosUtbetaldataClient by lazy { sokosUtbetaldataFakeClient }
     override val tiltakspengerArenaClient by lazy { tiltakspengerArenaFakeClient }
 
-    open val jwtGenerator: JwtGenerator by lazy { JwtGenerator(clock = clock) }
+    /**
+     * Lager et unikt token som knyttes til en bruker med [leggTilBruker].
+     * [TexasClientFake] slår bare opp tokenet som en nøkkel og leser aldri innholdet, så tokenet trenger ikke være en signert JWT.
+     * Å generere RSA-nøkler og signere JWT-er sto for over halvparten av CPU-tiden i testsuiten.
+     * Telleren er global for JVM-en, slik at tokener aldri kolliderer på tvers av kontekster som deler fakes.
+     */
+    fun lagToken(): String = "testtoken-${tokenteller.incrementAndGet()}"
+
     override val oppfølgingskontorKlient by lazy { OppfølgingskontorFakeKlient() }
     override val navkontorService: NavkontorService by lazy { NavkontorService(oppfølgingskontorKlient) }
     override val oppgaveKlient: OppgaveKlient by lazy {
@@ -614,7 +621,7 @@ sealed class TestApplicationContext(
     }
 
     /**
-     * Knytter et JWT-token til en gitt [Bruker] i [TexasClientFake], slik at autentiserte HTTP-kall fra testen blir gjenkjent som brukeren.
+     * Knytter et token til en gitt [Bruker] i [TexasClientFake], slik at autentiserte HTTP-kall fra testen blir gjenkjent som brukeren.
      */
     fun leggTilBruker(token: String, bruker: Bruker<*, *>) {
         (texasClient as TexasClientFake).leggTilBruker(token, bruker)
@@ -690,3 +697,5 @@ sealed class TestApplicationContext(
     /** Barnetillegget i søknads- og revurderingsbrevene [GenererFakeVedtaksbrevKlient] har forhåndsvist. */
     val forhåndsvistBarnetillegg: List<Periodisering<AntallBarn>?> get() = genererFakeVedtaksbrevKlient.forhåndsvistBarnetillegg
 }
+
+private val tokenteller = AtomicLong()

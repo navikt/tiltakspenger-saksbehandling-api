@@ -23,7 +23,7 @@ class StartRevurderingRouteTest {
             val (sak) = iverksettSøknadsbehandling(tac)
 
             listOf(ObjectMother.veileder(), ObjectMother.utvikler()).forEach { leserolle ->
-                val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = leserolle)
+                val jwt = tac.lagToken()
                 tac.leggTilBruker(jwt, leserolle)
                 defaultRequestWithAssertions(
                     HttpMethod.POST,

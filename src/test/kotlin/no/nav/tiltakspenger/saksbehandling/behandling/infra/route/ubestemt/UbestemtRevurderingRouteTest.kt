@@ -237,7 +237,7 @@ class UbestemtRevurderingRouteTest {
             val (sak, revurdering) = iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering(tac)
             taRammebehandlinger(tac, listOf(sak.id to revurdering.id))!!
             val saksbehandler = ObjectMother.saksbehandler()
-            val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+            val jwt = tac.lagToken()
             tac.leggTilBruker(jwt, saksbehandler)
             val forventet = ForventetRespons(status = 400, contentType = "application/json; charset=UTF-8")
 

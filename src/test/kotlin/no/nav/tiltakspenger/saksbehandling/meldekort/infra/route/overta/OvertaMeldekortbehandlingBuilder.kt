@@ -108,7 +108,7 @@ interface OvertaMeldekortbehandlingBuilder {
         saksbehandlerEllerBeslutterSomOvertar: Saksbehandler = ObjectMother.saksbehandlerOgBeslutter("saksbehandlerEllerBeslutterSomOvertar"),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, Meldekortbehandling, SakDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandlerEllerBeslutterSomOvertar)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandlerEllerBeslutterSomOvertar)
         defaultRequestWithAssertions(
             HttpMethod.PATCH,

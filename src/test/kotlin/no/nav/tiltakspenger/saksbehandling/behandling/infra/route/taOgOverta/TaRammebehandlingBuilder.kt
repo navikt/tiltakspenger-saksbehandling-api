@@ -29,9 +29,7 @@ interface TaRammebehandlingBuilder {
         returnerSaker: Boolean? = null,
         forventet: ForventetRespons = ForventetRespons(status = 200, contentType = "application/json; charset=UTF-8"),
     ): Pair<List<Pair<Sak, Rammebehandling>>, JsonNode?>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = saksbehandler,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(token = jwt, bruker = saksbehandler)
 
         val behandlingerJson = behandlinger.joinToString(", ") { (sakId, behandlingId) ->

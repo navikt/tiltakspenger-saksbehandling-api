@@ -166,9 +166,7 @@ interface TaMeldekortbehandlingBuilder {
         saksbehandlerEllerBeslutter: Saksbehandler = ObjectMother.saksbehandlerOgBeslutter(),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, Meldekortbehandling, MeldekortbehandlingDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = saksbehandlerEllerBeslutter,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandlerEllerBeslutter)
         defaultRequestWithAssertions(
             HttpMethod.POST,
@@ -200,7 +198,7 @@ interface TaMeldekortbehandlingBuilder {
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
         medJsonBody: ((jsonBody: String) -> Unit)? = null,
     ): List<Pair<Sak, Meldekortbehandling>>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandlerEllerBeslutter)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandlerEllerBeslutter)
         val behandlingerJson = behandlinger.joinToString(", ") { (sakId, meldekortId) ->
             """{ "sakId": "$sakId", "behandlingId": "$meldekortId" }"""
