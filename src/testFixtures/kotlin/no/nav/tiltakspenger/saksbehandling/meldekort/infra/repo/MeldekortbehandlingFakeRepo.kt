@@ -230,6 +230,43 @@ class MeldekortbehandlingFakeRepo : MeldekortbehandlingRepo {
         return true
     }
 
+    override fun oppdaterErAkkumulator(
+        meldekortbehandling: Meldekortbehandling,
+        transactionContext: TransactionContext?,
+    ): Boolean {
+        val lagret = data.get()[meldekortbehandling.id]
+        if (lagret !is MeldekortUnderBehandling ||
+            lagret.status != MeldekortbehandlingStatus.UNDER_BEHANDLING ||
+            lagret.saksbehandler != meldekortbehandling.saksbehandler
+        ) {
+            return false
+        }
+        data.get()[meldekortbehandling.id] = lagret.copy(
+            erAkkumulator = meldekortbehandling.erAkkumulator,
+            sistEndret = meldekortbehandling.sistEndret,
+        )
+        return true
+    }
+
+    override fun oppdaterAkkumulator(
+        akkumulator: Meldekortbehandling,
+        forventetSistEndret: LocalDateTime,
+        transactionContext: TransactionContext?,
+    ): Boolean {
+        val lagret = data.get()[akkumulator.id]
+        if (lagret !is MeldekortUnderBehandling || !lagret.erAkkumulator || lagret.sistEndret != forventetSistEndret) {
+            return false
+        }
+        data.get()[akkumulator.id] = lagret.copy(
+            meldeperioder = akkumulator.meldeperioder,
+            simulering = if (akkumulator.simulering == null) null else lagret.simulering,
+            utbetalingskontroll = akkumulator.utbetalingskontroll,
+            prioritering = akkumulator.prioritering,
+            sistEndret = akkumulator.sistEndret,
+        )
+        return true
+    }
+
     override fun hentBehandlingerTilDatadeling(limit: Int): List<Meldekortbehandling> {
         return emptyList()
     }

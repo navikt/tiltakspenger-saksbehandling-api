@@ -15,6 +15,7 @@ import no.nav.tiltakspenger.libs.ktor.common.oppstart.Task
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.OppgaveKlient
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Oppgavebehov
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Prioritering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.loggkontekst
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
@@ -25,9 +26,11 @@ import no.nav.tiltakspenger.saksbehandling.felles.plusVirkedagstid
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.BrukersMeldekortRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortbehandlingRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Akkumulatorendring
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatisk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandlinger
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.leggTilIAkkumulator
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.opprettAutomatiskMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.utledPrioriteringAvKorrigering
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.opprettVedtak
@@ -36,6 +39,8 @@ import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.statistikk.StatistikkService
 import no.nav.tiltakspenger.saksbehandling.statistikk.Statistikkhendelser
 import no.nav.tiltakspenger.saksbehandling.statistikk.meldekort.tilStatistikkMeldekortDTO
+import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.StatistikkhendelseType
+import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.meldekortbehandling.genererSaksstatistikk
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KanIkkeIverksetteUtbetaling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KunneIkkeSimulere
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.MeldekortvedtakRepo
@@ -193,6 +198,8 @@ class AutomatiskMeldekortbehandlingJobb(
 
     /**
      * Når meldekortet gis opp og går til manuell behandling, prioriteres det i benken dersom det er en korrigering som må behandles raskt for å rekke utbetalingen.
+     * Meldekortet legges samtidig i sakens akkumulator, dersom [MeldekortBehandletAutomatiskStatus.skalLeggesIAkkumulator], se [leggIAkkumulator].
+     * Ligger kjeden allerede i en åpen akkumulator, gis meldekortet opp med en gang, siden det ikke kan behandles automatisk før akkumulatoren er ferdig.
      * @param sak hentes bare dersom meldekortet gis opp.
      * Kan ikke saken hentes, prioriteres ikke meldekortet.
      */
@@ -207,7 +214,7 @@ class AutomatiskMeldekortbehandlingJobb(
         val logMsg =
             "Kunne ikke opprette automatisk behandling for brukers meldekort ${meldekort.id} på sak ${meldekort.sakId} - Status: $status"
 
-        val skalPrøvePåNytt = meldekort.skalPrøvePåNytt(status, clock)
+        val skalPrøvePåNytt = meldekort.skalPrøvePåNytt(status, clock) && !kjedenLiggerIÅpenAkkumulator(status, meldekort, sak)
         val prioritering = if (skalPrøvePåNytt) {
             null
         } else {
@@ -223,6 +230,24 @@ class AutomatiskMeldekortbehandlingJobb(
             logger.info { "$logMsg - Denne vil prøves på nytt" }
         } else {
             logger.at(status.loggnivå) { message = logMsg + if (prioritering != null) " - Prioriteres i benken" else "" }
+
+            if (status.skalLeggesIAkkumulator && !leggIAkkumulator(meldekort, prioritering, clock)) {
+                if (nå(clock) <= meldekort.mottatt.plusVirkedagstid(MAKS_DELAY_FOR_AKKUMULATOR)) {
+                    logger.info { "Brukers meldekort ${meldekort.id} på sak ${meldekort.sakId} kunne ikke legges i akkumulatoren - Denne vil prøves på nytt" }
+                    brukersMeldekortRepo.oppdaterAutomatiskBehandletStatus(
+                        meldekortId = meldekort.id,
+                        status = status,
+                        behandlesAutomatisk = true,
+                        metadata = meldekort.behandletAutomatiskForsøkshistorikk.inkrementer(
+                            delays = venteIntervaller,
+                            clock = clock,
+                        ),
+                        prioritering = null,
+                    )
+                    return
+                }
+                logger.error { "Gir opp å legge brukers meldekort ${meldekort.id} på sak ${meldekort.sakId} i akkumulatoren - Meldekortet må behandles manuelt fra benken" }
+            }
 
             // Et meldekort som allerede er behandlet manuelt eller i en avbrutt behandling, trenger ingen oppgave.
             // Ved Left hopper vi over statusoppdateringen under, slik at meldekortet (og dermed gosysoppgaven) prøves på nytt neste kjøring.
@@ -243,6 +268,97 @@ class AutomatiskMeldekortbehandlingJobb(
             ),
             prioritering = prioritering,
         )
+    }
+
+    /**
+     * Om kjeden ligger i en åpen akkumulator, slik at meldekortet ikke kan behandles automatisk før akkumulatoren er ferdig.
+     * Kan ikke saken hentes, regnes kjeden som ikke å ligge i en akkumulator.
+     */
+    private fun kjedenLiggerIÅpenAkkumulator(
+        status: MeldekortBehandletAutomatiskStatus,
+        meldekort: BrukersMeldekort,
+        sak: Lazy<Sak>,
+    ): Boolean {
+        if (status != MeldekortBehandletAutomatiskStatus.HAR_ÅPEN_BEHANDLING) {
+            return false
+        }
+        return Either.catch {
+            sak.value.meldekortbehandlinger.hentÅpenBehandlingForKjede(meldekort.kjedeId)?.erÅpenAkkumulator == true
+        }.getOrElse {
+            logger.warn(it) { "Kunne ikke hente sak for å sjekke om kjeden til brukers meldekort ${meldekort.id} ligger i en akkumulator på sak ${meldekort.sakId}" }
+            false
+        }
+    }
+
+    /**
+     * Legger meldekortet i sakens akkumulator, se [leggTilIAkkumulator].
+     * Saken hentes på nytt, og akkumulatoren lagres under sakens lås bare dersom ingen andre har endret den eller tatt kjeden i mellomtiden.
+     * Akkumulatoren lagres før gosysoppgaven opprettes og statusen oppdateres, og et nytt forsøk legger ikke meldekortet til på nytt.
+     *
+     * @param prioritering prioriteringen meldekortet får i benken, som akkumulatoren arver dersom den ikke er prioritert fra før.
+     * @return false dersom meldekortet ikke kunne legges i akkumulatoren, men kan prøves på nytt, for eksempel fordi navkontoret ikke kunne hentes eller saksbehandler endret akkumulatoren samtidig.
+     */
+    private suspend fun leggIAkkumulator(
+        meldekort: BrukersMeldekort,
+        prioritering: Prioritering?,
+        clock: Clock,
+    ): Boolean {
+        return Either.catch {
+            val sak = requireNotNull(sakRepo.hentForSakId(meldekort.sakId)) {
+                "Fant ikke sak ${meldekort.sakId} for brukers meldekort ${meldekort.id}"
+            }
+            val endring = sak.leggTilIAkkumulator(
+                brukersMeldekort = meldekort,
+                prioritering = prioritering,
+                hentNavkontor = {
+                    navkontorService.hentNavkontor(
+                        fnr = sak.fnr,
+                        loggkontekst = "sakId: ${sak.id}, saksnummer: ${sak.saksnummer.verdi}",
+                    )
+                },
+                clock = clock,
+            ) ?: return@catch true
+
+            val akkumulator = endring.akkumulator
+            val statistikk = when (endring) {
+                is Akkumulatorendring.Opprettet -> statistikkService.generer(
+                    endring.sak.genererSaksstatistikk(akkumulator, StatistikkhendelseType.OPPRETTET_BEHANDLING),
+                )
+
+                is Akkumulatorendring.Oppdatert -> null
+            }
+
+            val lagret = sessionFactory.withTransactionContext { tx ->
+                meldekortbehandlingRepo.låsKjedeendringer(sak.id, tx)
+                val lagrede = meldekortbehandlingRepo.hentForSakId(sak.id, tx) ?: Meldekortbehandlinger.empty()
+                val tatteKjeder = sak.meldekortbehandlinger.kjederTattAvAndreBehandlinger(lagrede, akkumulator.kjedeIder, akkumulator.id)
+                if (tatteKjeder.isNotEmpty()) {
+                    return@withTransactionContext false
+                }
+                when (endring) {
+                    is Akkumulatorendring.Opprettet -> {
+                        if (lagrede.åpenAkkumulator != null) {
+                            return@withTransactionContext false
+                        }
+                        meldekortbehandlingRepo.lagre(akkumulator, null, tx)
+                        statistikk?.let { statistikkService.lagre(it, tx) }
+                        true
+                    }
+
+                    is Akkumulatorendring.Oppdatert -> meldekortbehandlingRepo.oppdaterAkkumulator(akkumulator, endring.forventetSistEndret, tx)
+                }
+            }
+            if (lagret) {
+                val handling = if (endring is Akkumulatorendring.Opprettet) "Opprettet akkumulator" else "La til i akkumulator"
+                logger.info { "$handling ${akkumulator.id} med brukers meldekort ${meldekort.id} på kjede ${meldekort.kjedeId} for sak ${sak.id}" }
+            } else {
+                logger.info { "Akkumulatoren på sak ${sak.id} ble endret eller kjeden ${meldekort.kjedeId} ble tatt av en annen behandling mens brukers meldekort ${meldekort.id} ble lagt i akkumulatoren" }
+            }
+            lagret
+        }.getOrElse {
+            logger.warn(it) { "Feil ved å legge brukers meldekort ${meldekort.id} i akkumulatoren på sak ${meldekort.sakId} - ${it.message}" }
+            false
+        }
     }
 
     private suspend fun opprettMeldekortbehandling(
@@ -433,6 +549,12 @@ class AutomatiskMeldekortbehandlingJobb(
 
         /** Hvor lenge vi prøver på nytt etter at meldekortet ble mottatt, der bare tid på virkedager telles med. */
         val MAKS_DELAY_FOR_AUTOMATISK_BEHANDLING = 2.days.toJavaDuration()
+
+        /**
+         * Hvor lenge vi prøver på nytt å legge meldekortet i akkumulatoren etter at det ble mottatt, der bare tid på virkedager telles med.
+         * Etter det går meldekortet til manuell behandling fra benken.
+         */
+        val MAKS_DELAY_FOR_AKKUMULATOR = 3.days.toJavaDuration()
 
         /** Pausen etter første, andre osv. stengt-svar på rad; etter det siste varer hver pause like lenge som den siste. */
         private val PAUSER_NÅR_ØKONOMISYSTEMET_ER_STENGT: List<Duration> = listOf(

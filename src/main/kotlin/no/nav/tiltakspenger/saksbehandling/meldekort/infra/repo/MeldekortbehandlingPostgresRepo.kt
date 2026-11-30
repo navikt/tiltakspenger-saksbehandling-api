@@ -86,7 +86,8 @@ class MeldekortbehandlingPostgresRepo(
                         skal_journalfore_notat,
                         beslutter_endringer,
                         prioritering_begrunnelse,
-                        klagebehandling_id
+                        klagebehandling_id,
+                        er_akkumulator
                     ) values (
                         :id,
                         :sak_id,
@@ -110,7 +111,8 @@ class MeldekortbehandlingPostgresRepo(
                         :skal_journalfore_notat,
                         :beslutter_endringer::jsonb,
                         :prioritering_begrunnelse,
-                        :klagebehandling_id
+                        :klagebehandling_id,
+                        :er_akkumulator
                     )
                     """,
                     "id" to meldekortbehandling.id.toString(),
@@ -137,6 +139,7 @@ class MeldekortbehandlingPostgresRepo(
                     "beslutter_endringer" to meldekortbehandling.beslutterEndringer.toDbJson(),
                     "prioritering_begrunnelse" to meldekortbehandling.prioritering?.begrunnelse?.verdi,
                     "klagebehandling_id" to meldekortbehandling.klagebehandling?.let { it.id.toString() },
+                    "er_akkumulator" to meldekortbehandling.erAkkumulator,
                 ).asUpdate,
             )
             meldekortbehandling.klagebehandling?.let {
@@ -506,6 +509,63 @@ class MeldekortbehandlingPostgresRepo(
         }
     }
 
+    override fun oppdaterErAkkumulator(
+        meldekortbehandling: Meldekortbehandling,
+        transactionContext: TransactionContext?,
+    ): Boolean {
+        return sessionFactory.withTransaction(transactionContext) { tx ->
+            tx.run(
+                sqlQuery(
+                    """
+                    update meldekortbehandling set
+                        er_akkumulator = :er_akkumulator,
+                        sist_endret = :sist_endret
+                    where id = :id and status = 'UNDER_BEHANDLING' and saksbehandler = :saksbehandler
+                    """,
+                    "id" to meldekortbehandling.id.toString(),
+                    "er_akkumulator" to meldekortbehandling.erAkkumulator,
+                    "sist_endret" to meldekortbehandling.sistEndret,
+                    "saksbehandler" to meldekortbehandling.saksbehandler,
+                ).asUpdate,
+            ) > 0
+        }
+    }
+
+    override fun oppdaterAkkumulator(
+        akkumulator: Meldekortbehandling,
+        forventetSistEndret: LocalDateTime,
+        transactionContext: TransactionContext?,
+    ): Boolean {
+        return sessionFactory.withTransaction(transactionContext) { tx ->
+            tx.run(
+                sqlQuery(
+                    """
+                    update meldekortbehandling set
+                        meldeperioder = :meldeperioder::jsonb,
+                        beregninger = :beregninger::jsonb,
+                        simulering = case when :nullstill_simulering then null else simulering end,
+                        simulering_metadata = case when :nullstill_simulering then null else simulering_metadata end,
+                        utbetalingskontroll = :utbetalingskontroll::jsonb,
+                        prioritering_begrunnelse = :prioritering_begrunnelse,
+                        sist_endret = :sist_endret
+                    where id = :id
+                      and sist_endret = :forventet_sist_endret
+                      and er_akkumulator
+                      and status in ('KLAR_TIL_BEHANDLING', 'UNDER_BEHANDLING')
+                    """,
+                    "id" to akkumulator.id.toString(),
+                    "meldeperioder" to akkumulator.meldeperioder.tilDbJson(),
+                    "beregninger" to akkumulator.beregning?.tilBeregningerDbJsonString(),
+                    "utbetalingskontroll" to akkumulator.utbetalingskontroll?.tilUtbetalingskontrollDbJson(),
+                    "prioritering_begrunnelse" to akkumulator.prioritering?.begrunnelse?.verdi,
+                    "nullstill_simulering" to (akkumulator.simulering == null),
+                    "sist_endret" to akkumulator.sistEndret,
+                    "forventet_sist_endret" to forventetSistEndret,
+                ).asUpdate,
+            ) > 0
+        }
+    }
+
     override fun hentBehandlingerTilDatadeling(limit: Int): List<Meldekortbehandling> {
         return sessionFactory.withSession { session ->
             session.run(
@@ -685,6 +745,7 @@ class MeldekortbehandlingPostgresRepo(
             val skalJournalføreNotat = row.boolean("skal_journalfore_notat")
             val beslutterEndringer = row.string("beslutter_endringer").toMeldekortbehandlingBeslutterEndringer()
             val prioritering = row.stringOrNull("prioritering_begrunnelse")?.let { Prioritering.create(it) }
+            val erAkkumulator = row.boolean("er_akkumulator")
             val klagebehandling = row.stringOrNull("klagebehandling_id")?.let {
                 // Foreign key-en meldekortbehandling_klagebehandling_id_fkey garanterer at klagebehandlingen finnes.
                 // Tilstanden kan dermed ikke konstrueres, heller ikke ved å mutere databasen direkte, så en throw med melding ville blitt stående som udekket kode.
@@ -734,6 +795,7 @@ class MeldekortbehandlingPostgresRepo(
                         prioritering = prioritering,
                         ventestatus = ventestatus,
                         klagebehandling = klagebehandling,
+                        erAkkumulator = erAkkumulator,
                     )
                 }
 
@@ -763,6 +825,7 @@ class MeldekortbehandlingPostgresRepo(
                         prioritering = prioritering,
                         ventestatus = ventestatus,
                         klagebehandling = klagebehandling,
+                        erAkkumulator = erAkkumulator,
                     )
                 }
 
@@ -789,6 +852,7 @@ class MeldekortbehandlingPostgresRepo(
                         prioritering = prioritering,
                         ventestatus = ventestatus,
                         klagebehandling = klagebehandling,
+                        erAkkumulator = erAkkumulator,
                     )
                 }
             }

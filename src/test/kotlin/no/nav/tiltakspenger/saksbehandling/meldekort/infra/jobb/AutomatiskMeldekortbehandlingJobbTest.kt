@@ -36,6 +36,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.avbryt.AvbrytMeldekortbehandlingKommando
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.skalHaAkkumulatorKlarTilBehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandlingIverksatt
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.Meldeperiode
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.nyOpprettetMeldekortbehandling
@@ -51,6 +52,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverkse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgStartRevurderingInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgStartRevurderingOmgjøring
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgStartRevurderingStans
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortMedForMyeFravær
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.tilUtfyltFraBruker
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
@@ -100,38 +102,16 @@ class AutomatiskMeldekortbehandlingJobbTest {
             // En annen sak der bruker melder tre sammenhengende dager med godkjent fravær.
             // Jobben avviser meldekortet og skriver statusen tilbake på raden — grunnsettet for `oppdaterAutomatiskBehandletStatus`.
             val (sakMedForMyeFravær) = iverksettSøknadsbehandling(tac = tac)
-            val meldeperiode = sakMedForMyeFravær.meldeperiodeKjeder.first().hentSisteMeldeperiode()
-            val utfylt = meldeperiode.tilUtfyltFraBruker(
-                kanSendeInnHelgForMeldekort = sakMedForMyeFravær.kanSendeInnHelgForMeldekort,
-            )
-            // Bruker kan bare registrere på dager med rett, så fraværet må legges på dager hen faktisk kan fylle ut.
-            val fraværsdager = utfylt.keys
-                .filter { utfylt.getValue(it) != BrukerutfyltMeldekortDTO.Status.IKKE_BESVART }
-                .sorted()
-                .windowed(MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER + 1)
-                .first { vindu -> vindu.zipWithNext().all { (a, b) -> b == a.plusDays(1) } }
-                .toSet()
-            val dagerMedFravær = utfylt.mapValues { (dato, status) ->
-                if (dato in fraværsdager) BrukerutfyltMeldekortDTO.Status.FRAVÆR_GODKJENT_AV_NAV else status
-            }
-
-            val (_, meldekortMedForMyeFravær) = mottaMeldekortRequest(
-                tac = tac,
-                meldeperiodeId = meldeperiode.id,
-                sakId = sakMedForMyeFravær.id,
-                dager = dagerMedFravær,
-                // Journalpost-IDen er unik per meldekort, og standardverdien er allerede brukt av saken over.
-                journalpostId = "4321",
-            )
+            val (_, meldekortMedForMyeFravær) = mottaMeldekortMedForMyeFravær(tac, sakMedForMyeFravær)
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
 
-            val lagret = tac.meldekortContext.brukersMeldekortRepo.hentForMeldekortId(meldekortMedForMyeFravær!!.id)!!
+            val lagret = tac.meldekortContext.brukersMeldekortRepo.hentForMeldekortId(meldekortMedForMyeFravær.id)!!
             lagret.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FOR_MANGE_DAGER_GODKJENT_FRAVÆR
             // Markert som ikke-automatisk, slik at jobben ikke plukker den opp igjen.
             lagret.behandlesAutomatisk shouldBe false
             // Første innsending i kjeden er ikke en korrigering, og prioriteres ikke.
             lagret.prioritering shouldBe null
-            tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sakMedForMyeFravær.id) shouldBe null
+            tac.meldekortContext.meldekortbehandlingRepo.skalHaAkkumulatorKlarTilBehandling(sakMedForMyeFravær.id, meldekortMedForMyeFravær.id)
         }
     }
 
@@ -199,9 +179,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
                 brukersMeldekortRepo.lagre(brukersMeldekort)
                 automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
 
-                val meldekortbehandlinger = meldekortbehandlingRepo.hentForSakId(sak.id)
-
-                meldekortbehandlinger shouldBe null
+                meldekortbehandlingRepo.skalHaAkkumulatorKlarTilBehandling(sak.id, brukersMeldekort.id)
             }
         }
     }
@@ -866,7 +844,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
                 brukersMeldekortRepo.lagre(brukersMeldekort)
                 service.behandleBrukersMeldekort(clock)
 
-                meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
+                meldekortbehandlingRepo.skalHaAkkumulatorKlarTilBehandling(sak.id, brukersMeldekort.id)
 
                 val lagretMeldekort = brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!
                 lagretMeldekort.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.KAN_IKKE_MELDE_HELG
@@ -968,7 +946,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
                 brukersMeldekortRepo.lagre(brukersMeldekort)
                 service.behandleBrukersMeldekort(clock)
 
-                meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
+                meldekortbehandlingRepo.skalHaAkkumulatorKlarTilBehandling(sak.id, brukersMeldekort.id)
 
                 val lagretMeldekort = brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!
                 lagretMeldekort.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FOR_MANGE_DAGER_GODKJENT_FRAVÆR
