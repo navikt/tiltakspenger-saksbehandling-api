@@ -122,6 +122,7 @@ fun Route.routes(
             sendMeldekortbehandlingTilBeslutterService = applicationContext.meldekortContext.sendMeldekortbehandlingTilBeslutterService,
             avbrytMeldekortbehandlingService = applicationContext.meldekortContext.avbrytMeldekortbehandlingService,
             settMeldekortbehandlingPåVentService = applicationContext.meldekortContext.settMeldekortbehandlingPåVentService,
+            settErAkkumulatorService = applicationContext.meldekortContext.settErAkkumulatorService,
             gjenopptaMeldekortbehandlingService = applicationContext.meldekortContext.gjenopptaMeldekortbehandlingService,
             angreMeldekortbehandlingService = applicationContext.meldekortContext.angreMeldekortbehandlingService,
             clock = applicationContext.clock,

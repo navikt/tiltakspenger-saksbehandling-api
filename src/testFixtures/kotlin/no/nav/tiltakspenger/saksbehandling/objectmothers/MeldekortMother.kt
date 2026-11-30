@@ -134,6 +134,7 @@ interface MeldekortMother : MotherOfAllMothers {
         skalJournalføreNotat: Boolean = false,
         prioritering: Prioritering? = null,
         ventestatus: Ventestatus = Ventestatus(),
+        erAkkumulator: Boolean = false,
     ): MeldekortUnderBehandling {
         return MeldekortUnderBehandling(
             id = id,
@@ -170,6 +171,7 @@ interface MeldekortMother : MotherOfAllMothers {
             utbetalingskontroll = null,
             ventestatus = ventestatus,
             klagebehandling = null,
+            erAkkumulator = erAkkumulator,
         )
     }
 
@@ -243,6 +245,7 @@ interface MeldekortMother : MotherOfAllMothers {
             ),
             ventestatus = ventestatus,
             klagebehandling = null,
+            erAkkumulator = false,
         )
     }
 
@@ -328,6 +331,7 @@ interface MeldekortMother : MotherOfAllMothers {
             utbetalingskontroll = null,
             ventestatus = Ventestatus(),
             klagebehandling = null,
+            erAkkumulator = false,
         )
     }
 
@@ -770,6 +774,7 @@ interface MeldekortMother : MotherOfAllMothers {
                     utbetalingskontroll = null,
                     ventestatus = Ventestatus(),
                     klagebehandling = null,
+                    erAkkumulator = false,
                 ),
             ),
         )
@@ -915,6 +920,7 @@ interface MeldekortMother : MotherOfAllMothers {
                 utbetalingskontroll = null,
                 ventestatus = Ventestatus(),
                 klagebehandling = null,
+                erAkkumulator = false,
             ),
         )
 

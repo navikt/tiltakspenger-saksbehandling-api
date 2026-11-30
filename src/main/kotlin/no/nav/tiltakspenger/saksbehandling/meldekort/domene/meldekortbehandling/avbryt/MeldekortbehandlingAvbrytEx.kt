@@ -152,5 +152,6 @@ private fun Meldekortbehandling.avbryt(
         prioritering = prioritering,
         ventestatus = ventestatus,
         klagebehandling = klagebehandling,
+        erAkkumulator = erAkkumulator,
     )
 }
