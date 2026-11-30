@@ -46,6 +46,7 @@ data class MeldekortbehandlingAvbrutt(
     override val prioritering: Prioritering?,
     override val ventestatus: Ventestatus,
     override val klagebehandling: Klagebehandling?,
+    override val erAkkumulator: Boolean,
 ) : Meldekortbehandling {
     override val iverksattTidspunkt = null
     override val sendtTilBeslutning = null

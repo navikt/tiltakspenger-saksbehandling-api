@@ -12,6 +12,7 @@ import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeId
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.felles.erHelg
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.Meldeperiode
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
@@ -19,6 +20,7 @@ import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import org.intellij.lang.annotations.Language
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.UUID
 
 /**
  * Route: [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.mottaMeldekortRoute]
@@ -68,6 +70,37 @@ interface MottaMeldekortBuilder {
         tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
 
         return sak to brukersMeldekort!!
+    }
+
+    /**
+     * Sender inn brukers meldekort for den siste meldeperioden i kjeden med indeks [kjedeIndeks], via motta-ruta.
+     * Bruker melder godkjent fravær én dag mer enn det som kan behandles automatisk, så jobben gir meldekortet opp med `FOR_MANGE_DAGER_GODKJENT_FRAVÆR`.
+     */
+    suspend fun ApplicationTestBuilder.mottaMeldekortMedForMyeFravær(
+        tac: TestApplicationContext,
+        sak: Sak,
+        kjedeIndeks: Int = 0,
+    ): Pair<Sak, BrukersMeldekort> {
+        val meldeperiode = sak.meldeperiodeKjeder[kjedeIndeks].hentSisteMeldeperiode()
+        val utfylt = meldeperiode.tilUtfyltFraBruker(kanSendeInnHelgForMeldekort = sak.kanSendeInnHelgForMeldekort)
+        // Bruker kan bare registrere på dager med rett, så fraværet må legges på dager hen faktisk kan fylle ut.
+        val fraværsdager = utfylt.keys
+            .filter { utfylt.getValue(it) != BrukerutfyltMeldekortDTO.Status.IKKE_BESVART }
+            .sorted()
+            .windowed(MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER + 1)
+            .first { vindu -> vindu.zipWithNext().all { (a, b) -> b == a.plusDays(1) } }
+            .toSet()
+        val dagerMedFravær = utfylt.mapValues { (dato, status) ->
+            if (dato in fraværsdager) BrukerutfyltMeldekortDTO.Status.FRAVÆR_GODKJENT_AV_NAV else status
+        }
+        val (oppdatertSak, brukersMeldekort, _) = mottaMeldekortRequest(
+            tac = tac,
+            meldeperiodeId = meldeperiode.id,
+            sakId = sak.id,
+            dager = dagerMedFravær,
+            journalpostId = UUID.randomUUID().toString(),
+        )
+        return oppdatertSak to brukersMeldekort!!
     }
 
     suspend fun ApplicationTestBuilder.mottaMeldekortRequest(

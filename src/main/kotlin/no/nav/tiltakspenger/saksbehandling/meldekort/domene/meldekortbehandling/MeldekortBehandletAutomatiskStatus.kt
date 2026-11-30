@@ -64,4 +64,42 @@ enum class MeldekortBehandletAutomatiskStatus(val loggnivå: Level, val kanPrøv
      * Se [no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.behandlingId].
      */
     BEHANDLET_I_AVBRUTT_BEHANDLING(loggnivå = Level.INFO, kanPrøvesPåNytt = false),
+    ;
+
+    /**
+     * Om meldekortet skal legges i sakens akkumulator når den automatiske behandlingen gis opp, se [Meldekortbehandling.erAkkumulator].
+     * Meldekort som allerede er behandlet eller erstattet, skal ikke behandles på nytt.
+     * En meldeperiode der ingen dager gir rett, gir ingenting å behandle.
+     */
+    val skalLeggesIAkkumulator: Boolean
+        get() = when (this) {
+            VENTER_BEHANDLING,
+            BEHANDLET,
+            SKAL_IKKE_BEHANDLES_AUTOMATISK,
+            ALLEREDE_BEHANDLET,
+            NYERE_INNSENDING_ER_BEHANDLET,
+            BEHANDLET_I_AVBRUTT_BEHANDLING,
+            INGEN_DAGER_GIR_RETT,
+            -> false
+
+            FOR_SENT_Å_KORRIGERE,
+            TIDLIGERE_BEHANDLET_MANUELT,
+            ER_UNDER_REVURDERING,
+            FOR_MANGE_DAGER_GODKJENT_FRAVÆR,
+            HAR_ÅPEN_BEHANDLING,
+            MÅ_BEHANDLE_FØRSTE_KJEDE,
+            MÅ_BEHANDLE_NESTE_KJEDE,
+            UKJENT_FEIL,
+            HENTE_NAVKONTOR_FEILET,
+            BEHANDLING_FEILET_PÅ_SAK,
+            UTBETALING_FEILET_PÅ_SAK,
+            FOR_MANGE_DAGER_REGISTRERT,
+            KAN_IKKE_MELDE_HELG,
+            SIMULERING_FEILET,
+            HAR_FEILUTBETALING,
+            HAR_JUSTERING,
+            HAR_TIDLIGERE_UTBETALING,
+            UTDATERT_MELDEPERIODE,
+            -> true
+        }
 }

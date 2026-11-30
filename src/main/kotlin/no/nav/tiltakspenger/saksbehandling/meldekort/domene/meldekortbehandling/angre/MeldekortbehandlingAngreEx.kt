@@ -50,6 +50,7 @@ fun Meldekortbehandling.angreMeldekortbehandling(
                 meldeperioder = meldeperioder,
                 ventestatus = ventestatus,
                 klagebehandling = klagebehandling,
+                erAkkumulator = erAkkumulator,
             ).right()
         }
 

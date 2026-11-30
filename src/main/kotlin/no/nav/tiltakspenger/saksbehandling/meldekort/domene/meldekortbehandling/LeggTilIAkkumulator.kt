@@ -1,0 +1,122 @@
+package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling
+
+import arrow.core.nonEmptyListOf
+import arrow.core.toNonEmptyListOrThrow
+import no.nav.tiltakspenger.libs.common.MeldekortId
+import no.nav.tiltakspenger.libs.common.nå
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Prioritering
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
+import no.nav.tiltakspenger.saksbehandling.oppfølgingsenhet.Navkontor
+import no.nav.tiltakspenger.saksbehandling.sak.Sak
+import java.time.Clock
+import java.time.LocalDateTime
+
+/**
+ * Endringen av sakens akkumulator når et meldekort fra bruker legges i den, se [Meldekortbehandling.erAkkumulator].
+ * [sak] er saken med [akkumulator] lagt til eller oppdatert.
+ */
+sealed interface Akkumulatorendring {
+    val sak: Sak
+    val akkumulator: MeldekortUnderBehandling
+
+    /** Saken hadde ingen åpen akkumulator, så det er opprettet en ny som er klar til behandling. */
+    data class Opprettet(
+        override val sak: Sak,
+        override val akkumulator: MeldekortUnderBehandling,
+    ) : Akkumulatorendring
+
+    /**
+     * Meldekortet er lagt til i den åpne akkumulatoren.
+     * Akkumulatoren skal bare lagres dersom den fortsatt er endret sist ved [forventetSistEndret], slik at endringer gjort i mellomtiden ikke overskrives.
+     */
+    data class Oppdatert(
+        override val sak: Sak,
+        override val akkumulator: MeldekortUnderBehandling,
+        val forventetSistEndret: LocalDateTime,
+    ) : Akkumulatorendring
+}
+
+/**
+ * Legger meldekortet fra bruker i sakens akkumulator, når den automatiske behandlingen av meldekortet er gitt opp.
+ * Ligger kjeden allerede i akkumulatoren, knyttes meldekortet til kjedens meldeperiodebehandling, og utfyllingen, beregningen og simuleringen beholdes.
+ * Ellers legges kjeden til i den åpne akkumulatoren, og beregningen, simuleringen og utbetalingskontrollen nulles ut, siden de ikke omfatter den nye kjeden.
+ * Har saken ingen åpen akkumulator, opprettes en ny som er klar til behandling, med navkontoret fra [hentNavkontor].
+ *
+ * @param prioritering prioriteringen meldekortet får i benken, som akkumulatoren arver dersom den ikke er prioritert fra før.
+ * @return null dersom meldekortet ikke venter på behandling, eller kjeden har en annen åpen behandling som tar seg av meldekortet.
+ */
+suspend fun Sak.leggTilIAkkumulator(
+    brukersMeldekort: BrukersMeldekort,
+    prioritering: Prioritering?,
+    hentNavkontor: suspend () -> Navkontor,
+    clock: Clock,
+): Akkumulatorendring? {
+    if (!venterPåBehandling(brukersMeldekort)) {
+        return null
+    }
+
+    val kjedeId = brukersMeldekort.kjedeId
+    val nå = nå(clock)
+
+    when (val åpenBehandlingForKjede = meldekortbehandlinger.hentÅpenBehandlingForKjede(kjedeId)) {
+        null -> Unit
+
+        is MeldekortUnderBehandling -> {
+            if (!åpenBehandlingForKjede.erAkkumulator) {
+                return null
+            }
+            val oppdatert = åpenBehandlingForKjede.copy(
+                meldeperioder = åpenBehandlingForKjede.meldeperioder.copy(
+                    meldeperioder = åpenBehandlingForKjede.meldeperioder.map {
+                        if (it.kjedeId == kjedeId) it.copy(brukersMeldekort = ubehandledeBrukersMeldekort(kjedeId)) else it
+                    }.toNonEmptyListOrThrow(),
+                ),
+                sistEndret = nå,
+            )
+            return Akkumulatorendring.Oppdatert(
+                sak = oppdaterMeldekortbehandling(oppdatert),
+                akkumulator = oppdatert,
+                forventetSistEndret = åpenBehandlingForKjede.sistEndret,
+            )
+        }
+
+        else -> return null
+    }
+
+    val akkumulator = meldekortbehandlinger.åpenAkkumulator
+    if (akkumulator != null) {
+        val oppdatert = akkumulator.copy(
+            meldeperioder = Meldeperiodebehandlinger(
+                meldeperioder = (akkumulator.meldeperioder + nyMeldeperiodebehandling(kjedeId, akkumulator.id))
+                    .sortedBy { it.periode.fraOgMed }
+                    .toNonEmptyListOrThrow(),
+                beregning = null,
+            ),
+            simulering = null,
+            utbetalingskontroll = null,
+            prioritering = akkumulator.prioritering ?: prioritering,
+            sistEndret = nå,
+        )
+        return Akkumulatorendring.Oppdatert(
+            sak = oppdaterMeldekortbehandling(oppdatert),
+            akkumulator = oppdatert,
+            forventetSistEndret = akkumulator.sistEndret,
+        )
+    }
+
+    val opprettet = nyMeldekortUnderBehandling(
+        meldekortId = MeldekortId.random(),
+        kjedeIder = nonEmptyListOf(kjedeId),
+        navkontor = hentNavkontor(),
+        saksbehandler = null,
+        status = MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING,
+        erAkkumulator = true,
+        opprettet = nå,
+        prioritering = prioritering ?: prioriteringFraKorrigeringSomVenterPåBehandling(nonEmptyListOf(kjedeId)),
+        klagebehandling = null,
+    )
+    return Akkumulatorendring.Opprettet(
+        sak = leggTilMeldekortbehandling(opprettet),
+        akkumulator = opprettet,
+    )
+}

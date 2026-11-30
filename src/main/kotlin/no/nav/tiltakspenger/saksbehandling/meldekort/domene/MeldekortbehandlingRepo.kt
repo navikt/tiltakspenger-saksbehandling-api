@@ -23,13 +23,19 @@ interface MeldekortbehandlingRepo {
         transactionContext: TransactionContext?,
     )
 
-    /** Oppdaterer ikke [no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simulering] eller [SimuleringMedMetadata] */
+    /**
+     * Oppdaterer ikke [no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simulering] eller [SimuleringMedMetadata].
+     * Oppdaterer heller ikke [Meldekortbehandling.erAkkumulator], som bare endres av [oppdaterErAkkumulator].
+     */
     fun oppdater(
         meldekortbehandling: Meldekortbehandling,
         transactionContext: TransactionContext? = null,
     )
 
-    /** Oppdaterer [SimuleringMedMetadata] eller nuller den ut */
+    /**
+     * Oppdaterer [SimuleringMedMetadata] eller nuller den ut.
+     * Oppdaterer ikke [Meldekortbehandling.erAkkumulator], som bare endres av [oppdaterErAkkumulator].
+     */
     fun oppdater(
         meldekortbehandling: Meldekortbehandling,
         simuleringMedMetadata: SimuleringMedMetadata?,
@@ -96,6 +102,30 @@ interface MeldekortbehandlingRepo {
     fun oppdaterHvisFortsattUnderBeslutning(
         meldekortbehandling: Meldekortbehandling,
         utøvendeBeslutter: Saksbehandler,
+        transactionContext: TransactionContext? = null,
+    ): Boolean
+
+    /**
+     * Lagrer bare [Meldekortbehandling.erAkkumulator] og [Meldekortbehandling.sistEndret], slik at endringen ikke overskriver kjeder som automatisk behandling har lagt til i mellomtiden.
+     * Oppdaterer bare dersom behandlingen fortsatt er under behandling hos samme saksbehandler.
+     *
+     * @return true dersom behandlingen ble oppdatert, false dersom den ikke lenger var under behandling hos saksbehandleren.
+     */
+    fun oppdaterErAkkumulator(
+        meldekortbehandling: Meldekortbehandling,
+        transactionContext: TransactionContext?,
+    ): Boolean
+
+    /**
+     * Lagrer kjedene, beregningen, utbetalingskontrollen, prioriteringen og [Meldekortbehandling.sistEndret] til en åpen akkumulator.
+     * Simuleringen kan ikke lagres herfra, så den lagrede simuleringen beholdes, med mindre [akkumulator] har nullet den ut.
+     * Oppdaterer bare dersom akkumulatoren fortsatt er åpen og sist endret ved [forventetSistEndret], slik at endringer gjort i mellomtiden ikke overskrives.
+     *
+     * @return true dersom akkumulatoren ble oppdatert, false dersom den er endret i mellomtiden eller ikke lenger er en åpen akkumulator.
+     */
+    fun oppdaterAkkumulator(
+        akkumulator: Meldekortbehandling,
+        forventetSistEndret: LocalDateTime,
         transactionContext: TransactionContext? = null,
     ): Boolean
 

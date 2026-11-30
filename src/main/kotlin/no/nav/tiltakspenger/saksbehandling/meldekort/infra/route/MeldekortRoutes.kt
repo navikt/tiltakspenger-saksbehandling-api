@@ -15,6 +15,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.service.OppdaterMeldekortbe
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.OpprettMeldekortbehandlingService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.OvertaMeldekortbehandlingService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.SendMeldekortbehandlingTilBeslutterService
+import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettErAkkumulatorService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettMeldekortbehandlingPåVentService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.TaMeldekortbehandlingService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.UnderkjennMeldekortbehandlingService
@@ -33,6 +34,7 @@ fun Route.meldekortRoutes(
     sendMeldekortbehandlingTilBeslutterService: SendMeldekortbehandlingTilBeslutterService,
     avbrytMeldekortbehandlingService: AvbrytMeldekortbehandlingService,
     settMeldekortbehandlingPåVentService: SettMeldekortbehandlingPåVentService,
+    settErAkkumulatorService: SettErAkkumulatorService,
     gjenopptaMeldekortbehandlingService: GjenopptaMeldekortbehandlingService,
     angreMeldekortbehandlingService: AngreMeldekortbehandlingService,
     clock: Clock,
@@ -79,6 +81,7 @@ fun Route.meldekortRoutes(
         tilgangskontrollService,
         clock,
     )
+    settErAkkumulatorRoute(auditService, settErAkkumulatorService, tilgangskontrollService, clock)
     gjenopptaMeldekortbehandlingRoute(auditService, gjenopptaMeldekortbehandlingService, tilgangskontrollService, clock)
     angreMeldekortbehandlingRoute(auditService, angreMeldekortbehandlingService, tilgangskontrollService, clock)
     forhåndsvisBrevMeldekortbehandlingRoute(

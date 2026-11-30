@@ -14,6 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.Prioriteri
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.infra.route.SladdetVerdi
+import no.nav.tiltakspenger.saksbehandling.infra.route.ikkeSladdet
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettMeldekortbehandling
@@ -270,10 +271,11 @@ class MeldeperiodeKjedeDTOTest {
 
     /**
      * Første meldekort behandles automatisk fredag 2. mai 2025, og korrigeringen med for mye godkjent fravær mottas samme dag.
-     * Prioriteringen vises på kjeden til saksbehandler starter behandlingen, og flyttes da over til behandlingen.
+     * Korrigeringen legges i en ny akkumulator, som arver prioriteringen, så kjeden viser ingen prioritering.
+     * Prioriteringen vises bare på kjeden så lenge ingen behandling tar seg av korrigeringen, og begrunnelsen sladdes da.
      */
     @Test
-    fun `korrigering som ikke kunne behandles automatisk er prioritert til saksbehandler starter behandlingen`() {
+    fun `korrigering som ikke kunne behandles automatisk prioriterer akkumulatoren i stedet for kjeden`() {
         withTestApplicationContext(clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0)))) { tac ->
             val (sak) = iverksettSøknadsbehandling(
                 tac = tac,
@@ -295,19 +297,18 @@ class MeldeperiodeKjedeDTOTest {
             )
             jobb.behandleBrukersMeldekort(tac.clock)
 
-            val kjeder = tac.sakContext.sakRepo.hentForSakId(sak.id)!!.tilMeldeperiodeKjederDTO(tac.clock)
-            val prioritertKjede = kjeder.single { it.prioritering != null }
-            prioritertKjede.id shouldBe kjede.kjedeId.toString()
-            prioritertKjede.brukersMeldekortStatus shouldBe BrukersMeldekortStatusDTO.KORRIGERING_VENTER_BEHANDLING
+            val oppdatertSak = tac.sakContext.sakRepo.hentForSakId(sak.id)!!
+            val akkumulator = oppdatertSak.meldekortbehandlinger.åpenAkkumulator!!
+            akkumulator.kjedeIder.toList() shouldBe listOf(kjede.kjedeId)
+            akkumulator.prioritering!!.begrunnelse.verdi shouldBe
+                "Korrigert meldekort ble mottatt kort tid etter forrige meldekort for perioden, men kunne ikke behandles automatisk."
+
+            val kjeder = oppdatertSak.tilMeldeperiodeKjederDTO(tac.clock)
+            kjeder.map { it.prioritering } shouldBe kjeder.map { null }
+
+            val prioritertKjede = kjeder.single { it.id == kjede.kjedeId.toString() }
+                .copy(prioritering = PrioriteringDTO("Begrunnelse".ikkeSladdet()))
             prioritertKjede.sladdet() shouldBe prioritertKjede.copy(prioritering = PrioriteringDTO(SladdetVerdi))
-
-            val (sakMedÅpenBehandling) = opprettMeldekortbehandlingForSakId(
-                tac = tac,
-                sakId = sak.id,
-                kjedeId = kjede.kjedeId,
-            )!!
-
-            sakMedÅpenBehandling.tilMeldeperiodeKjederDTO(tac.clock).map { it.prioritering } shouldBe kjeder.map { null }
         }
     }
 
