@@ -71,9 +71,7 @@ interface UnderkjennMeldekortbehandlingBuilder {
         begrunnelse: String = "begrunnelse for underkjennelse",
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, MeldekortUnderBehandling, MeldeperiodeKjedeDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = beslutter,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, beslutter)
         defaultRequestWithAssertions(
             HttpMethod.POST,

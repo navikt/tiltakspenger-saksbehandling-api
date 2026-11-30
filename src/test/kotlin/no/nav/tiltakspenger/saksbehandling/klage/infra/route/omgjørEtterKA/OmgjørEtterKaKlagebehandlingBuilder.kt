@@ -100,7 +100,7 @@ interface OmgjørEtterKaKlagebehandlingBuilder {
         behandlingstype: String = "REVURDERING_OMGJØRING",
         søknadId: SøknadId? = null,
     ): Tuple4<Sak, Rammebehandling, Klagebehandling, RammebehandlingDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val response = defaultRequestWithAssertions(
             HttpMethod.POST,

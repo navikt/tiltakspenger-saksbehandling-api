@@ -37,9 +37,7 @@ class OlderMottaSøknadTest {
             tac.sakContext.sakRepo.opprettSak(sak, tac.sakContext.oppdragsversjonForNyeSaker)
             val søknadId = SøknadId.random()
 
-            val jwt = tac.jwtGenerator.createJwtForSystembruker(
-                roles = listOf("hent_eller_opprett_sak", "lagre_soknad"),
-            )
+            val jwt = tac.lagToken()
             tac.leggTilBruker(jwt, ObjectMother.systembrukerHentEllerOpprettSakOgLagreSoknad())
             defaultRequestWithAssertions(
                 HttpMethod.POST,

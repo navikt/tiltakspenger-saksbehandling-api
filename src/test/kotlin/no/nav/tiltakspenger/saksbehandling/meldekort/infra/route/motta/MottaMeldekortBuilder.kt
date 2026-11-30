@@ -82,9 +82,7 @@ interface MottaMeldekortBuilder {
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "text/plain; charset=UTF-8"),
         medJsonBody: ((jsonBody: String) -> Unit)? = null,
     ): Triple<Sak, BrukersMeldekort?, String> {
-        val jwt = tac.jwtGenerator.createJwtForSystembruker(
-            roles = listOf("lagre_meldekort"),
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, ObjectMother.systembrukerLagreMeldekort())
 
         val dagerJson = dager.entries.joinToString(separator = ",\n") { (dato, status) ->

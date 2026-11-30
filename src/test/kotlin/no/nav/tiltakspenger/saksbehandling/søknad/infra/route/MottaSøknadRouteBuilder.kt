@@ -79,9 +79,7 @@ interface MottaSøknadRouteBuilder {
         tiltaksdeltakelse: TiltaksdeltakelseIntern = tac.tiltaksdeltakelse(),
         barnetillegg: List<BarnetilleggFraSøknad> = emptyList(),
     ) {
-        val jwt = tac.jwtGenerator.createJwtForSystembruker(
-            roles = listOf("hent_eller_opprett_sak", "lagre_soknad"),
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, ObjectMother.systembrukerHentEllerOpprettSakOgLagreSoknad())
         defaultRequestWithAssertions(
             HttpMethod.POST,

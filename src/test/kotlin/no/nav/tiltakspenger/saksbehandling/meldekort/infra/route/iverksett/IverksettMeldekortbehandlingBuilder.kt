@@ -155,9 +155,7 @@ interface IverksettMeldekortbehandlingBuilder {
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
         medJsonBody: ((jsonBody: String) -> Unit)? = null,
     ): Tuple4<Sak, Meldekortvedtak, MeldekortbehandlingManuell, MeldeperiodeKjedeDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = beslutter,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, beslutter)
         defaultRequestWithAssertions(
             HttpMethod.POST,

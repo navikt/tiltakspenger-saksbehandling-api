@@ -252,7 +252,7 @@ interface TilbakekrevingBehandlingBuilder {
         saksbehandler: Saksbehandler = ObjectMother.tilbakekrevingSaksbehandler("saksbehandlerSomTar"),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, TilbakekrevingBehandling, SakDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val uri = "/sak/$sakId/tilbakekreving/$tilbakekrevingId/tildel"
         val response = defaultRequestWithAssertions(
@@ -278,7 +278,7 @@ interface TilbakekrevingBehandlingBuilder {
         saksbehandler: Saksbehandler = ObjectMother.tilbakekrevingSaksbehandler("saksbehandlerSomTar"),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Pair<List<TilbakekrevingBehandling>, JsonNode>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val tilbakekrevingerJson = tilbakekrevinger.joinToString(", ") { (sakId, tilbakekrevingId) ->
             """{ "tilbakekrevingId": "$tilbakekrevingId", "sakId": "$sakId" }"""
@@ -308,7 +308,7 @@ interface TilbakekrevingBehandlingBuilder {
         saksbehandler: Saksbehandler = ObjectMother.tilbakekrevingSaksbehandler("saksbehandlerSomOvertar"),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, TilbakekrevingBehandling, SakDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val uri = "/sak/$sakId/tilbakekreving/$tilbakekrevingId/overta"
         val response = defaultRequestWithAssertions(
@@ -335,7 +335,7 @@ interface TilbakekrevingBehandlingBuilder {
         saksbehandler: Saksbehandler = ObjectMother.tilbakekrevingSaksbehandler("saksbehandlerSomLeggerTilbake"),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, TilbakekrevingBehandling, SakDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val uri = "/sak/$sakId/tilbakekreving/$tilbakekrevingId/legg-tilbake"
         val response = defaultRequestWithAssertions(

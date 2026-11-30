@@ -22,7 +22,7 @@ interface MigrerTilOppdragsversjon3RouteBuilder {
         forventet: ForventetRespons = ForventetRespons(status = 200),
         opphevSperrenStraks: Boolean = false,
     ): String? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
 
         val respons = defaultRequestWithAssertions(

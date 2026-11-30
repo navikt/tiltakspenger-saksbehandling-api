@@ -40,7 +40,7 @@ class AggregatspørringKonsistTest {
     @Test
     fun `hent-metoder med limit kalles kun fra aggregat-tester og fake-repoer`() {
         assertIngenBrudd(
-            kallendeBrudd().filterNot { it.filnavn in kallendeFilerSomVenterPåOpprydding }.map { it.tekst },
+            kallendeBrudd.filterNot { it.filnavn in kallendeFilerSomVenterPåOpprydding }.map { it.tekst },
             "Spørringer med limit velger ut på tvers av saker og hører hjemme i en *AggregatTest som asserter utvalg, limit og sortering (se testtaksonomien i AGENTS.md).",
         )
     }
@@ -48,7 +48,7 @@ class AggregatspørringKonsistTest {
     @Test
     fun `Int MAX_VALUE sendes ikke som limit til en repo-port`() {
         assertIngenBrudd(
-            maxValueBrudd().filterNot { it.filnavn in maxValueFilerSomVenterPåOpprydding }.map { it.tekst },
+            maxValueBrudd.filterNot { it.filnavn in maxValueFilerSomVenterPåOpprydding }.map { it.tekst },
             "limit = Int.MAX_VALUE slår av grensen spørringen finnes for, så den blir aldri testet (se testtaksonomien i AGENTS.md).",
         )
     }
@@ -59,8 +59,8 @@ class AggregatspørringKonsistTest {
      */
     @Test
     fun `whitelistene inneholder ingen filer som allerede er ryddet`() {
-        val fortsattKallende = kallendeBrudd().map { it.filnavn }.toSet()
-        val fortsattMaxValue = maxValueBrudd().map { it.filnavn }.toSet()
+        val fortsattKallende = kallendeBrudd.map { it.filnavn }.toSet()
+        val fortsattMaxValue = maxValueBrudd.map { it.filnavn }.toSet()
 
         assertIngenBrudd(
             (kallendeFilerSomVenterPåOpprydding - fortsattKallende).map { "$it står i whitelisten for hent-metoder med limit, men kaller ingen" } +
@@ -75,7 +75,7 @@ class AggregatspørringKonsistTest {
      */
     @Test
     fun `portmetodene med limit utledes fra produksjonskoden`() {
-        val metoder = portmetoderMedLimit()
+        val metoder = portmetoderMedLimit
 
         metoder shouldContain "hentDeSomSkalJournalføres"
         metoder shouldContain "hentSakerTilDatadeling"
@@ -84,24 +84,26 @@ class AggregatspørringKonsistTest {
 
     private data class Brudd(val filnavn: String, val tekst: String)
 
-    private fun kallendeBrudd(): List<Brudd> {
-        val metoder = portmetoderMedLimit()
-        return testfiler()
-            .filterNot { it.filnavn.endsWith("AggregatTest.kt") || it.filnavn.endsWith("FakeRepo.kt") }
-            .flatMap { fil ->
-                fil.kall(metoder).map { (linjenummer, metode) ->
+    /*
+     * Analysen er dyr, så den gjøres én gang og deles av testene.
+     * Klassen har én instans for alle testene (per_class-livssyklus), og `lazy` er trådsikker når testene kjører samtidig.
+     */
+    private val kallendeBrudd: List<Brudd> by lazy {
+        testfilerMedKall
+            .filterNot { (fil, _) -> fil.filnavn.endsWith("AggregatTest.kt") || fil.filnavn.endsWith("FakeRepo.kt") }
+            .flatMap { (fil, kall) ->
+                kall.map { (linjenummer, metode) ->
                     Brudd(fil.filnavn, "${fil.file.path}:$linjenummer: kaller $metode utenfor en *AggregatTest")
                 }
             }
     }
 
-    private fun maxValueBrudd(): List<Brudd> {
-        val metoder = portmetoderMedLimit()
-        return testfiler()
+    private val maxValueBrudd: List<Brudd> by lazy {
+        testfilerMedKall
             // Fake-repoene implementerer limit selv, og bruker Int.MAX_VALUE som «ingen grense» i sin egen kode.
-            .filterNot { it.filnavn.endsWith("FakeRepo.kt") }
-            .flatMap { fil ->
-                fil.kall(metoder)
+            .filterNot { (fil, _) -> fil.filnavn.endsWith("FakeRepo.kt") }
+            .flatMap { (fil, kall) ->
+                kall
                     .filter { (_, _, kode) -> "Int.MAX_VALUE" in kode }
                     .map { (linjenummer, metode) ->
                         Brudd(fil.filnavn, "${fil.file.path}:$linjenummer: sender Int.MAX_VALUE som limit til $metode")
@@ -109,12 +111,17 @@ class AggregatspørringKonsistTest {
             }
     }
 
+    private val testfilerMedKall: List<Pair<Testfil, List<Triple<Int, String, String>>>> by lazy {
+        val kallRegex = Regex("""\.(${portmetoderMedLimit.joinToString("|") { Regex.escape(it) }})\s*\(""")
+        testfiler().map { fil -> fil to fil.kall(kallRegex) }
+    }
+
     /**
      * Portene kjennes igjen på at de er `interface` med navn på `Repo`, ikke på hvor de ligger.
      * Utledningen sto tidligere på pakkenavnet `ports`, men den infixen er fjernet — portene bor nå sammen med domenekoden de tilhører.
      * Navnet er den samme kilden som Kover-gaten bruker (`*Repo*` i `build.gradle.kts`), og det er derfor én konvensjon å bryte, ikke to.
      */
-    private fun portmetoderMedLimit(): Set<String> =
+    private val portmetoderMedLimit: Set<String> by lazy {
         Konsist.scopeFromProduction().kildefiler()
             .filterNot { it.path.iEtArbeidstre() }
             .flatMap { it.interfaces(includeNested = true) }
@@ -123,6 +130,7 @@ class AggregatspørringKonsistTest {
             .filter { funksjon -> funksjon.parameters.any { it.name == "limit" } }
             .map { it.name }
             .toSet()
+    }
 
     private fun testfiler(): List<Testfil> =
         Konsist.scopeFromTest().kildefiler()
@@ -148,12 +156,13 @@ class AggregatspørringKonsistTest {
     private data class Testfil(val file: KoFileDeclaration, val filnavn: String)
 
     /**
-     * Kallene til [metoder] i fila, som (linjenummer, metodenavn, kodelinje).
+     * Kallene som [kallRegex] finner i fila, som (linjenummer, metodenavn, kodelinje).
+     * Regexen samler alle portmetodene i én alternasjon, slik at hver linje bare matches én gang.
      *
      * Tekstbasert med vilje: reglene ser etter kallsteder, og Konsists deklarasjons-API dekker deklarasjoner.
      * Kommentarlinjer hoppes over og strengliteraler maskeres, slik at tekst om et kall ikke teller som et kall.
      */
-    private fun Testfil.kall(metoder: Set<String>): List<Triple<Int, String, String>> =
+    private fun Testfil.kall(kallRegex: Regex): List<Triple<Int, String, String>> =
         file.text.lines().mapIndexedNotNull { indeks, linje ->
             val trimmet = linje.trim()
             if (trimmet.startsWith("//") || trimmet.startsWith("*") || trimmet.startsWith("/*")) {
@@ -163,9 +172,7 @@ class AggregatspørringKonsistTest {
             if (mockkBlokkRegex.containsMatchIn(kode)) {
                 return@mapIndexedNotNull null
             }
-            metoder
-                .firstOrNull { metode -> Regex("""\.$metode\s*\(""").containsMatchIn(kode) }
-                ?.let { metode -> Triple(indeks + 1, metode, kode) }
+            kallRegex.find(kode)?.let { treff -> Triple(indeks + 1, treff.groupValues[1], kode) }
         }
 
     private val strengliteralRegex = Regex(""""[^"]*"""")

@@ -32,7 +32,7 @@ interface OppdaterMeldekortbehandlingForBeslutterBuilder {
         val gjeldende = tac.meldekortContext.meldekortbehandlingRepo.hent(meldekortId)!!
         val journalføre = skalJournalføreVedtaksbrev ?: gjeldende.skalJournalføreVedtaksbrev
         val distribuere = skalDistribuereVedtaksbrev ?: gjeldende.skalDistribuereVedtaksbrev
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = beslutter)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, beslutter)
         val response = defaultRequestWithAssertions(
             HttpMethod.POST,

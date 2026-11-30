@@ -30,7 +30,7 @@ interface GjenåpneSøknadsbehandlingBuilder {
         begrunnelse: String? = "søknaden ble avbrutt ved en feil",
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Pair<Sak, Søknadsbehandling>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val response = defaultRequestWithAssertions(
             HttpMethod.POST,

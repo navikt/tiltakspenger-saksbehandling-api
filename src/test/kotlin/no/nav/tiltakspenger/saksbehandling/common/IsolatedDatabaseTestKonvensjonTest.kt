@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
- * Håndhever konvensjonen fra [IsolatedDatabaseTest]: alle tester som bruker `runIsolated = true` skal være annotert med `@IsolatedDatabaseTest`, slik at runneren serialiserer dem når parallellkjøring er aktivert.
+ * Håndhever konvensjonen fra [IsolatedDatabaseTest]: alle tester som bruker `runIsolated = true` skal være annotert med `@IsolatedDatabaseTest`, slik at runneren aldri kjører flere av dem samtidig enn det finnes isolerte databaser.
  */
 class IsolatedDatabaseTestKonvensjonTest {
 

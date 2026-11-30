@@ -191,7 +191,6 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql:$testContainersVersion")
     testImplementation("io.github.serpro69:kotlin-faker:1.16.2")
     testImplementation("no.nav.tiltakspenger.libs:ktor-test-common:$felleslibVersion")
-    testImplementation("no.nav.tiltakspenger.libs:auth-test-core:$felleslibVersion")
     testImplementation("no.nav.tiltakspenger.libs:test-common:$felleslibVersion")
     testImplementation(testFixtures("no.nav.tiltakspenger.libs:httpklient-infrastruktur:$felleslibVersion"))
     testImplementation(testFixtures("no.nav.tiltakspenger.libs:tiltaksdeltakelse-domene:$felleslibVersion"))

@@ -670,7 +670,7 @@ class HentBenkRouteTest {
         saksbehandler: Saksbehandler = this@HentBenkRouteTest.saksbehandler,
         forventet: ForventetRespons = ForventetRespons(status = 200, contentType = "application/json; charset=UTF-8"),
     ): String {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         return defaultRequestWithAssertions(
             HttpMethod.POST,

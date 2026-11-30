@@ -47,7 +47,7 @@ interface StartBehandlingAvManueltRegistrertSøknadRouteBuilder {
         journalpost: JournalpostISaf = JournalpostISaf.PåSakensBruker(),
         forventet: ForventetRespons = ForventetRespons(status = 200),
     ): String? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
 
         // Tjenesten validerer journalposten mot SAF før den oppretter søknaden.

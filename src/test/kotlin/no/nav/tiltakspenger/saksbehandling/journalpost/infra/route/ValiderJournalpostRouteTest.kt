@@ -67,9 +67,7 @@ class ValiderJournalpostRouteTest {
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
     ): String {
         tac.tilgangsmaskinFakeClient.leggTil(fnr, Tilgangsvurdering.Godkjent)
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = saksbehandler,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         defaultRequestWithAssertions(
             HttpMethod.POST,

@@ -125,9 +125,7 @@ interface SendMeldekortbehandlingTilBeslutningBuilder {
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
         medJsonBody: ((jsonBody: String) -> Unit)? = null,
     ): Triple<Sak, MeldekortbehandlingManuell, MeldekortbehandlingDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = saksbehandler,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         defaultRequestWithAssertions(
             HttpMethod.POST,

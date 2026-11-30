@@ -109,7 +109,7 @@ class HentTiltaksdataRouteTest {
         behandlingId: RammebehandlingId,
     ): String {
         val saksbehandler = ObjectMother.saksbehandler()
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         return defaultRequestWithAssertions(
             HttpMethod.GET,

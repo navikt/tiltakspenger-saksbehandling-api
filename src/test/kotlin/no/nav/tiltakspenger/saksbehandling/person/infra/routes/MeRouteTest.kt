@@ -38,7 +38,7 @@ class MeRouteTest {
         runTest {
             withTestApplicationContext { tac ->
                 val saksbehandler = ObjectMother.saksbehandler()
-                val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandler)
+                val jwt = tac.lagToken()
                 tac.leggTilBruker(jwt, saksbehandler)
 
                 defaultRequestWithAssertions(
@@ -65,7 +65,7 @@ class MeRouteTest {
         runTest {
             withTestApplicationContext { tac ->
                 val utvikler = ObjectMother.utvikler()
-                val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = utvikler)
+                val jwt = tac.lagToken()
                 tac.leggTilBruker(jwt, utvikler)
 
                 defaultRequestWithAssertions(
@@ -99,7 +99,7 @@ class MeRouteTest {
         runTest {
             withTestApplicationContext { tac ->
                 // Tokenet registreres bevisst ikke, så faken svarer active = false slik Texas gjør for et utløpt eller ukjent token.
-                val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = ObjectMother.saksbehandler())
+                val jwt = tac.lagToken()
 
                 defaultRequestWithAssertions(
                     HttpMethod.GET,
@@ -133,7 +133,7 @@ class MeRouteTest {
 
         runTest {
             withTestApplicationContext(texasClient = texasClientUtenNavIdent) { tac ->
-                val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = ObjectMother.saksbehandler())
+                val jwt = tac.lagToken()
 
                 defaultRequestWithAssertions(
                     HttpMethod.GET,

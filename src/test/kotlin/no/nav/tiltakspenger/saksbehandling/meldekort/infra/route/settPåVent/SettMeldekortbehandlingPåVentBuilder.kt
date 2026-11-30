@@ -106,9 +106,7 @@ interface SettMeldekortbehandlingPåVentBuilder {
         oppdaterPåVent: Boolean = false,
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, Meldekortbehandling, SakDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = saksbehandlerEllerBeslutter,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandlerEllerBeslutter)
         val fristJson = frist?.let { "\"$it\"" } ?: "null"
         defaultRequestWithAssertions(

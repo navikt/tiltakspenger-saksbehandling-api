@@ -72,7 +72,7 @@ interface TaKlagebehandlingBuilder {
         saksbehandlerSomTar: Saksbehandler = ObjectMother.saksbehandler("saksbehandlerKlagebehandling"),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): Triple<Sak, Klagebehandling, SakDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = saksbehandlerSomTar)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandlerSomTar)
         defaultRequestWithAssertions(
             HttpMethod.PATCH,

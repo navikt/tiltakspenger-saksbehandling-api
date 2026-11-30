@@ -32,9 +32,7 @@ interface IverksettRammebehandlingBuilder {
         jobber: JobberEtterIverksettelse = JobberEtterIverksettelse(),
         medJsonBody: ((jsonBody: String) -> Unit)? = null,
     ): Tuple4<Sak, Rammevedtak, Rammebehandling, RammebehandlingDTOJson>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = beslutter,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, beslutter)
         defaultRequestWithAssertions(
             HttpMethod.POST,

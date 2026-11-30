@@ -63,9 +63,7 @@ interface ForhåndsvisRammevedtaksbrevTestbuilder {
         ) {
             throw IllegalArgumentException("Innvilgelsesperioder er påkrevd")
         }
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = saksbehandler,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val jsonBody = """
               {

@@ -25,7 +25,7 @@ interface OppdaterRammebehandlingForBeslutterBuilder {
         beslutter: Saksbehandler = ObjectMother.beslutter(),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
     ): String? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(saksbehandler = beslutter)
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, beslutter)
         val response = defaultRequestWithAssertions(
             HttpMethod.POST,

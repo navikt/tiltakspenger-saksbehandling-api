@@ -69,9 +69,7 @@ interface ForhåndsvisVedtaksbrevForMeldekortbehandlingBuilder {
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/pdf"),
         forventetPdf: PdfA? = null,
     ): Triple<Sak, MeldekortUnderBehandling, PdfA>? {
-        val jwt = tac.jwtGenerator.createJwtForSaksbehandler(
-            saksbehandler = saksbehandler,
-        )
+        val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
         val meldeperioderIBody = buildMeldeperioderBody(tac = tac, sakId = sakId, meldekortId = meldekortId, meldeperioder = meldeperioder)
         val response = defaultRequestWithAssertions(
