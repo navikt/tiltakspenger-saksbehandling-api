@@ -9,6 +9,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.equals.shouldBeEqual
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import kotlinx.coroutines.runBlocking
 import no.nav.tiltakspenger.libs.common.CorrelationId
@@ -54,6 +55,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.tilLibsDeltakelse
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.tilUtbetalingsoversiktMetadata
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.YtelserMedMetadata
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.LocalDate
@@ -994,6 +996,34 @@ class HentSaksopplysingerServiceTest {
     }
 
     @Test
+    fun `alle fødselsnumre fra PDL sendes til Utbetaldata`() {
+        runBlocking {
+            // Nåværende og historiske fødselsnumre gir ett oppslag med alle identene
+            val periode: Periode = 2.januar(2023) til 30.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
+            val gjeldende = Fnr.random()
+            val tidligere = listOf(Fnr.random(), Fnr.random())
+            val utbetaldata = SokosUtbetaldataFakeClient()
+            val service = serviceMedTiltakshistorikk(
+                tiltak.first,
+                fødselsnumre = { Fødselsnumre(gjeldende = it, tidligere = tidligere) },
+                sokosUtbetaldataClient = utbetaldata,
+            )
+
+            service.hentSaksopplysningerFraRegistre(
+                fnr = gjeldende,
+                correlationId = CorrelationId.generate(),
+                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
+                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                sakId = SakId.random(),
+                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            )
+
+            utbetaldata.oppslag.map { it.identer } shouldBe listOf(nonEmptyListOf(gjeldende) + tidligere)
+        }
+    }
+
+    @Test
     fun `kaster når tiltakspengevedtak fra Arena ikke kan hentes`() {
         runBlocking {
             val periode: Periode = 2.januar(2023) til 30.januar(2023)
@@ -1025,6 +1055,14 @@ class HentSaksopplysingerServiceTest {
         vararg andreDeltakelser: LibsTiltaksdeltakelse,
         ytelser: Either<HttpKlientError, YtelserMedMetadata> = ingenYtelser().right(),
         arenavedtak: Either<HttpKlientError, List<ArenaTPVedtak>> = emptyList<ArenaTPVedtak>().right(),
+        fødselsnumre: (Fnr) -> Fødselsnumre = { Fødselsnumre(it) },
+        sokosUtbetaldataClient: SokosUtbetaldataClient = object : SokosUtbetaldataClient {
+            override suspend fun hentYtelserFraUtbetaldata(
+                fødselsnumre: Fødselsnumre,
+                periode: Periode,
+                correlationId: CorrelationId,
+            ) = ytelser
+        },
     ): HentSaksopplysingerService {
         val tiltaksdeltakerRepo = TiltaksdeltakerFakeRepo().apply {
             lagre(
@@ -1036,7 +1074,7 @@ class HentSaksopplysingerServiceTest {
         }
         return HentSaksopplysingerService(
             hentPersonopplysninger = { ObjectMother.personopplysningKjedeligFyr(fnr = it) },
-            hentNåværendeOgHistoriskeFnr = { Fødselsnumre(it).right() },
+            hentNåværendeOgHistoriskeFnr = { fødselsnumre(it).right() },
             tiltaksdeltakelseKlient = object : TiltaksdeltakelseKlient {
                 override suspend fun hentTiltaksdeltakelser(
                     fnr: Fnr,
@@ -1061,13 +1099,7 @@ class HentSaksopplysingerServiceTest {
                     correlationId: CorrelationId,
                 ): Either<KunneIkkeHenteTiltakshistorikk, LibsTiltaksdeltakelse?> = null.right()
             },
-            sokosUtbetaldataClient = object : SokosUtbetaldataClient {
-                override suspend fun hentYtelserFraUtbetaldata(
-                    fødselsnumre: Fødselsnumre,
-                    periode: Periode,
-                    correlationId: CorrelationId,
-                ) = ytelser
-            },
+            sokosUtbetaldataClient = sokosUtbetaldataClient,
             tiltakspengerArenaClient = object : TiltakspengerArenaClient {
                 override suspend fun hentTiltakspengevedtakFraArena(
                     fnr: Fnr,
