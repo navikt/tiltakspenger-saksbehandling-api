@@ -9,6 +9,7 @@ import no.nav.tiltakspenger.libs.common.fixedClockAt
 import no.nav.tiltakspenger.libs.dato.juni
 import no.nav.tiltakspenger.libs.dato.mai
 import no.nav.tiltakspenger.libs.periode.til
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.ManueltBehandlesGrunn
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Oppgavebehov
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
@@ -28,6 +29,8 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprett
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingUnderAutomatiskBehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -249,6 +252,38 @@ class DelautomatiskSøknadsbehandlingJobbTest {
             val gjenopptatt = tac.behandlingContext.rammebehandlingRepo.hent(behandling.id)
             gjenopptatt.ventestatus.erSattPåVent shouldBe false
             gjenopptatt.status shouldNotBe Rammebehandlingsstatus.UNDER_AUTOMATISK_BEHANDLING
+        }
+    }
+
+    @Test
+    fun `automatiskBehandleSøknadsbehandling - ytelse kommer til mens behandlingen venter - manuell behandling`() {
+        val klokke = TikkendeKlokke(fixedClockAt(1.mai(2025)))
+        withTestApplicationContextAndPostgres(clock = klokke) { tac ->
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(
+                tac = tac,
+                tiltaksdeltakelse = tac.tiltaksdeltakelseSomIkkeHarStartet(),
+            )
+            tac.søknadContext.delautomatiskSøknadsbehandlingJobb.automatiskBehandleSøknadsbehandling(behandling.id)
+            val påVent = tac.behandlingContext.rammebehandlingRepo.hent(behandling.id)
+            påVent.ventestatus.erSattPåVent shouldBe true
+
+            tac.leggTilYtelserFraUtbetaldata(
+                fnr = påVent.fnr,
+                ytelser = listOf(Ytelse.Kjent(ytelsetype = Ytelsetype.DAGPENGER, kildetekst = "Dagpenger", perioder = listOf(1.mai(2025) til 2.juni(2025)))),
+            )
+
+            klokke.spolTil(2.juni(2025))
+
+            tac.søknadContext.delautomatiskSøknadsbehandlingJobb.automatiskBehandleSøknadsbehandling(behandling.id)
+
+            (tac.behandlingContext.rammebehandlingRepo.hent(behandling.id) as Søknadsbehandling).also { rammebehandling ->
+                rammebehandling.ventestatus.erSattPåVent shouldBe false
+                rammebehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BEHANDLING
+                rammebehandling.manueltBehandlesGrunner shouldBe listOf(
+                    ManueltBehandlesGrunn.SAKSOPPLYSNING_HAR_IKKE_DELTATT_PA_TILTAK,
+                    ManueltBehandlesGrunn.SAKSOPPLYSNING_ANDRE_YTELSER,
+                )
+            }
         }
     }
 }

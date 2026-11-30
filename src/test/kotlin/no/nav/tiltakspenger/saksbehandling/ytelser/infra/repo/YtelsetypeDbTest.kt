@@ -11,6 +11,7 @@ class YtelsetypeDbTest {
         Ytelsetype.entries.associateWith { it.toDb() } shouldBe mapOf(
             Ytelsetype.AAP to "AAP",
             Ytelsetype.AFP to "AFP",
+            Ytelsetype.AKTIVITETSPENGER to "AKTIVITETSPENGER",
             Ytelsetype.ALDERSPENSJON to "ALDERSPENSJON",
             Ytelsetype.DAGPENGER to "DAGPENGER",
             Ytelsetype.ENSLIG_FORSORGER to "ENSLIG_FORSORGER",

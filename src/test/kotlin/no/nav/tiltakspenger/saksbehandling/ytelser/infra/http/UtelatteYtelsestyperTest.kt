@@ -13,9 +13,13 @@ import org.junit.jupiter.api.Test
 class UtelatteYtelsestyperTest {
     private val typerSomHentes = henteteYtelsestyper
 
+    /** Aktivitetspenger hentes fra ung-sak, fordi sokos-utbetaldata ikke har typen.
+     *  TODO: osjohans - midlertidlig fiks, retter opp i en senere PR*/
+    private val typerFraAndreKilder = setOf(Ytelsetype.AKTIVITETSPENGER)
+
     @Test
-    fun `alle typene har en tekst fra sokos-utbetaldata, så en ny type ikke glemmes`() {
-        typerSomHentes.map { it.tilYtelsetype() }.toSet() shouldBe Ytelsetype.entries.toSet()
+    fun `alle typene har en tekst fra sokos-utbetaldata eller kommer fra en annen kilde, så en ny type ikke glemmes`() {
+        typerSomHentes.map { it.tilYtelsetype() }.toSet() shouldBe Ytelsetype.entries.toSet() - typerFraAndreKilder
     }
 
     @Test

@@ -28,6 +28,7 @@ fun Ytelse.toDTO(): YtelseDTO = YtelseDTO(
 private fun Ytelsetype.toDTO(): String = when (this) {
     Ytelsetype.AAP -> "Arbeidsavklaringspenger"
     Ytelsetype.AFP -> "Avtalefestet pensjon"
+    Ytelsetype.AKTIVITETSPENGER -> "Aktivitetspenger"
     Ytelsetype.ALDERSPENSJON -> "Alderspensjon"
     Ytelsetype.DAGPENGER -> "Dagpenger"
     Ytelsetype.ENSLIG_FORSORGER -> "Stønad til enslig mor eller far"

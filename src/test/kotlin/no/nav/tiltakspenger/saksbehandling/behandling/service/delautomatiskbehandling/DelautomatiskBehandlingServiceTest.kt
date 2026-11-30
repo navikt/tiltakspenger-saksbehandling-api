@@ -610,6 +610,67 @@ class DelautomatiskBehandlingServiceTest {
         }
     }
 
+    @Test
+    fun `behandleAutomatisk - har ungdomsprogramytelse - manuell behandling`() {
+        withTestApplicationContext { tac ->
+            val fnr = Fnr.random()
+            tac.leggTilYtelserFraUtbetaldata(
+                fnr = fnr,
+                ytelser = listOf(Ytelse.Kjent(ytelsetype = Ytelsetype.UNGDOMSPROGRAMYTELSE, kildetekst = "Ungdomsprogram ytelse", perioder = listOf(1.januar(2023) til 31.januar(2023)))),
+            )
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(tac, fnr = fnr)
+
+            tac.behandlingContext.delautomatiskBehandlingService.behandleAutomatisk(behandling, CorrelationId.generate())
+
+            (tac.behandlingContext.rammebehandlingRepo.hent(behandlingId = behandling.id) as Søknadsbehandling).also { rammebehandling ->
+                rammebehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BEHANDLING
+                rammebehandling.manueltBehandlesGrunner shouldBe listOf(
+                    ManueltBehandlesGrunn.SAKSOPPLYSNING_ANDRE_YTELSER,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `behandleAutomatisk - har ukjent ytelse - manuell behandling`() {
+        withTestApplicationContext { tac ->
+            val fnr = Fnr.random()
+            tac.leggTilYtelserFraUtbetaldata(
+                fnr = fnr,
+                ytelser = listOf(Ytelse.Ukjent(kildetekst = "Økonomisk sosialhjelp", perioder = listOf(1.januar(2023) til 31.januar(2023)))),
+            )
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(tac, fnr = fnr)
+
+            tac.behandlingContext.delautomatiskBehandlingService.behandleAutomatisk(behandling, CorrelationId.generate())
+
+            (tac.behandlingContext.rammebehandlingRepo.hent(behandlingId = behandling.id) as Søknadsbehandling).also { rammebehandling ->
+                rammebehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BEHANDLING
+                rammebehandling.manueltBehandlesGrunner shouldBe listOf(
+                    ManueltBehandlesGrunn.SAKSOPPLYSNING_ANDRE_YTELSER,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `behandleAutomatisk - har bare tiltakspenger fra utbetaldata - sendes til beslutning`() {
+        withTestApplicationContext { tac ->
+            val fnr = Fnr.random()
+            tac.leggTilYtelserFraUtbetaldata(
+                fnr = fnr,
+                ytelser = listOf(Ytelse.Kjent(ytelsetype = Ytelsetype.TILTAKSPENGER, kildetekst = "Tiltakspenger", perioder = listOf(1.januar(2023) til 31.januar(2023)))),
+            )
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(tac, fnr = fnr)
+
+            tac.behandlingContext.delautomatiskBehandlingService.behandleAutomatisk(behandling, CorrelationId.generate())
+
+            (tac.behandlingContext.rammebehandlingRepo.hent(behandlingId = behandling.id) as Søknadsbehandling).also { rammebehandling ->
+                rammebehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
+                rammebehandling.manueltBehandlesGrunner shouldBe emptyList()
+            }
+        }
+    }
+
     private fun arenavedtak(fraOgMed: LocalDate, tilOgMed: LocalDate?) = ArenaTPVedtak(
         fraOgMed = fraOgMed,
         tilOgMed = tilOgMed,

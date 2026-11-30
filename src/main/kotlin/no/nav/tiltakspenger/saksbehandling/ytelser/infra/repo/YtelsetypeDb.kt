@@ -6,6 +6,7 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 fun Ytelsetype.toDb(): String = when (this) {
     Ytelsetype.AAP -> "AAP"
     Ytelsetype.AFP -> "AFP"
+    Ytelsetype.AKTIVITETSPENGER -> "AKTIVITETSPENGER"
     Ytelsetype.ALDERSPENSJON -> "ALDERSPENSJON"
     Ytelsetype.DAGPENGER -> "DAGPENGER"
     Ytelsetype.ENSLIG_FORSORGER -> "ENSLIG_FORSORGER"

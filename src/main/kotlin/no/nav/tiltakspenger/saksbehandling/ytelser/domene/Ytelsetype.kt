@@ -1,7 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.ytelser.domene
 
 /**
- * Ytelsestypene vi henter fra sokos-utbetaldata.
+ * Ytelsestypene vi henter fra sokos-utbetaldata, bortsett fra [AKTIVITETSPENGER], som hentes fra ung-sak.
  * Det gis ikke tiltakspenger for samme periode som deltakeren har rett til andre ytelser til livsopphold: https://lovdata.no/forskrift/2013-11-04-1286/%C2%A77
  * Rundskrivet til paragrafen regner med ytelser fra både offentlige og private trygde- og pensjonsordninger: https://lovdata.no/nav/rundskriv/r76-13-02
  * Typene vi kjenner, men ikke henter, står i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.utelatteYtelsestyper].
@@ -13,6 +13,13 @@ enum class Ytelsetype {
 
     /** Pensjon fra en pensjonsordning, som rundskrivet regner med: https://lovdata.no/nav/rundskriv/r76-13-02, og Navs beskrivelse: https://www.nav.no/afp-offentlig og https://www.nav.no/afp-i-privat-sektor */
     AFP,
+
+    /**
+     * Forskrift om forsøk med aktivitetspenger for unge, hjemlet i folketrygdloven § 25-13 tredje ledd: https://lovdata.no/forskrift/2026-09-27-1944
+     * Nav har ikke publisert en beskrivelse av ytelsen ennå.
+     * TODO osjohans: Legg til lenke til Navs beskrivelse når den finnes.
+     */
+    AKTIVITETSPENGER,
 
     /** Folketrygdloven kapittel 19 og 20: https://lovdata.no/lov/1997-02-28-19/kap19 og https://lovdata.no/lov/1997-02-28-19/kap20, og Navs beskrivelse: https://www.nav.no/alderspensjon */
     ALDERSPENSJON,
