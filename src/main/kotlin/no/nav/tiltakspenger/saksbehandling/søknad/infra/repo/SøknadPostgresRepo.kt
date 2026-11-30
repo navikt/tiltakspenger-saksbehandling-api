@@ -6,6 +6,7 @@ import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.persistering.domene.TransactionContext
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SøknadRepo
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.InnvilgbarSøknad
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.Søknad
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.SøknadshendelseTilSøknadApi
@@ -28,7 +29,9 @@ class SøknadPostgresRepo(
             SøknadDAO.finnSakIdForTiltaksdeltakelse(tiltaksdeltakerId, it)
         }
 
-    override fun lagreAvbruttSøknad(søknad: Søknad, txContext: TransactionContext?) {
+    override fun lagreAvbruttSøknad(avbruttBehandling: Søknadsbehandling, txContext: TransactionContext) {
+        require(avbruttBehandling.erAvbrutt) { "Kan ikke lagre en avbrutt søknad uten at søknadsbehandlingen er avbrutt" }
+        val søknad = avbruttBehandling.søknad
         require(søknad.erAvbrutt) { "Kan ikke lagre en søknad som ikke er avbrutt" }
         sessionFactory.withTransaction(txContext) { session ->
             SøknadDAO.lagreAvbruttSøknad(søknad.id, søknad.avbrutt, session)

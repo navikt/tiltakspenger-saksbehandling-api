@@ -44,6 +44,7 @@ fun ApplicationContext.jobber(isNais: Boolean): List<Task> {
         { behandlingContext.oppdatertTiltaksdeltakelseJobb }.tasks(),
         { behandlingContext.delautomatiskRevurderingJobb }.tasks(),
         { statistikkContext.synkroniserTiltakstypekodeverkJobb }.tasks(),
+        { søknadContext.reverserAvbruttSøknadUtenBehandlingJobb }.tasks(),
     )
     val bareINais = listOf(
         { datadelingContext.sendTilDatadelingJobb }.tasks(),

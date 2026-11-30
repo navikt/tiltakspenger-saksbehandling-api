@@ -3,10 +3,15 @@ package no.nav.tiltakspenger.saksbehandling.søknad.infra.repo
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.throwables.shouldThrowWithMessage
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import kotliquery.queryOf
+import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
+import no.nav.tiltakspenger.libs.common.getOrFail
 import no.nav.tiltakspenger.libs.common.nå
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.avbryt.avbryt
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSakOgSøknad
@@ -31,9 +36,9 @@ class SøknadPostgresRepoNegativTest {
     @Test
     fun `kaster når søknaden som skal avbrytes ikke finnes`() {
         withTestApplicationContextAndPostgres { tac ->
-            val (sak) = opprettSøknadsbehandlingOgAvbryt(tac = tac)!!
+            val (sak, _, avbruttBehandling) = opprettSøknadsbehandlingOgAvbryt(tac = tac)!!
             val avbruttSøknad = tac.sakContext.sakRepo.hentForSakId(sak.id)!!.søknader.single()
-            avbruttSøknad.avbrutt shouldNotBe null
+            avbruttSøknad.erAvbrutt shouldBe true
 
             // Behandlingen, tiltaket og barnetilleggene har foreign keys til søknaden, så de må slippe taket før raden kan fjernes.
             tac.sessionFactory.withSession { session ->
@@ -45,23 +50,50 @@ class SøknadPostgresRepoNegativTest {
             }
 
             shouldThrowWithMessage<RuntimeException>("Kunne ikke lagre avbrutt søknad.") {
-                tac.søknadContext.søknadRepo.lagreAvbruttSøknad(avbruttSøknad, null)
+                tac.sessionFactory.withTransactionContext { tx ->
+                    tac.søknadContext.søknadRepo.lagreAvbruttSøknad(avbruttBehandling as Søknadsbehandling, tx)
+                }
             }
         }
     }
 
     /**
-     * `lagreAvbruttSøknad` tar en hel søknad, men er bare meningsfull for en som faktisk er avbrutt.
-     * Prodstien avbryter søknaden først og lagrer så, så vakten nås ikke derfra — den finnes for en framtidig kaller som bytter om på rekkefølgen.
+     * En søknad avbrytes alltid gjennom en søknadsbehandling, så `lagreAvbruttSøknad` krever at behandlingen den får er avbrutt.
+     * Prodstien avbryter behandlingen før den lagrer, så vakten nås ikke derfra — den finnes for en framtidig kaller som vil avbryte en søknad på egen hånd.
+     */
+    @Test
+    fun `kaster når søknadsbehandlingen ikke er avbrutt`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val behandling = ObjectMother.nyOpprettetSøknadsbehandling()
+            behandling.erAvbrutt shouldBe false
+
+            shouldThrowWithMessage<IllegalArgumentException>("Kan ikke lagre en avbrutt søknad uten at søknadsbehandlingen er avbrutt") {
+                tac.sessionFactory.withTransactionContext { tx ->
+                    tac.søknadContext.søknadRepo.lagreAvbruttSøknad(behandling, tx)
+                }
+            }
+        }
+    }
+
+    /**
+     * En behandling kan avbrytes uten at søknaden avbrytes, når søknaden lever videre på en annen behandling.
+     * Prodstien kaller da ikke `lagreAvbruttSøknad`, så vakten nås ikke derfra — den finnes for en framtidig kaller som ikke skiller på de to.
      */
     @Test
     fun `kaster når søknaden som skal lagres ikke er avbrutt`() {
         withTestApplicationContextAndPostgres { tac ->
-            val (_, søknad) = opprettSakOgSøknad(tac)
-            søknad.avbrutt.shouldBeEmpty()
+            val behandling = ObjectMother.nyOpprettetSøknadsbehandling().avbryt(
+                avbruttAv = ObjectMother.saksbehandler(),
+                begrunnelse = "søknaden lever videre på en annen behandling".toNonBlankString(),
+                tidspunkt = nå(tac.clock),
+                skalAvbryteSøknad = false,
+            ).getOrFail() as Søknadsbehandling
+            behandling.søknad.avbrutt.shouldBeEmpty()
 
             shouldThrowWithMessage<IllegalArgumentException>("Kan ikke lagre en søknad som ikke er avbrutt") {
-                tac.søknadContext.søknadRepo.lagreAvbruttSøknad(søknad, null)
+                tac.sessionFactory.withTransactionContext { tx ->
+                    tac.søknadContext.søknadRepo.lagreAvbruttSøknad(behandling, tx)
+                }
             }
         }
     }

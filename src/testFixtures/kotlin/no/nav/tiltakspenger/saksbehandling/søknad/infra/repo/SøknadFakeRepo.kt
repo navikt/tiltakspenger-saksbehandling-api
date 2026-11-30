@@ -37,8 +37,8 @@ class SøknadFakeRepo(private val behandlingRepo: RammebehandlingFakeRepo) : Sø
         return null
     }
 
-    override fun lagreAvbruttSøknad(søknad: Søknad, txContext: TransactionContext?) {
-        data.get()[søknad.id] = søknad
+    override fun lagreAvbruttSøknad(avbruttBehandling: Søknadsbehandling, txContext: TransactionContext) {
+        data.get()[avbruttBehandling.søknad.id] = avbruttBehandling.søknad
     }
 
     override fun lagreGjenåpnetSøknad(søknad: Søknad, txContext: TransactionContext) {

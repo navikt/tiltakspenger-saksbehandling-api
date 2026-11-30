@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.libs.persistering.domene.TransactionContext
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SøknadRepo
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.Søknad
 
@@ -28,8 +29,12 @@ class SøknadService(
         log.info { "Lagret søknad med id ${søknad.id}" }
     }
 
-    fun lagreAvbruttSøknad(søknad: Søknad, tx: TransactionContext) {
-        søknadRepo.lagreAvbruttSøknad(søknad, tx)
+    /**
+     * En søknad avbrytes alltid gjennom en søknadsbehandling, så funksjonen tar den avbrutte behandlingen og ikke en løs søknad.
+     * Søknaden lagres i samme transaksjon som behandlingen.
+     */
+    fun lagreAvbruttSøknad(avbruttBehandling: Søknadsbehandling, tx: TransactionContext) {
+        søknadRepo.lagreAvbruttSøknad(avbruttBehandling, tx)
     }
 
     fun lagreGjenåpnetSøknad(søknad: Søknad, tx: TransactionContext) {

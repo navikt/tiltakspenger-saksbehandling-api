@@ -25,9 +25,10 @@ import org.junit.jupiter.api.Test
  * Spørringen velger ut på tvers av alle saker, så testen bygger flere saker og asserter hele køen, uten å filtrere på `sakId`.
  * Den sorterer eldst først (`order by soknad.opprettet`), og testen asserter den rekkefølgen.
  *
- * To av utvalgskriteriene er ikke dekket her, fordi de ikke lar seg nå gjennom eksisterende route-byggere:
- * `soknad.avbrutt is null` krever en inngang for å avbryte en søknad uten behandling, og `soknadstype = DIGITAL` krever en papirsøknad.
- * Begge kommer inn her når byggerne finnes.
+ * To av utvalgskriteriene er ikke dekket her.
+ * `soknad.avbrutt = '[]'` kan ikke nås gjennom prodstien, fordi en søknad bare avbrytes sammen med en søknadsbehandling og da allerede har forlatt køen.
+ * Filteret beholdes for eventuelle historiske rader i prod som er avbrutt uten behandling.
+ * `soknadstype = DIGITAL` krever en papirsøknad uten behandling, og kommer inn her når det finnes en bygger for det.
  *
  * Køen av avbrudd og gjenåpninger til søknad-api velger også ut på tvers av saker, og asserteres på samme måte.
  */

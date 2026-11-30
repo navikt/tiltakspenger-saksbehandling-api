@@ -7,6 +7,7 @@ import arrow.core.right
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.RammebehandlingRepo
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.avbryt.AvbrytRammebehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.avbryt.KunneIkkeAvbryteBehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.service.SøknadService
@@ -39,7 +40,10 @@ class AvbrytSøknadOgBehandlingService(
         )
         val statistikkDto = statistikkService.generer(statistikkhendelser)
         sessionFactory.withTransactionContext { tx ->
-            avbruttSøknad?.also { søknadService.lagreAvbruttSøknad(it, tx) }
+            avbruttSøknad?.also {
+                // Sak.avbrytSøknadOgBehandling avbryter bare søknaden når behandlingen er en søknadsbehandling.
+                søknadService.lagreAvbruttSøknad(avbruttBehandling as Søknadsbehandling, tx)
+            }
             rammebehandlingRepo.lagre(avbruttBehandling, tx)
             statistikkService.lagre(statistikkDto, tx)
             sakService.markerSkalSendesTilMeldekortApi(

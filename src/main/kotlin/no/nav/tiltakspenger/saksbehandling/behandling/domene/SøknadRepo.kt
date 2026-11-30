@@ -23,7 +23,7 @@ interface SøknadRepo {
      * TODO jah: Siden/hvis denne eies av behandlingen, bør den lagres sammen med behandlingen fra RammebehandlingPostgresRepo via en companion object-funksjon i SøknadPostgresRepo.
      *  Slett så dette interfacet.
      */
-    fun lagreAvbruttSøknad(søknad: Søknad, txContext: TransactionContext?)
+    fun lagreAvbruttSøknad(avbruttBehandling: Søknadsbehandling, txContext: TransactionContext)
 
     fun lagreGjenåpnetSøknad(søknad: Søknad, txContext: TransactionContext)
 
