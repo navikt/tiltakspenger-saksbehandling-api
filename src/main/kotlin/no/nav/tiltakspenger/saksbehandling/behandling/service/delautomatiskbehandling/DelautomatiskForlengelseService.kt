@@ -10,6 +10,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
+import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
 import no.nav.tiltakspenger.libs.periodisering.tilIkkeTomPeriodisering
@@ -17,13 +18,18 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Innvilgelsesperiode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.ManueltBehandlesGrunn
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SkalJournalføreNotat
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskForlengelse.AutomatiskForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskForlengelse.utledAutomatiskForlengelse
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.utledForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.gjenoppta.GjenopptaRammebehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.gjenoppta.gjenoppta
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.loggkontekst
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterRevurderingKommando
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.oppdaterForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.oppdaterInnvilgelse
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.startAutomatiskForlengelse
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.tilInnvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.ForberedtRevurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.beregning.beregnInnvilgelse
@@ -34,7 +40,9 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.SimuleringMedMetada
 import java.time.Clock
 
 /**
- * Oppretter og behandler forlengelser (revurderinger til innvilgelse) som systemet starter når en tiltaksdeltakelse er forlenget.
+ * Oppretter og behandler forlengelser som systemet starter når en tiltaksdeltakelse er forlenget.
+ * Tidligere ble automatiske forlengelser opprettet som revurderinger til innvilgelse.
+ * De som fortsatt er under automatisk behandling, fylles ut som innvilgelser på samme måte som før.
  *
  * [opprett] bygger forlengelsen under automatisk behandling, tildelt [AUTOMATISK_SAKSBEHANDLER].
  * [forsøkAutomatiskForlengelse] utleder verdiene for forlengelsen, fyller den ut og sender den til beslutning med en gang, uansett hvor langt frem i tid den starter.
@@ -58,10 +66,12 @@ class DelautomatiskForlengelseService(
     suspend fun opprett(
         sak: Sak,
         automatiskOpprettetGrunn: AutomatiskOpprettetRevurderingGrunn,
+        vedtakIdSomForlenges: VedtakId,
         correlationId: CorrelationId,
     ): ForberedtRevurdering {
         val (oppdatertSak, revurdering) = sak.startAutomatiskForlengelse(
             automatiskOpprettetGrunn = automatiskOpprettetGrunn,
+            vedtakIdSomForlenges = vedtakIdSomForlenges,
             correlationId = correlationId,
             clock = clock,
             hentSaksopplysninger = steg.hentSaksopplysninger(sak),
@@ -161,6 +171,94 @@ class DelautomatiskForlengelseService(
             ),
         ).getOrElse { return it.left() }
 
+        return when (revurdering.resultat) {
+            is Revurderingsresultat.Forlengelse -> fyllUtForlengelse(revurdering, automatiskForlengelse, correlationId)
+
+            is Revurderingsresultat.Innvilgelse -> fyllUtInnvilgelse(revurdering, automatiskForlengelse, correlationId)
+
+            else -> throw IllegalStateException(
+                "Automatisk forlengelse har uventet resultat ${revurdering.resultat.javaClass.simpleName} - ${revurdering.loggkontekst(correlationId)}",
+            )
+        }
+    }
+
+    /**
+     * Fyller ut forlengelsen av vedtaket i resultatet, med ny sluttdato for deltakelsen som til og med-dato.
+     * Systemet har utledet forlengelsen fra dagen etter det gjeldende vedtaket, og det må være samme dag som vedtaket i resultatet forlenges fra.
+     * Ellers er det kommet et nytt vedtak siden forlengelsen ble opprettet, og den overlates til saksbehandler.
+     * Vedtaksbrevet for forlengelser forklarer forlengelsen og barn som fyller 16 år, så det trengs ingen fritekst.
+     */
+    private suspend fun Sak.fyllUtForlengelse(
+        revurdering: Revurdering,
+        automatiskForlengelse: AutomatiskForlengelse,
+        correlationId: CorrelationId,
+    ): Either<NonEmptyList<ManueltBehandlesGrunn>, Pair<Revurdering, SimuleringMedMetadata?>> {
+        val forlenger = (revurdering.resultat as Revurderingsresultat.Forlengelse).forlenger
+        if (automatiskForlengelse.innvilgelsesperiode.fraOgMed != forlenger.forlengesFraOgMed) {
+            log.warn { "Automatisk forlengelse starter ${automatiskForlengelse.innvilgelsesperiode.fraOgMed}, men vedtaket ${forlenger.rammevedtakId} forlenges fra ${forlenger.forlengesFraOgMed} - ${revurdering.loggkontekst(correlationId)}" }
+            return nonEmptyListOf(ManueltBehandlesGrunn.FORLENGELSE_KAN_IKKE_FYLLES_UT).left()
+        }
+
+        val kommando = OppdaterRevurderingKommando.Forlengelse(
+            sakId = id,
+            behandlingId = revurdering.id,
+            saksbehandler = AUTOMATISK_SAKSBEHANDLER,
+            correlationId = correlationId,
+            begrunnelseVilkårsvurdering = automatiskForlengelse.begrunnelse,
+            fritekstTilVedtaksbrev = null,
+            tilOgMed = automatiskForlengelse.innvilgelsesperiode.tilOgMed,
+            tiltaksdeltakerId = automatiskForlengelse.tiltaksdeltakerId,
+            antallDagerPerMeldeperiode = automatiskForlengelse.antallDagerPerMeldeperiode,
+            barnetillegg = null,
+            skalSendeVedtaksbrev = true,
+            prioritering = revurdering.prioritering,
+            skalJournalføreNotat = SkalJournalføreNotat.INGEN,
+        )
+
+        val utledetForlengelse = utledForlengelse(
+            revurdering = revurdering,
+            tilOgMed = kommando.tilOgMed,
+            tiltaksdeltakerId = kommando.tiltaksdeltakerId,
+            antallDagerPerMeldeperiode = kommando.antallDagerPerMeldeperiode,
+            barnetillegg = kommando.barnetillegg,
+        ).getOrElse {
+            log.warn { "Kunne ikke utlede automatisk forlengelse: $it - ${revurdering.loggkontekst(correlationId)}" }
+            return nonEmptyListOf(ManueltBehandlesGrunn.FORLENGELSE_KAN_IKKE_FYLLES_UT).left()
+        }
+
+        val simulertUtbetaling = beregnInnvilgelse(
+            behandlingId = revurdering.id,
+            vedtaksperiode = utledetForlengelse.forlengelsesperiode,
+            innvilgelsesperioder = utledetForlengelse.innvilgelsesperioder.tilInnvilgelsesperioder(revurdering),
+            barnetilleggsperioder = utledetForlengelse.barnetilleggsperioder,
+            beregningstidspunkt = nå(clock),
+        )?.let { steg.simuler(this, revurdering, it) }
+
+        val utfylt = revurdering.oppdaterForlengelse(
+            kommando = kommando,
+            utledetForlengelse = utledetForlengelse,
+            utbetaling = simulertUtbetaling?.utbetaling,
+            clock = clock,
+        ).getOrElse {
+            log.warn { "Kunne ikke fylle ut automatisk forlengelse: $it - ${revurdering.loggkontekst(correlationId)}" }
+            return nonEmptyListOf(ManueltBehandlesGrunn.FORLENGELSE_KAN_IKKE_FYLLES_UT).left()
+        }.oppdaterUtbetalingskontroll(
+            oppdatertKontroll = simulertUtbetaling?.utbetalingskontroll,
+            clock = clock,
+        ) as Revurdering
+
+        return (utfylt to simulertUtbetaling?.simuleringMedMetadata).right()
+    }
+
+    /**
+     * Fyller ut en automatisk forlengelse som ble opprettet som revurdering til innvilgelse, før automatiske forlengelser fikk eget resultat.
+     * Kan fjernes når ingen slike er under automatisk behandling lenger.
+     */
+    private suspend fun Sak.fyllUtInnvilgelse(
+        revurdering: Revurdering,
+        automatiskForlengelse: AutomatiskForlengelse,
+        correlationId: CorrelationId,
+    ): Either<NonEmptyList<ManueltBehandlesGrunn>, Pair<Revurdering, SimuleringMedMetadata?>> {
         val kommando = OppdaterRevurderingKommando.Innvilgelse(
             sakId = id,
             behandlingId = revurdering.id,

@@ -29,7 +29,6 @@ class StartRevurderingService(
     private val clock: Clock,
     private val statistikkService: StatistikkService,
     private val sessionFactory: SessionFactory,
-    private val forlengelseErPåslått: Boolean,
 ) {
     val logger = KotlinLogging.logger { }
 
@@ -57,10 +56,6 @@ class StartRevurderingService(
         kommando: StartRevurderingKommando,
         sak: Sak,
     ): Either<KanIkkeStarteRevurdering, ForberedtRevurdering> {
-        if (kommando is StartRevurderingKommando.Forlengelse && !forlengelseErPåslått) {
-            return KanIkkeStarteRevurdering.ForlengelseErIkkePåslått.left()
-        }
-
         val (oppdatertSak, revurdering) = sak.startRevurdering(
             kommando = kommando,
             clock = clock,

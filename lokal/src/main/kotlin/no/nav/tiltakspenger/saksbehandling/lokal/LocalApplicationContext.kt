@@ -375,7 +375,6 @@ class LocalApplicationContext(
             tiltaksdeltakerRepo = tiltakContext.tiltaksdeltakerRepo,
             tiltakshistorikkRepo = tiltakContext.tiltakshistorikkRepo,
             sakRepo = sakContext.sakRepo,
-            erProd = erProd,
         ) {}
     }
     override val utbetalingContext by lazy {

@@ -237,16 +237,19 @@ private suspend fun Sak.startRevurderingForlengelse(
 }
 
 /**
- * Starter en forlengelse som behandles av den automatiske saksbehandleren, se [Revurdering.opprettAutomatiskForlengelse].
+ * Starter en forlengelse av [vedtakIdSomForlenges] som behandles av den automatiske saksbehandleren, se [Revurdering.opprettAutomatiskForlengelse].
+ * Vedtaket må kunne forlenges, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv].
  */
 suspend fun Sak.startAutomatiskForlengelse(
     automatiskOpprettetGrunn: AutomatiskOpprettetRevurderingGrunn,
+    vedtakIdSomForlenges: VedtakId,
     correlationId: CorrelationId,
     clock: Clock,
     hentSaksopplysninger: HentSaksopplysninger,
 ): Pair<Sak, Revurdering> {
-    require(harFørstegangsvedtak) {
-        "Må ha en tidligere vedtatt innvilgelse for å kunne forlenge"
+    val forlenger = rammevedtaksliste.forlengelseAv(hentRammevedtakForId(vedtakIdSomForlenges))
+    requireNotNull(forlenger) {
+        "Vedtaket $vedtakIdSomForlenges på saksnummer $saksnummer kan ikke forlenges"
     }
     val revurdering = Revurdering.opprettAutomatiskForlengelse(
         sakId = this.id,
@@ -254,6 +257,7 @@ suspend fun Sak.startAutomatiskForlengelse(
         fnr = this.fnr,
         saksopplysninger = hentSaksopplysningerForInnvilgelse(hentSaksopplysninger, correlationId),
         opprettet = nå(clock),
+        forlenger = forlenger,
         automatiskOpprettetGrunn = automatiskOpprettetGrunn,
     )
     return Pair(this.leggTilRevurdering(revurdering), revurdering)

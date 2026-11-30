@@ -27,7 +27,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.tilDelta
 import java.time.LocalDate
 
 /**
- * Det systemet har utledet for å kunne fylle ut en automatisk opprettet forlengelse (revurdering til innvilgelse) uten saksbehandler.
+ * Det systemet har utledet for å kunne fylle ut en automatisk opprettet forlengelse uten saksbehandler.
  *
  * @param innvilgelsesperiode Fra dagen etter siste innvilgede dag i det gjeldende vedtaket, til ny sluttdato for deltakelsen.
  * @param antallDagerPerMeldeperiode Videreført fra det gjeldende vedtaket.
@@ -35,6 +35,7 @@ import java.time.LocalDate
  * Begrunnelsen er null dersom forlengelsen ikke har barnetillegg.
  * @param begrunnelse Begrunnelsen for vilkårsvurderingen.
  * @param fritekstTilVedtaksbrev Forklarer forlengelsen for bruker i vedtaksbrevet, se [lagFritekstTilVedtaksbrev].
+ * Brukes bare for automatiske forlengelser som ble opprettet som revurdering til innvilgelse, siden vedtaksbrevet for forlengelser forklarer forlengelsen selv.
  */
 data class AutomatiskForlengelse(
     val innvilgelsesperiode: Periode,

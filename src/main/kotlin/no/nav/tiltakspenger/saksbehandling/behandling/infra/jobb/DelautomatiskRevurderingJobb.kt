@@ -39,8 +39,13 @@ class DelautomatiskRevurderingJobb(
                 val revurdering = rammebehandlingRepo.hent(revurderingId)
                 when (revurdering.resultat) {
                     is Revurderingsresultat.Stans -> delautomatiskStansService.forsøkAutomatiskStans(revurdering.sakId, revurdering.id, correlationId)
-                    is Revurderingsresultat.Innvilgelse -> delautomatiskForlengelseService.forsøkAutomatiskForlengelse(revurdering.sakId, revurdering.id, correlationId)
+
+                    is Revurderingsresultat.Forlengelse,
+                    is Revurderingsresultat.Innvilgelse,
+                    -> delautomatiskForlengelseService.forsøkAutomatiskForlengelse(revurdering.sakId, revurdering.id, correlationId)
+
                     is Omgjøringsresultat -> delautomatiskOmgjøringService.forsøkAutomatiskOmgjøring(revurdering.sakId, revurdering.id, correlationId)
+
                     else -> log.error { "Revurdering med id $revurderingId og resultat ${revurdering.resultat::class.simpleName} støttes ikke av automatisk behandling, correlationId $correlationId" }
                 }
             } catch (e: Exception) {

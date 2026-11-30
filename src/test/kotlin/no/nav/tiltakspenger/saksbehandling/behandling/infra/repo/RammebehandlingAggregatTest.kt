@@ -117,7 +117,7 @@ class RammebehandlingAggregatTest {
             tac.sakContext.sakRepo.hentForSakId(nyest.sakId)!!.hentRammebehandling(nyest.id)!!.status shouldBe
                 Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
             eldst.resultat.shouldBeInstanceOf<Revurderingsresultat.Stans>()
-            nyest.resultat.shouldBeInstanceOf<Revurderingsresultat.Innvilgelse>()
+            nyest.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
         }
     }
 

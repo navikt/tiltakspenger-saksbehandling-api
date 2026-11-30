@@ -32,9 +32,4 @@ sealed interface KanIkkeStarteRevurdering : Loggbar {
     ) : KanIkkeStarteRevurdering {
         override val loggkontekst get() = Loggkontekst("vedtaket $vedtakId på saksnummer $saksnummer kan ikke forlenges")
     }
-
-    /** Forlengelse er foreløpig sperret i prod. */
-    data object ForlengelseErIkkePåslått : KanIkkeStarteRevurdering {
-        override val loggkontekst get() = Loggkontekst("forlengelse er ikke påslått i dette miljøet")
-    }
 }

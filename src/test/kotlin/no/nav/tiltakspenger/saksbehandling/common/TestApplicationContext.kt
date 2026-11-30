@@ -434,7 +434,6 @@ sealed class TestApplicationContext(
             tiltaksdeltakerRepo = tiltakContext.tiltaksdeltakerRepo,
             tiltakshistorikkRepo = tiltakContext.tiltakshistorikkRepo,
             sakRepo = sakContext.sakRepo,
-            erProd = erProd,
         ) {
             override val rammevedtakRepo: RammevedtakRepo
                 get() = rammevedtakRepoOverride ?: super.rammevedtakRepo

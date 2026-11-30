@@ -5,7 +5,6 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -32,6 +31,8 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMelde
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.ManueltBehandlesGrunn
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.BarnSomFyller16
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengerRammevedtak
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.SøknadsbehandlingsresultatType
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedPostgres
@@ -89,7 +90,7 @@ class DelautomatiskForlengelseServiceTest {
         behandleEndring(sak, tiltaksdeltakelse, nåtilstand).shouldBeInstanceOf<RevurderingOpprettet>()
 
         return sakContext.sakRepo.hentForSakId(sak.id)!!.rammebehandlinger.last().shouldBeInstanceOf<Revurdering>().also {
-            it.resultat shouldBe Revurderingsresultat.Innvilgelse.empty
+            it.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>().innvilgelsesperioder.shouldBeNull()
             it.status shouldBe Rammebehandlingsstatus.UNDER_AUTOMATISK_BEHANDLING
             it.saksbehandler shouldBe AUTOMATISK_SAKSBEHANDLER_ID
         }
@@ -121,11 +122,28 @@ class DelautomatiskForlengelseServiceTest {
     private fun TestApplicationContextMedPostgres.hentRevurdering(sak: Sak, revurdering: Revurdering): Revurdering =
         sakContext.sakRepo.hentForSakId(sak.id)!!.hentRammebehandling(revurdering.id).shouldBeInstanceOf<Revurdering>()
 
+    /**
+     * Lagrer den siste automatiske forlengelsen på saken som revurdering til innvilgelse.
+     * Slik ble automatiske forlengelser opprettet før de fikk eget resultat, og de som fortsatt er under automatisk behandling, skal behandles som før.
+     */
+    private fun TestApplicationContextMedPostgres.lagreSomRevurderingTilInnvilgelse(sak: Sak) {
+        val revurdering = sakContext.sakRepo.hentForSakId(sak.id)!!.rammebehandlinger.last().shouldBeInstanceOf<Revurdering>()
+        behandlingContext.rammebehandlingRepo.lagre(revurdering.copy(resultat = Revurderingsresultat.Innvilgelse.empty))
+    }
+
+    /** Barna som fyller 16 år i forlengelsen, slik vedtaksbrevet forklarer dem. */
+    private fun TestApplicationContextMedPostgres.barnSomFyller16(revurdering: Revurdering): BarnSomFyller16? {
+        val forlengelse = revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
+        val forlengetVedtak = sakContext.sakRepo.hentForSakId(revurdering.sakId)!!.rammevedtaksliste
+            .hentRammevedtakForId(forlengelse.forlenger.rammevedtakId)
+        return forlengelse.barnSomFyller16(forlengetVedtak)
+    }
+
     private fun Revurdering.skalVæreOverlattTilSaksbehandler(vararg grunner: ManueltBehandlesGrunn) {
         status shouldBe Rammebehandlingsstatus.KLAR_TIL_BEHANDLING
         saksbehandler.shouldBeNull()
         manueltBehandlesGrunner shouldBe grunner.toList()
-        resultat shouldBe Revurderingsresultat.Innvilgelse.empty
+        resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>().innvilgelsesperioder.shouldBeNull()
     }
 
     @Test
@@ -153,9 +171,9 @@ class DelautomatiskForlengelseServiceTest {
                 it.begrunnelseVilkårsvurdering.shouldNotBeNull().verdi shouldBe
                     "Automatisk behandlet.\nTiltaksdeltakelsen er forlenget til 30. juni 2025."
                 it.skalSendeVedtaksbrev shouldBe true
-                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
-                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger."
-                it.resultat.shouldBeInstanceOf<Revurderingsresultat.Innvilgelse>()
+                it.fritekstTilVedtaksbrev.shouldBeNull()
+                it.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>().forlenger shouldBe
+                    ForlengerRammevedtak(rammevedtakId = vedtak.id, forlengesFraOgMed = 6.mai(2025))
                 it.innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (6.mai(2025) til 30.juni(2025))
                 it.antallDagerPerMeldeperiode.shouldNotBeNull().verdier.distinct() shouldBe
                     vedtak.antallDagerPerMeldeperiode.shouldNotBeNull().verdier.distinct()
@@ -222,9 +240,15 @@ class DelautomatiskForlengelseServiceTest {
         return tac.hentRevurdering(sak, revurdering)
     }
 
+    /**
+     * Vedtaksbrevet for forlengelser forklarer forlengelsen og barn som fyller 16 år, så forlengelsen har ingen fritekst.
+     * Barnetillegget er utledet av systemet, slik at brevet kan forklare barn som fyller 16 år.
+     */
     private fun Revurdering.skalVæreSendtTilBeslutningMed(antallDagerPerMeldeperiode: Int, antallBarn: AntallBarn = AntallBarn.ZERO) {
         status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
         manueltBehandlesGrunner.shouldBeEmpty()
+        fritekstTilVedtaksbrev.shouldBeNull()
+        resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>().harEndretBarnetillegg shouldBe false
         innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (6.mai(2025) til 30.juni(2025))
         this.antallDagerPerMeldeperiode.shouldNotBeNull().verdier.distinct() shouldBe listOf(AntallDagerForMeldeperiode(antallDagerPerMeldeperiode))
         barnetilleggsperioder.shouldNotBeNull().also {
@@ -639,8 +663,6 @@ class DelautomatiskForlengelseServiceTest {
                 )
                 it.barnetillegg.shouldNotBeNull().begrunnelse.shouldNotBeNull().verdi shouldBe
                     "Barnetillegg for 2 barn videreføres fra det gjeldende vedtaket."
-                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
-                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger og barnetillegg."
                 it.begrunnelseVilkårsvurdering.shouldNotBeNull().verdi shouldNotContain "arnetillegg"
             }
         }
@@ -658,8 +680,6 @@ class DelautomatiskForlengelseServiceTest {
                 it.barnetillegg.shouldBeInstanceOf<BarnetilleggV1>()
                 it.barnetillegg.shouldNotBeNull().begrunnelse.shouldNotBeNull().verdi shouldBe
                     "Barnetillegg for 2 barn videreføres fra det gjeldende vedtaket."
-                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
-                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger og barnetillegg."
                 it.begrunnelseVilkårsvurdering.shouldNotBeNull().verdi shouldNotContain "arnetillegg"
             }
         }
@@ -683,18 +703,14 @@ class DelautomatiskForlengelseServiceTest {
                     "2 barn fra og med 6. mai 2025 til og med 31. mai 2025.\n" +
                     "1 barn fra og med 1. juni 2025 til og med 30. juni 2025."
                 it.begrunnelseVilkårsvurdering.shouldNotBeNull().verdi shouldNotContain "arnetillegg"
-                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
-                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger og barnetillegg.\n\n" +
-                    "Barnetillegg gis for hvert barn under 16 år. " +
-                    "Ett av dine barn fyller 16 år i tiltaksperioden. " +
-                    "Barnetillegget for dette barnet vil derfor stoppe fra den dagen barnet ditt fyller 16 år. " +
-                    "Vi viser til forskriften om tiltakspenger § 3."
+                it.fritekstTilVedtaksbrev.shouldBeNull()
+                tac.barnSomFyller16(it) shouldBe BarnSomFyller16(antall = 1, antallBarnIVedtaket = 2, sisteDagMedBarnetillegg = 30.juni(2025))
             }
         }
     }
 
     @Test
-    fun `to av tre barn fyller 16 i forlengelsen - brevet forklarer at barnetillegget stopper for begge`() {
+    fun `to av tre barn fyller 16 i forlengelsen - brevet skal forklare at barnetillegget stopper for begge`() {
         withTestApplicationContextAndPostgres { tac ->
             forlengOgBehandleAutomatisk(
                 tac,
@@ -710,18 +726,14 @@ class DelautomatiskForlengelseServiceTest {
                     PeriodeMedVerdi(AntallBarn(2), 1.juni(2025) til 14.juni(2025)),
                     PeriodeMedVerdi(AntallBarn(1), 15.juni(2025) til 30.juni(2025)),
                 )
-                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
-                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger og barnetillegg.\n\n" +
-                    "Barnetillegg gis for hvert barn under 16 år. " +
-                    "To av dine barn fyller 16 år i tiltaksperioden. " +
-                    "Barnetillegget for disse barna vil derfor stoppe fra den dagen hvert av barna fyller 16 år. " +
-                    "Vi viser til forskriften om tiltakspenger § 3."
+                it.fritekstTilVedtaksbrev.shouldBeNull()
+                tac.barnSomFyller16(it) shouldBe BarnSomFyller16(antall = 2, antallBarnIVedtaket = 3, sisteDagMedBarnetillegg = 30.juni(2025))
             }
         }
     }
 
     @Test
-    fun `det eneste barnet fyller 16 i forlengelsen - brevet oppgir siste dag med barnetillegg`() {
+    fun `det eneste barnet fyller 16 i forlengelsen - brevet skal oppgi siste dag med barnetillegg`() {
         withTestApplicationContextAndPostgres { tac ->
             forlengOgBehandleAutomatisk(tac, barnFraSøknad = listOf(barnetilleggMedIdent(fødselsdato = 1.juni(2009)))).also {
                 it.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
@@ -729,10 +741,8 @@ class DelautomatiskForlengelseServiceTest {
                     PeriodeMedVerdi(AntallBarn(1), 6.mai(2025) til 31.mai(2025)),
                     PeriodeMedVerdi(AntallBarn.ZERO, 1.juni(2025) til 30.juni(2025)),
                 )
-                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
-                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger og barnetillegg.\n\n" +
-                    "Du er innvilget barnetillegg til og med 31. mai 2025 fordi du ikke har rett til barnetillegg for barn over 16 år. " +
-                    "Vi viser til forskriften om tiltakspenger § 3."
+                it.fritekstTilVedtaksbrev.shouldBeNull()
+                tac.barnSomFyller16(it) shouldBe BarnSomFyller16(antall = 1, antallBarnIVedtaket = 1, sisteDagMedBarnetillegg = 31.mai(2025))
             }
         }
     }
@@ -760,7 +770,9 @@ class DelautomatiskForlengelseServiceTest {
 
             tac.sakContext.sakRepo.hentForSakId(sak.id)!!.rammevedtaksliste.also { vedtaksliste ->
                 vedtaksliste.last().rammebehandling.id shouldBe revurdering.id
-                vedtaksliste.last().rammebehandling.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldContain "Ett av dine barn fyller 16 år"
+                vedtaksliste.last().rammebehandlingsresultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
+                    .barnSomFyller16(vedtaksliste.first()) shouldBe
+                    BarnSomFyller16(antall = 1, antallBarnIVedtaket = 2, sisteDagMedBarnetillegg = 30.juni(2025))
                 vedtaksliste.barnetilleggsperioder.perioderMedVerdi.toList() shouldBe listOf(
                     PeriodeMedVerdi(AntallBarn(2), 5.januar(2025) til 31.mai(2025)),
                     PeriodeMedVerdi(AntallBarn(1), 1.juni(2025) til 30.juni(2025)),
@@ -782,10 +794,7 @@ class DelautomatiskForlengelseServiceTest {
                     "Automatisk behandlet.\n" +
                     "Tiltaksdeltakelsen er forlenget til 30. juni 2025.\n" +
                     "Barnetillegget for 1 barn i det gjeldende vedtaket faller bort, fordi barna har fylt 16 år."
-                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
-                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger.\n\n" +
-                    "Du er innvilget barnetillegg til og med 5. mai 2025 fordi du ikke har rett til barnetillegg for barn over 16 år. " +
-                    "Vi viser til forskriften om tiltakspenger § 3."
+                tac.barnSomFyller16(it) shouldBe BarnSomFyller16(antall = 1, antallBarnIVedtaket = 1, sisteDagMedBarnetillegg = 5.mai(2025))
             }
         }
     }
@@ -801,8 +810,7 @@ class DelautomatiskForlengelseServiceTest {
                 it.skalVæreSendtTilBeslutningMed(antallDagerPerMeldeperiode = 10, antallBarn = AntallBarn.ZERO)
                 it.begrunnelseVilkårsvurdering.shouldNotBeNull().verdi shouldNotContain "arnetillegg"
                 it.barnetillegg.shouldNotBeNull().begrunnelse.shouldBeNull()
-                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
-                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger."
+                tac.barnSomFyller16(it).shouldBeNull()
             }
         }
     }
@@ -1254,6 +1262,61 @@ class DelautomatiskForlengelseServiceTest {
                 StatistikkhendelseType.BEHANDLING_GJENOPPTATT.value,
                 StatistikkhendelseType.SENDT_TIL_BESLUTTER.value,
             )
+        }
+    }
+
+    /**
+     * Automatiske forlengelser ble tidligere opprettet som revurderinger til innvilgelse.
+     * De som fortsatt er under automatisk behandling, fylles ut som innvilgelser med fritekst til vedtaksbrevet, slik som før.
+     */
+    @Test
+    fun `automatisk forlengelse opprettet som revurdering til innvilgelse - fylles ut som innvilgelse og sendes til beslutning`() {
+        withTestApplicationContextAndPostgres { tac ->
+            forlengOgBehandleAutomatisk(
+                tac,
+                barnFraSøknad = listOf(barnetilleggMedIdent(fødselsdato = 1.januar(2015)), barnetilleggMedIdent(fødselsdato = 1.juni(2009))),
+                førBehandling = { sak -> tac.lagreSomRevurderingTilInnvilgelse(sak) },
+            ).also {
+                it.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
+                it.saksbehandler shouldBe AUTOMATISK_SAKSBEHANDLER_ID
+                it.manueltBehandlesGrunner.shouldBeEmpty()
+                it.resultat.shouldBeInstanceOf<Revurderingsresultat.Innvilgelse>()
+                it.innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (6.mai(2025) til 30.juni(2025))
+                it.barnetilleggsperioder.shouldNotBeNull().perioderMedVerdi.toList() shouldBe listOf(
+                    PeriodeMedVerdi(AntallBarn(2), 6.mai(2025) til 31.mai(2025)),
+                    PeriodeMedVerdi(AntallBarn(1), 1.juni(2025) til 30.juni(2025)),
+                )
+                it.fritekstTilVedtaksbrev.shouldNotBeNull().verdi shouldBe
+                    "Tiltaket ditt er forlenget. Vi forlenger derfor vedtaket ditt om tiltakspenger og barnetillegg.\n\n" +
+                    "Barnetillegg gis for hvert barn under 16 år. " +
+                    "Ett av dine barn fyller 16 år i tiltaksperioden. " +
+                    "Barnetillegget for dette barnet vil derfor stoppe fra den dagen barnet ditt fyller 16 år. " +
+                    "Vi viser til forskriften om tiltakspenger § 3."
+            }
+        }
+    }
+
+    /**
+     * Forlengelsen ble opprettet for vedtaket fra søknaden, men en revurdering har innvilget frem til den forrige sluttdatoen før forlengelsen behandles.
+     * Deltakelsen er deretter forlenget på nytt, så systemet kan utlede en forlengelse, men fra dagen etter revurderingen og ikke fra dagen etter vedtaket som forlenges.
+     */
+    @Test
+    fun `et nytt vedtak er iverksatt etter at forlengelsen ble opprettet - overlates til saksbehandler`() {
+        withTestApplicationContextAndPostgres { tac ->
+            forlengOgBehandleAutomatisk(
+                tac,
+                nåtilstand = { it.medPeriode(tilOgMed = 31.juli(2025)) },
+                førBehandling = { sak ->
+                    val forlenget = tac.sakContext.sakRepo.hentForSakId(sak.id)!!.rammebehandlinger.last()
+                        .saksopplysninger.tiltaksdeltakelser.single()
+                    forlenget.periode.tilOgMed shouldBe 30.juni(2025)
+                    iverksettRevurderingInnvilgelse(
+                        tac = tac,
+                        sakId = sak.id,
+                        innvilgelsesperioder = innvilgelsesperioder(6.mai(2025) til 30.juni(2025), forlenget),
+                    )
+                },
+            ).skalVæreOverlattTilSaksbehandler(ManueltBehandlesGrunn.FORLENGELSE_KAN_IKKE_FYLLES_UT)
         }
     }
 
