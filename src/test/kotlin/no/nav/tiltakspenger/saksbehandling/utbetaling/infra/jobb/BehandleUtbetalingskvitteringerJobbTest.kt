@@ -246,22 +246,44 @@ class BehandleUtbetalingskvitteringerJobbTest {
     }
 
     @Test
-    fun `V2-kvittering med UUID-nøkkel kobles via alle linjereferanser uten statusendring`() {
+    fun `V2-kvittering med UUID-nøkkel kobles via alle linjereferanser uten statusendring uavhengig av sakens versjon`() {
+        listOf(Oppdragsversjon.V2, Oppdragsversjon.V3).forEach { sakensVersjon ->
+            val oppsett = Oppsett()
+            val referanse = Utbetalingsreferanse(oppsett.utbetaling.id.uuidPart())
+            val key = "550e8400-e29b-41d4-a716-446655440000"
+            val value = """{"status":"OK","detaljer":{"ytelse":"TILTAKSPENGER","linjer":[{"behandlingId":"${referanse.verdi}"}]}}"""
+            oppsett.kvittering(value, key)
+            every {
+                oppsett.repo.finnUtbetalingerForKvitteringsreferanser(setOf(referanse), TestSessionFactory.transactionContext)
+            } returns listOf(UtbetalingsreferanseTreff(referanse, Utbetalingskobling(oppsett.utbetaling.id, oppsett.utbetaling.sakId)))
+            every { oppsett.repo.hentOppdragsversjon(oppsett.utbetaling.sakId, TestSessionFactory.transactionContext) } returns sakensVersjon
+
+            oppsett.jobb.behandle(oppsett.kvitteringId).getOrFail()
+
+            verify(exactly = 1) {
+                oppsett.repo.finnUtbetalingerForKvitteringsreferanser(setOf(referanse), TestSessionFactory.transactionContext)
+            }
+            verify(exactly = 0) { oppsett.repo.lagreKvitteringsstatus(any(), any(), any()) }
+            verify {
+                oppsett.innboks.markerBehandlet(
+                    oppsett.kvitteringId,
+                    any(),
+                    Utbetalingskobling(oppsett.utbetaling.id, oppsett.utbetaling.sakId),
+                    TestSessionFactory.transactionContext,
+                )
+            }
+            oppsett.logg.logglinjer.size shouldBe 0
+        }
+    }
+
+    @Test
+    fun `gyldig V3-nøkkel på V2-sak ferdigmarkeres uten statusendring`() {
         val oppsett = Oppsett()
-        val referanse = Utbetalingsreferanse(oppsett.utbetaling.id.uuidPart())
-        val key = "550e8400-e29b-41d4-a716-446655440000"
-        val value = """{"status":"OK","detaljer":{"ytelse":"TILTAKSPENGER","linjer":[{"behandlingId":"${referanse.verdi}"}]}}"""
-        oppsett.kvittering(value, key)
-        every {
-            oppsett.repo.finnUtbetalingerForKvitteringsreferanser(setOf(referanse), TestSessionFactory.transactionContext)
-        } returns listOf(UtbetalingsreferanseTreff(referanse, Utbetalingskobling(oppsett.utbetaling.id, oppsett.utbetaling.sakId)))
+        oppsett.kvittering()
         every { oppsett.repo.hentOppdragsversjon(oppsett.utbetaling.sakId, TestSessionFactory.transactionContext) } returns Oppdragsversjon.V2
 
         oppsett.jobb.behandle(oppsett.kvitteringId).getOrFail()
 
-        verify(exactly = 1) {
-            oppsett.repo.finnUtbetalingerForKvitteringsreferanser(setOf(referanse), TestSessionFactory.transactionContext)
-        }
         verify(exactly = 0) { oppsett.repo.lagreKvitteringsstatus(any(), any(), any()) }
         verify {
             oppsett.innboks.markerBehandlet(
@@ -271,7 +293,6 @@ class BehandleUtbetalingskvitteringerJobbTest {
                 TestSessionFactory.transactionContext,
             )
         }
-        oppsett.logg.logglinjer.size shouldBe 0
     }
 
     @Test

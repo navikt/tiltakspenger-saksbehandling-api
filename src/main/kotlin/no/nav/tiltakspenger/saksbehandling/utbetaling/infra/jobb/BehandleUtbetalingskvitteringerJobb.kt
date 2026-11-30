@@ -139,7 +139,7 @@ class BehandleUtbetalingskvitteringerJobb(
                                 val funnetUtbetaling = ensureNotNull(utbetaling) {
                                     ManglerUtbetalingskobling(ManglerUtbetalingskobling.Årsak.IngenKobletUtbetaling)
                                 }
-                                if (utbetalingRepo.hentOppdragsversjon(funnetUtbetaling.sakId, context) == Oppdragsversjon.V3) {
+                                if (v3Utbetaling != null && utbetalingRepo.hentOppdragsversjon(funnetUtbetaling.sakId, context) == Oppdragsversjon.V3) {
                                     when (
                                         utbetalingRepo.lagreKvitteringsstatus(
                                             funnetUtbetaling.id,

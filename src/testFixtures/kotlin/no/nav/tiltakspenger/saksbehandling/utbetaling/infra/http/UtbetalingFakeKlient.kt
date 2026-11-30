@@ -85,6 +85,9 @@ class UtbetalingFakeKlient(
      */
     private val utbetalingerSomVenterPåTilbakekreving = ConcurrentHashMap<UtbetalingId, VedtattUtbetaling>()
 
+    /** Utbetalinger det er kalt [iverksett] for, også når kallet feilet. */
+    val iverksatteUtbetalinger: MutableList<UtbetalingId> = CopyOnWriteArrayList()
+
     /** Saksnummer det er kalt migrering for, også når kallet feilet. */
     val migrerteSaksnummer: MutableList<Saksnummer> = CopyOnWriteArrayList()
 
@@ -102,6 +105,7 @@ class UtbetalingFakeKlient(
         forrigeUtbetalingJson: String?,
         correlationId: CorrelationId,
     ): Either<KunneIkkeUtbetale, SendtUtbetaling> {
+        iverksatteUtbetalinger.add(utbetaling.id)
         iverksettFeil?.let { return it.left() }
 
         val response = SendtUtbetaling(

@@ -4,6 +4,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.ktor.server.testing.ApplicationTestBuilder
+import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientMetadata
@@ -206,6 +207,62 @@ class MigrerTilOppdragsversjon3RouteTest {
 
             oppdragsversjon(tac, sak) shouldBe Oppdragsversjon.V2
             erSperret(tac, sak) shouldBe true
+        }
+    }
+
+    /** Isolert fordi jobben i en annen test ellers kan oppheve sperren mellom kallene. */
+    @Test
+    @IsolatedDatabaseTest
+    fun `nytt forsøk etter tapt svar fra Hel Ved fullfører migreringen uten ny iverksetting`() {
+        withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
+            val sak = sakMedKvittertUtbetaling(tac)
+            val iverksattFørMigrering = tac.utbetalingFakeKlient.iverksatteUtbetalinger.toList()
+            iverksattFørMigrering shouldBe sak.utbetalinger.map { it.id }
+
+            // Hel Ved fullfører migreringen ved første kall, men svaret går tapt.
+            // Et nytt kall for samme sak lykkes.
+            val fullførtHosHelVed = mutableListOf<Saksnummer>()
+            tac.utbetalingFakeKlient.underMigrering = {
+                val saksnummer = tac.utbetalingFakeKlient.migrerteSaksnummer.last()
+                if (saksnummer in fullførtHosHelVed) {
+                    tac.utbetalingFakeKlient.migreringFeil = null
+                } else {
+                    fullførtHosHelVed.add(saksnummer)
+                    tac.utbetalingFakeKlient.migreringFeil = uventetStatus(504)
+                }
+            }
+
+            migrerTilOppdragsversjon3(
+                tac,
+                sak.id,
+                forventet = ForventetRespons.json(
+                    status = 502,
+                    json = """{"melding":"Migreringen hos Hel Ved feilet. Saken står sperret på oppdragsversjon 2, og migreringen kan kjøres på nytt.","kode":"helved_migrering_feilet"}""",
+                ),
+            )
+            fullførtHosHelVed shouldBe listOf(sak.saksnummer)
+            oppdragsversjon(tac, sak) shouldBe Oppdragsversjon.V2
+            tilstand(tac, sak).migrering shouldBe Oppdragsmigrering.SPERRET
+            erSperret(tac, sak) shouldBe true
+
+            migrerTilOppdragsversjon3(tac, sak.id) shouldBe
+                """{"sakId":"${sak.id}","saksnummer":"${sak.saksnummer}","oppdragsversjon":"V3","alleredeMigrert":false}"""
+            oppdragsversjon(tac, sak) shouldBe Oppdragsversjon.V3
+            tilstand(tac, sak).migrering shouldBe Oppdragsmigrering.MIGRERT_HOS_HEL_VED
+            erSperret(tac, sak) shouldBe true
+
+            migrerTilOppdragsversjon3(tac, sak.id) shouldBe
+                """{"sakId":"${sak.id}","saksnummer":"${sak.saksnummer}","oppdragsversjon":"V3","alleredeMigrert":true}"""
+            tilstand(tac, sak).migrering shouldBe Oppdragsmigrering.MIGRERT_HOS_HEL_VED
+            erSperret(tac, sak) shouldBe true
+            tac.utbetalingFakeKlient.migrerteSaksnummer shouldBe listOf(sak.saksnummer, sak.saksnummer)
+            fullførtHosHelVed shouldBe listOf(sak.saksnummer)
+
+            tac.utbetalingFakeKlient.simulering = ingenEndring(tac)
+            opphevUtbetalingssperre(tac, sak) shouldBe TaskResultat.Ferdig
+            tilstand(tac, sak).migrering shouldBe Oppdragsmigrering.FERDIG
+            erSperret(tac, sak) shouldBe false
+            tac.utbetalingFakeKlient.iverksatteUtbetalinger shouldBe iverksattFørMigrering
         }
     }
 
