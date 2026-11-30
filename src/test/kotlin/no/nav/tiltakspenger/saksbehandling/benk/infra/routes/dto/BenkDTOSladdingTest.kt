@@ -79,6 +79,7 @@ class BenkDTOSladdingTest {
             it.harTilgang shouldBe benkResponsDTO.harTilgang
             it.tab shouldBe benkResponsDTO.tab
             it.antallPerTab shouldBe benkResponsDTO.antallPerTab
+            it.antallKlarPerTab shouldBe benkResponsDTO.antallKlarPerTab
             it.oversikt.totalAntall shouldBe benkResponsDTO.oversikt.totalAntall
             it.oversikt.oppsummering shouldBe benkResponsDTO.oversikt.oppsummering
             it.oversikt.saksbehandlere shouldBe benkResponsDTO.oversikt.saksbehandlere
@@ -153,6 +154,9 @@ class BenkDTOSladdingTest {
             BenkFaneDTO.MELDEKORT to 1,
             BenkFaneDTO.KLAGE to 1,
             BenkFaneDTO.TILBAKEKREVING to 1,
+        ),
+        antallKlarPerTab = mapOf(
+            BenkFaneDTO.SØKNADER to BenkAntallKlarDTO(klarTilBehandling = 1, klarTilBeslutning = 0),
         ),
         oversikt = BenkOversiktDTO(
             behandlinger = listOf(

@@ -41,11 +41,22 @@ data class BenkOversikt<out T : BenkBehandling>(
  * Benken viser dette i fanetitlene, slik at saksbehandler ser hvor arbeidet ligger uten å bytte fane.
  */
 data class BenkAntallPerFane(
-    val søknader: Int,
-    val revurderinger: Int,
-    val meldekort: Int,
-    val klage: Int,
-    val tilbakekreving: Int,
+    val søknader: BenkFaneantall,
+    val revurderinger: BenkFaneantall,
+    val meldekort: BenkFaneantall,
+    val klage: BenkFaneantall,
+    val tilbakekreving: BenkFaneantall,
     /** Antallet er per innlogget saksbehandler, til forskjell fra de andre fanenes: behandlingene hen er tildelt som saksbehandler eller beslutter. */
-    val mine: Int,
+    val mine: BenkFaneantall,
+)
+
+/**
+ * Antall åpne rader i én fane, og hvor mange av dem som venter på at noen tar dem.
+ * En rad er klar når statusen er klar til behandling eller klar til beslutning, eller tilbakekrevingens til behandling eller til godkjenning.
+ * Rader på vent telles ikke som klare, fordi en behandling som settes på vent får status klar mens den venter.
+ */
+data class BenkFaneantall(
+    val totalt: Int,
+    val klarTilBehandling: Int,
+    val klarTilBeslutning: Int,
 )

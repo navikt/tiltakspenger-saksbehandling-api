@@ -8,6 +8,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkAntallPerFane
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkBehandling
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkBehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkFane
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkFaneantall
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlagebehandling
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekort
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMineResponsMedTilgang
@@ -39,6 +40,7 @@ sealed interface BenkResponsDTO {
 data class BenkResponsMedTilgangDTO(
     val tab: BenkFaneDTO,
     val antallPerTab: Map<BenkFaneDTO, Int>,
+    val antallKlarPerTab: Map<BenkFaneDTO, BenkAntallKlarDTO>,
     val oversikt: BenkOversiktDTO,
     /**
      * Satt når requesten ikke lot seg tolke og benken derfor svarer med en standardvisning.
@@ -56,6 +58,7 @@ data class BenkResponsMedTilgangDTO(
  */
 data class BenkMineResponsMedTilgangDTO(
     val antallPerTab: Map<BenkFaneDTO, Int>,
+    val antallKlarPerTab: Map<BenkFaneDTO, BenkAntallKlarDTO>,
     val seksjoner: Map<BenkFaneDTO, BenkOversiktDTO>,
     val error: String? = null,
 ) : BenkResponsDTO {
@@ -70,6 +73,15 @@ data class BenkMineResponsMedTilgangDTO(
 data object BenkResponsUtenTilgangDTO : BenkResponsDTO {
     override val harTilgang: Boolean = false
 }
+
+/**
+ * Antallet rader i fanen som venter på at noen tar dem, uten filter.
+ * Rader på vent er ikke med.
+ */
+data class BenkAntallKlarDTO(
+    val klarTilBehandling: Int,
+    val klarTilBeslutning: Int,
+)
 
 data class BenkOversiktDTO(
     val behandlinger: List<BenkBehandlingDTO>,
@@ -208,7 +220,7 @@ fun BenkFane.toDTO(): BenkFaneDTO = when (this) {
     BenkFane.MINE -> BenkFaneDTO.MINE
 }
 
-fun BenkAntallPerFane.toDTO(): Map<BenkFaneDTO, Int> = mapOf(
+private fun BenkAntallPerFane.perFane(): Map<BenkFaneDTO, BenkFaneantall> = mapOf(
     BenkFaneDTO.SØKNADER to søknader,
     BenkFaneDTO.REVURDERINGER to revurderinger,
     BenkFaneDTO.MELDEKORT to meldekort,
@@ -216,6 +228,15 @@ fun BenkAntallPerFane.toDTO(): Map<BenkFaneDTO, Int> = mapOf(
     BenkFaneDTO.TILBAKEKREVING to tilbakekreving,
     BenkFaneDTO.MINE to mine,
 )
+
+fun BenkAntallPerFane.toDTO(): Map<BenkFaneDTO, Int> = perFane().mapValues { (_, antall) -> antall.totalt }
+
+fun BenkAntallPerFane.toKlarDTO(): Map<BenkFaneDTO, BenkAntallKlarDTO> = perFane().mapValues { (_, antall) ->
+    BenkAntallKlarDTO(
+        klarTilBehandling = antall.klarTilBehandling,
+        klarTilBeslutning = antall.klarTilBeslutning,
+    )
+}
 
 fun BenkFaneDTO.tilDomene(): BenkFane = when (this) {
     BenkFaneDTO.SØKNADER -> BenkFane.SØKNADER
@@ -234,6 +255,7 @@ fun <T : BenkBehandling> BenkResponsMedTilgang<T>.toDTO(
     BenkResponsMedTilgangDTO(
         tab = fane.toDTO(),
         antallPerTab = antallPerFane.toDTO(),
+        antallKlarPerTab = antallPerFane.toKlarDTO(),
         oversikt = oversikt.toDTO(saksbehandler),
         error = error,
     ).sladdetFor(saksbehandler)
@@ -244,6 +266,7 @@ fun BenkMineResponsMedTilgang.toDTO(
 ): BenkMineResponsMedTilgangDTO =
     BenkMineResponsMedTilgangDTO(
         antallPerTab = antallPerFane.toDTO(),
+        antallKlarPerTab = antallPerFane.toKlarDTO(),
         seksjoner = seksjoner.entries.associate { (fane, oversikt) -> fane.toDTO() to oversikt.toDTO(saksbehandler) },
         error = error,
     ).sladdetFor(saksbehandler)

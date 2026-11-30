@@ -61,6 +61,14 @@ class HentBenkRouteTest {
                     "TILBAKEKREVING": 0,
                     "MINE": 0
                   },
+                  "antallKlarPerTab": {
+                    "SØKNADER": {"klarTilBehandling": 1, "klarTilBeslutning": 0},
+                    "REVURDERINGER": {"klarTilBehandling": 0, "klarTilBeslutning": 0},
+                    "MELDEKORT": {"klarTilBehandling": 0, "klarTilBeslutning": 0},
+                    "KLAGE": {"klarTilBehandling": 0, "klarTilBeslutning": 0},
+                    "TILBAKEKREVING": {"klarTilBehandling": 0, "klarTilBeslutning": 0},
+                    "MINE": {"klarTilBehandling": 0, "klarTilBeslutning": 0}
+                  },
                   "oversikt": {
                     "behandlinger": [
                       {

@@ -17,6 +17,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkBehandling
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkBehandlingsfelles
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkBehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkFane
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkFaneantall
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlageFiltrering
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlageKolonne
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlagebehandling
@@ -138,8 +139,8 @@ class BenkPostgresRepo(
     }
 
     /**
-     * Hver base skannes én gang: samme aggregering gir både fanens antall og antallet den innloggede er tildelt.
-     * Mine-antallet koster derfor ingen ekstra skann av tabellene, bare et filter i aggregeringen.
+     * Hver base skannes én gang: samme aggregering gir fanens antall, de klare radene og antallet den innloggede er tildelt.
+     * Mine-antallet og de klare radene koster derfor ingen ekstra skann av tabellene, bare filtre i aggregeringen.
      *
      * `!!` er trygt: spørringen er en kryssprodukt av rene aggregeringer, som hver gir nøyaktig én rad — også når alle fanene er tomme.
      */
@@ -149,27 +150,39 @@ class BenkPostgresRepo(
                 sqlQuery(
                     """
                     select
-                        s.antall                                    as søknader,
-                        r.antall                                    as revurderinger,
-                        m.antall                                    as meldekort,
-                        k.antall                                    as klage,
-                        t.antall                                    as tilbakekreving,
-                        s.mine + r.mine + m.mine + k.mine + t.mine  as mine
+                        s.antall                as soknader_antall,
+                        s.klar_til_behandling   as soknader_klar_til_behandling,
+                        s.klar_til_beslutning   as soknader_klar_til_beslutning,
+                        r.antall                as revurderinger_antall,
+                        r.klar_til_behandling   as revurderinger_klar_til_behandling,
+                        r.klar_til_beslutning   as revurderinger_klar_til_beslutning,
+                        m.antall                as meldekort_antall,
+                        m.klar_til_behandling   as meldekort_klar_til_behandling,
+                        m.klar_til_beslutning   as meldekort_klar_til_beslutning,
+                        k.antall                as klage_antall,
+                        k.klar_til_behandling   as klage_klar_til_behandling,
+                        k.klar_til_beslutning   as klage_klar_til_beslutning,
+                        t.antall                as tilbakekreving_antall,
+                        t.klar_til_behandling   as tilbakekreving_klar_til_behandling,
+                        t.klar_til_beslutning   as tilbakekreving_klar_til_beslutning,
+                        ${sumAvFanene("mine")}                      as mine_antall,
+                        ${sumAvFanene("mine_klar_til_behandling")}  as mine_klar_til_behandling,
+                        ${sumAvFanene("mine_klar_til_beslutning")}  as mine_klar_til_beslutning
                     from ${telling(SØKNADER)} s
                         cross join ${telling(REVURDERINGER)} r
                         cross join ${telling(MELDEKORT)} m
                         cross join ${telling(KLAGE)} k
-                        cross join ${telling(TILBAKEKREVING)} t
+                        cross join ${telling(TILBAKEKREVING, klarTilBehandling = "TIL_BEHANDLING", klarTilBeslutning = "TIL_GODKJENNING")} t
                     """.trimIndent(),
                     "innlogget_saksbehandler" to navIdent,
                 ).map {
                     BenkAntallPerFane(
-                        søknader = it.int("søknader"),
-                        revurderinger = it.int("revurderinger"),
-                        meldekort = it.int("meldekort"),
-                        klage = it.int("klage"),
-                        tilbakekreving = it.int("tilbakekreving"),
-                        mine = it.int("mine"),
+                        søknader = it.tilFaneantall("soknader"),
+                        revurderinger = it.tilFaneantall("revurderinger"),
+                        meldekort = it.tilFaneantall("meldekort"),
+                        klage = it.tilFaneantall("klage"),
+                        tilbakekreving = it.tilFaneantall("tilbakekreving"),
+                        mine = it.tilFaneantall("mine"),
                     )
                 }.asSingle,
             )!!
@@ -651,16 +664,36 @@ class BenkPostgresRepo(
             where $TILDELT_INNLOGGET
         """
 
-        /** Fanens antall og antallet den innloggede er tildelt, i ett skann av basen. */
+        /**
+         * Fanens antall, de klare radene og det samme for radene den innloggede er tildelt, i ett skann av basen.
+         * Statusene for klar til behandling og klar til beslutning er parametre, fordi tilbakekreving har egne statuser for de to stegene.
+         * Rader på vent telles ikke som klare, fordi en behandling som settes på vent får status klar mens den venter.
+         * Statusene kommer fra koden, aldri fra en request.
+         */
         @Language("PostgreSQL")
-        fun telling(base: String): String = """
-            (
-                select
-                    count(*)                                    as antall,
-                    count(*) filter (where $TILDELT_INNLOGGET)  as mine
-                from ($base) fane
-            )
-        """
+        fun telling(
+            base: String,
+            klarTilBehandling: String = "KLAR_TIL_BEHANDLING",
+            klarTilBeslutning: String = "KLAR_TIL_BESLUTNING",
+        ): String {
+            val erKlarTilBehandling = "status = '$klarTilBehandling' and not er_satt_på_vent"
+            val erKlarTilBeslutning = "status = '$klarTilBeslutning' and not er_satt_på_vent"
+            return """
+                (
+                    select
+                        count(*)                                                                    as antall,
+                        count(*) filter (where $erKlarTilBehandling)                                as klar_til_behandling,
+                        count(*) filter (where $erKlarTilBeslutning)                                as klar_til_beslutning,
+                        count(*) filter (where $TILDELT_INNLOGGET)                                  as mine,
+                        count(*) filter (where $TILDELT_INNLOGGET and $erKlarTilBehandling)         as mine_klar_til_behandling,
+                        count(*) filter (where $TILDELT_INNLOGGET and $erKlarTilBeslutning)         as mine_klar_til_beslutning
+                    from ($base) fane
+                )
+            """
+        }
+
+        /** Summen av en kolonne fra [telling] over alle fanene i [hentAntallPerFane]. */
+        fun sumAvFanene(kolonne: String): String = listOf("s", "r", "m", "k", "t").joinToString(" + ") { "$it.$kolonne" }
 
         /**
          * Én nedtrekksliste på benken dekker både saksbehandler og beslutter, så filteret treffer begge.
@@ -819,6 +852,12 @@ private fun Row.tilFelles(): BenkBehandlingsfelles = BenkBehandlingsfelles(
 
 private fun Row.tilPrioritering(): BenkPrioritering? =
     stringOrNull("prioritering_begrunnelse")?.let { BenkPrioritering(it) }
+
+private fun Row.tilFaneantall(fane: String): BenkFaneantall = BenkFaneantall(
+    totalt = int("${fane}_antall"),
+    klarTilBehandling = int("${fane}_klar_til_behandling"),
+    klarTilBeslutning = int("${fane}_klar_til_beslutning"),
+)
 
 private fun Row.tilBehandlingsstatus(): BenkBehandlingsstatus =
     enum("status", BenkBehandlingsstatus.entries)

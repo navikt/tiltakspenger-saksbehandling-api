@@ -26,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.finnGyldigeKommando
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkAntallPerFane
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkBehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkFane
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkFaneantall
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkFiltrering
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlageFiltrering
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlageKolonne
@@ -773,7 +774,7 @@ class BenkAggregatTest {
                 revurderingerCommand(status = BenkBehandlingsstatus.UNDER_AUTOMATISK_BEHANDLING),
             ).totalAntall shouldBe 1
             repo.hentPersoner(BenkFane.REVURDERINGER) shouldBe listOf(revurdering.fnr)
-            repo.hentAntallPerFane(ObjectMother.saksbehandler().navIdent).revurderinger shouldBe 1
+            repo.hentAntallPerFane(ObjectMother.saksbehandler().navIdent).revurderinger.totalt shouldBe 1
         }
     }
 
@@ -1581,20 +1582,55 @@ class BenkAggregatTest {
 
             tac.benkContext.benkRepo.hentAntallPerFane(ObjectMother.saksbehandler().navIdent) shouldBe
                 BenkAntallPerFane(
-                    søknader = 1,
-                    revurderinger = 1,
-                    meldekort = 1,
-                    klage = 1,
-                    tilbakekreving = 1,
+                    søknader = BenkFaneantall(totalt = 1, klarTilBehandling = 0, klarTilBeslutning = 0),
+                    revurderinger = BenkFaneantall(totalt = 1, klarTilBehandling = 0, klarTilBeslutning = 0),
+                    meldekort = BenkFaneantall(totalt = 1, klarTilBehandling = 0, klarTilBeslutning = 0),
+                    klage = BenkFaneantall(totalt = 1, klarTilBehandling = 0, klarTilBeslutning = 0),
+                    // Tilbakekrevingen er ikke tildelt noen, og er derfor klar til behandling.
+                    tilbakekreving = BenkFaneantall(totalt = 1, klarTilBehandling = 1, klarTilBeslutning = 0),
                     // Klagen er tildelt en annen saksbehandler, og tilbakekrevingen er ikke tildelt noen.
-                    mine = 3,
+                    mine = BenkFaneantall(totalt = 3, klarTilBehandling = 0, klarTilBeslutning = 0),
                 )
 
             // Mine-tallet er per innlogget saksbehandler, til forskjell fra de andre fanenes.
             tac.benkContext.benkRepo.hentAntallPerFane("Z000000").let {
-                it.mine shouldBe 0
-                it.søknader shouldBe 1
+                it.mine.totalt shouldBe 0
+                it.søknader.totalt shouldBe 1
             }
+        }
+    }
+
+    @Test
+    @IsolatedDatabaseTest
+    fun `antall per fane teller radene som er klare til behandling og beslutning, uten dem på vent`() {
+        // Den automatiske meldekortjobben kjører bare når økonomisystemet kan være åpent.
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
+            runIsolated = true,
+        ) { tac ->
+            val meg = ObjectMother.saksbehandler()
+            opprettSøknadsbehandlingKlarTilBehandling(tac = tac)
+            // Å sette en behandling på vent gir den status klar til behandling, men den er ikke klar.
+            opprettSøknadsbehandlingOgSettPåVent(tac = tac, saksbehandler = meg)
+            sendSøknadsbehandlingTilBeslutning(tac = tac, saksbehandler = meg)
+            iverksettSøknadsbehandlingOgSendMeldekortbehandlingTilBeslutning(tac = tac, saksbehandler = meg)
+            opprettTilbakekrevingBehandlingTilBehandling(tac = tac)
+            opprettTilbakekrevingBehandlingTilGodkjenning(tac = tac)
+            // Et innsendt meldekort som ingen har tatt tak i, er klart til behandling.
+            val (sakInnsendt) = iverksettSøknadsbehandling(tac = tac)
+            mottaManueltMeldekortForKjede(tac, sakInnsendt)
+            tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
+
+            val antall = tac.benkContext.benkRepo.hentAntallPerFane(meg.navIdent)
+
+            antall.søknader shouldBe BenkFaneantall(totalt = 3, klarTilBehandling = 1, klarTilBeslutning = 1)
+            antall.revurderinger shouldBe BenkFaneantall(totalt = 0, klarTilBehandling = 0, klarTilBeslutning = 0)
+            antall.meldekort shouldBe BenkFaneantall(totalt = 2, klarTilBehandling = 1, klarTilBeslutning = 1)
+            antall.klage shouldBe BenkFaneantall(totalt = 0, klarTilBehandling = 0, klarTilBeslutning = 0)
+            // Tilbakekreving har egne statuser for de to stegene: til behandling og til godkjenning.
+            antall.tilbakekreving shouldBe BenkFaneantall(totalt = 2, klarTilBehandling = 1, klarTilBeslutning = 1)
+            // Mine er radene den innloggede har sendt til beslutning, og som venter på en beslutter.
+            antall.mine shouldBe BenkFaneantall(totalt = 2, klarTilBehandling = 0, klarTilBeslutning = 2)
         }
     }
 
@@ -1708,7 +1744,7 @@ class BenkAggregatTest {
                     rad.felles.beslutter shouldBe beslutter.navIdent
                 }
             }
-            repo.hentAntallPerFane(beslutter.navIdent).mine shouldBe 2
+            repo.hentAntallPerFane(beslutter.navIdent).mine.totalt shouldBe 2
         }
     }
 
