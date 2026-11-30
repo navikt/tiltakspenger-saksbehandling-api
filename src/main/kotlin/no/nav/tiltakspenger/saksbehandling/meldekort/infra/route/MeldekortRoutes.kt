@@ -49,9 +49,11 @@ fun Route.meldekortRoutes(
     )
     oppdaterMeldekortbehandlingRoute(oppdaterMeldekortbehandlingService, auditService, clock, tilgangskontrollService)
     opprettMeldekortbehandlingRoute(opprettMeldekortbehandlingService, auditService, tilgangskontrollService)
+    opprettMeldekortbehandlingerRoute(opprettMeldekortbehandlingService, auditService, tilgangskontrollService)
     overtaMeldekortbehandlingRoute(overtaMeldekortbehandlingService, auditService, tilgangskontrollService, clock)
     mottaMeldekortRoute(mottaBrukerutfyltMeldekortService)
     taMeldekortbehandlingRoute(auditService, taMeldekortbehandlingService, tilgangskontrollService, clock)
+    taMeldekortbehandlingerRoute(auditService, taMeldekortbehandlingService, tilgangskontrollService)
     underkjennMeldekortbehandlingRoute(
         underkjennMeldekortbehandlingService,
         auditService,

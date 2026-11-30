@@ -1,12 +1,11 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
-import no.nav.tiltakspenger.libs.ktor.common.respond400BadRequest
-import no.nav.tiltakspenger.libs.ktor.common.respond403Forbidden
-import no.nav.tiltakspenger.libs.ktor.common.respond404NotFound
+import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.ktor.common.withMeldekortId
 import no.nav.tiltakspenger.libs.ktor.common.withSakId
@@ -46,44 +45,7 @@ fun Route.taMeldekortbehandlingRoute(
                     meldekortId = meldekortId,
                     saksbehandler = saksbehandler,
                 ).fold(
-                    {
-                        when (it) {
-                            is KanIkkeTaMeldekortbehandling.MeldekortbehandlingFinnesIkke -> call.respond404NotFound(
-                                melding = "Fant ikke meldekortbehandling $meldekortId på sak $sakId",
-                                kode = "meldekortbehandling_finnes_ikke",
-                            )
-
-                            is KanIkkeTaMeldekortbehandling.HarAlleredeSaksbehandler -> call.respond400BadRequest(
-                                melding = "Meldekortbehandlingen har allerede en saksbehandler. Bruk overta for å overta behandlingen.",
-                                kode = "behandlingen_har_allerede_saksbehandler",
-                            )
-
-                            is KanIkkeTaMeldekortbehandling.HarAlleredeBeslutter -> call.respond400BadRequest(
-                                melding = "Meldekortbehandlingen har allerede en beslutter. Bruk overta for å overta behandlingen.",
-                                kode = "behandlingen_har_allerede_beslutter",
-                            )
-
-                            is KanIkkeTaMeldekortbehandling.MåVæreSaksbehandler -> call.respond403Forbidden(
-                                melding = "Du må være saksbehandler for å ta denne meldekortbehandlingen.",
-                                kode = "maa_vaere_saksbehandler",
-                            )
-
-                            is KanIkkeTaMeldekortbehandling.MåVæreBeslutter -> call.respond403Forbidden(
-                                melding = "Du må være beslutter for å ta denne meldekortbehandlingen.",
-                                kode = "maa_vaere_beslutter",
-                            )
-
-                            is KanIkkeTaMeldekortbehandling.BeslutterKanIkkeVæreSammeSomSaksbehandler -> call.respond400BadRequest(
-                                melding = "Beslutter kan ikke være den samme som saksbehandleren på meldekortbehandlingen",
-                                kode = "beslutter_kan_ikke_vaere_samme_som_saksbehandler",
-                            )
-
-                            is KanIkkeTaMeldekortbehandling.UgyldigStatus -> call.respond400BadRequest(
-                                melding = "Kan ikke ta meldekortbehandling med status ${it.status}",
-                                kode = "ugyldig_status_for_ta",
-                            )
-                        }
-                    },
+                    { call.respondJson(statusAndValue = it.tilStatusOgErrorJson()) },
                     { (sak) ->
                         auditService.logMedMeldekortId(
                             meldekortId = meldekortId,
@@ -101,4 +63,41 @@ fun Route.taMeldekortbehandlingRoute(
             }
         }
     }
+}
+
+fun KanIkkeTaMeldekortbehandling.tilStatusOgErrorJson(): Pair<HttpStatusCode, ErrorJson> = when (this) {
+    KanIkkeTaMeldekortbehandling.MeldekortbehandlingFinnesIkke -> HttpStatusCode.NotFound to ErrorJson(
+        melding = "Fant ikke meldekortbehandlingen på saken",
+        kode = "meldekortbehandling_finnes_ikke",
+    )
+
+    KanIkkeTaMeldekortbehandling.HarAlleredeSaksbehandler -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "Meldekortbehandlingen har allerede en saksbehandler. Bruk overta for å overta behandlingen.",
+        kode = "behandlingen_har_allerede_saksbehandler",
+    )
+
+    KanIkkeTaMeldekortbehandling.HarAlleredeBeslutter -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "Meldekortbehandlingen har allerede en beslutter. Bruk overta for å overta behandlingen.",
+        kode = "behandlingen_har_allerede_beslutter",
+    )
+
+    KanIkkeTaMeldekortbehandling.MåVæreSaksbehandler -> HttpStatusCode.Forbidden to ErrorJson(
+        melding = "Du må være saksbehandler for å ta denne meldekortbehandlingen.",
+        kode = "maa_vaere_saksbehandler",
+    )
+
+    KanIkkeTaMeldekortbehandling.MåVæreBeslutter -> HttpStatusCode.Forbidden to ErrorJson(
+        melding = "Du må være beslutter for å ta denne meldekortbehandlingen.",
+        kode = "maa_vaere_beslutter",
+    )
+
+    KanIkkeTaMeldekortbehandling.BeslutterKanIkkeVæreSammeSomSaksbehandler -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "Beslutter kan ikke være den samme som saksbehandleren på meldekortbehandlingen",
+        kode = "beslutter_kan_ikke_vaere_samme_som_saksbehandler",
+    )
+
+    is KanIkkeTaMeldekortbehandling.UgyldigStatus -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "Kan ikke ta meldekortbehandling med status $status",
+        kode = "ugyldig_status_for_ta",
+    )
 }
