@@ -96,7 +96,7 @@ class BrukersMeldekortPostgresRepo(
                         where u.sak_id = mk.sak_id
                         and (u.status is null or u.status not in ('OK', 'OK_UTEN_UTBETALING'))
                     )
-                    order by mk.sak_id, mk.meldeperiode_kjede_id, mk.meldeperiode_versjon, mk.mottatt
+                    order by mk.sak_id, mk.meldeperiode_kjede_id, mk.mottatt desc
                     limit :limit;
                     """,
                     "limit" to limit,

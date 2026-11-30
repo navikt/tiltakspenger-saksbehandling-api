@@ -47,7 +47,8 @@ class BrukersMeldekortFakeRepo(private val meldeperiodeFakeRepo: MeldeperiodeFak
     override fun hentMeldekortSomSkalBehandlesAutomatisk(limit: Int, sessionContext: SessionContext?): List<BrukersMeldekort> {
         return data.get().values
             .filter { it.behandlesAutomatisk }
-            .sortedBy { it.periode.fraOgMed }.distinctBy { it.sakId }
+            .sortedWith(compareBy<BrukersMeldekort> { it.periode.fraOgMed }.thenByDescending { it.mottatt })
+            .distinctBy { it.sakId }
             .take(limit)
     }
 

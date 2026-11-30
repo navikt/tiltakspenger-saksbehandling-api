@@ -52,7 +52,12 @@ fun Sak.utledPrioriteringAvKorrigering(
 fun Sak.prioriteringFraKorrigeringSomVenterPåBehandling(kjedeIder: List<MeldeperiodeKjedeId>): Prioritering? =
     kjedeIder.firstNotNullOfOrNull { kjedeId ->
         val sisteTilManuellBehandling = brukersMeldekort
-            .filter { it.kjedeId == kjedeId && !it.behandlesAutomatisk && it.behandletAutomatiskStatus != MeldekortBehandletAutomatiskStatus.BEHANDLET }
+            .filter {
+                it.kjedeId == kjedeId &&
+                    !it.behandlesAutomatisk &&
+                    it.behandletAutomatiskStatus != MeldekortBehandletAutomatiskStatus.BEHANDLET &&
+                    it.behandletAutomatiskStatus != MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT
+            }
             .maxByOrNull { it.mottatt }
             ?: return@firstNotNullOfOrNull null
 
