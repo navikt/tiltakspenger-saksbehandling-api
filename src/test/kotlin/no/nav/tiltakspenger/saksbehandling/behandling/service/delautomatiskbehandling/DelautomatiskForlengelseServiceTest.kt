@@ -34,7 +34,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingssta
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.SøknadsbehandlingsresultatType
-import no.nav.tiltakspenger.saksbehandling.common.IsolatedDatabaseTest
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedPostgres
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.fixedClockAt
@@ -61,6 +60,8 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.startRe
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.taRammebehandlinger
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.toggleKanSendeHelgForMeldekort
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
+import no.nav.tiltakspenger.saksbehandling.statistikk.hentSaksstatistikk
+import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.StatistikkhendelseType
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.BarnetilleggFraSøknad
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.Søknad
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
@@ -112,15 +113,9 @@ class DelautomatiskForlengelseServiceTest {
 
     /**
      * Kjører den automatiske behandlingen av forlengelsen.
-     * Starter forlengelsen frem i tid, settes den først på vent, og klokka spoles forbi ventetiden før den behandles på nytt.
      */
     private suspend fun TestApplicationContextMedPostgres.behandleForlengelseAutomatisk(revurdering: Revurdering) {
         behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
-        val etterFørsteForsøk = behandlingContext.rammebehandlingRepo.hent(revurdering.id)
-        if (etterFørsteForsøk.ventestatus.erSattPåVent) {
-            clock.spolTil(etterFørsteForsøk.venterTil.shouldNotBeNull().plusHours(1))
-            behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
-        }
     }
 
     private fun TestApplicationContextMedPostgres.hentRevurdering(sak: Sak, revurdering: Revurdering): Revurdering =
@@ -1193,12 +1188,12 @@ class DelautomatiskForlengelseServiceTest {
     }
 
     /**
-     * Forlengelsen starter 6. mai, og klokka står 1. mai, altså nøyaktig fem dager før.
+     * Forlengelsen starter 1. august, og klokka står 1. mai, altså tre måneder før.
      */
     @Test
-    fun `forlengelsen starter fem dager frem i tid - settes på vent til det er færre enn fem dager igjen og behandles da`() {
+    fun `forlengelsen starter langt frem i tid - behandles med en gang uten å settes på vent`() {
         withTestApplicationContextAndPostgres { tac ->
-            val deltakelse = tac.tiltaksdeltakelse(5.januar(2025) til 5.mai(2025))
+            val deltakelse = tac.tiltaksdeltakelse(5.januar(2025) til 31.juli(2025))
             val (sak) = iverksettSøknadsbehandling(
                 tac = tac,
                 tiltaksdeltakelse = deltakelse,
@@ -1207,150 +1202,27 @@ class DelautomatiskForlengelseServiceTest {
             val revurdering = tac.opprettAutomatiskForlengelse(
                 sak = sak,
                 tiltaksdeltakelse = deltakelse,
-                nåtilstand = deltakelse.medPeriode(tilOgMed = 30.juni(2025)),
+                nåtilstand = deltakelse.medPeriode(tilOgMed = 31.august(2025)),
             )
 
             tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
 
-            tac.hentRevurdering(sak, revurdering).skalVæreSattPåVentTilFireDagerFørStartdatoen()
-
-            // Før ventetiden har passert hoppes forlengelsen over.
-            tac.clock.spolTil(2.mai(2025).atTime(5, 0))
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
-            tac.hentRevurdering(sak, revurdering).skalVæreSattPåVentTilFireDagerFørStartdatoen()
-
-            tac.clock.spolTil(2.mai(2025).atTime(7, 0))
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
-
             tac.hentRevurdering(sak, revurdering).also {
-                it.ventestatus.erSattPåVent shouldBe false
+                it.ventestatus.ventestatusHendelser.shouldBeEmpty()
                 it.venterTil.shouldBeNull()
-                it.skalVæreSendtTilBeslutningMed(antallDagerPerMeldeperiode = 10)
-            }
-        }
-    }
-
-    /**
-     * Forlengelsen starter 6. mai, og klokka står 2. mai, altså fire dager før.
-     */
-    @Test
-    fun `forlengelsen starter færre enn fem dager frem i tid - behandles med en gang uten å settes på vent`() {
-        withTestApplicationContextAndPostgres(clock = TikkendeKlokke(fixedClockAt(2.mai(2025)))) { tac ->
-            val deltakelse = tac.tiltaksdeltakelse(5.januar(2025) til 5.mai(2025))
-            val (sak) = iverksettSøknadsbehandling(
-                tac = tac,
-                tiltaksdeltakelse = deltakelse,
-                innvilgelsesperioder = innvilgelsesperioder(deltakelse.lukketPeriode!!, deltakelse),
-            )
-            val revurdering = tac.opprettAutomatiskForlengelse(
-                sak = sak,
-                tiltaksdeltakelse = deltakelse,
-                nåtilstand = deltakelse.medPeriode(tilOgMed = 30.juni(2025)),
-            )
-
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
-
-            tac.hentRevurdering(sak, revurdering).also {
-                it.ventestatus.erSattPåVent shouldBe false
-                it.venterTil.shouldBeNull()
-                it.skalVæreSendtTilBeslutningMed(antallDagerPerMeldeperiode = 10)
-            }
-        }
-    }
-
-    /**
-     * Den andre åpne behandlingen hindrer utfyllingen, så forlengelsen settes på vent uten å være fylt ut.
-     * Når den tas av vent, prøves utfyllingen på nytt.
-     */
-    @Test
-    fun `forlengelsen kan ikke fylles ut før vent - settes på vent uten utfylling og prøves på nytt når den tas av vent`() {
-        withTestApplicationContextAndPostgres { tac ->
-            val deltakelse = tac.tiltaksdeltakelse(5.januar(2025) til 5.mai(2025))
-            val (sak) = iverksettSøknadsbehandling(
-                tac = tac,
-                tiltaksdeltakelse = deltakelse,
-                innvilgelsesperioder = innvilgelsesperioder(deltakelse.lukketPeriode!!, deltakelse),
-            )
-            val revurdering = tac.opprettAutomatiskForlengelse(
-                sak = sak,
-                tiltaksdeltakelse = deltakelse,
-                nåtilstand = deltakelse.medPeriode(tilOgMed = 30.juni(2025)),
-            )
-            startRevurderingInnvilgelse(tac, sak.id).shouldNotBeNull()
-
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
-
-            tac.hentRevurdering(sak, revurdering).also {
-                it.skalVæreSattPåVentTilFireDagerFørStartdatoenMedBegrunnelse(DelautomatiskForlengelseService.BEGRUNNELSE_UTFYLLING_FEILET)
-                it.resultat shouldBe Revurderingsresultat.Innvilgelse.empty
-            }
-
-            tac.clock.spolTil(2.mai(2025).atTime(7, 0))
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
-
-            tac.hentRevurdering(sak, revurdering).skalVæreOverlattTilSaksbehandler(ManueltBehandlesGrunn.ANNET_APEN_BEHANDLING)
-        }
-    }
-
-    /**
-     * En ny endring i deltakelsen gir ingen ny revurdering så lenge forlengelsen er åpen.
-     * I stedet vekkes forlengelsen, som henter deltakelsen på nytt og settes på vent igjen med den oppdaterte deltakelsen.
-     * Testen kjører jobben som tømmer hele køen, og må derfor kjøre isolert for ikke å behandle revurderinger fra andre tester.
-     */
-    @Test
-    @IsolatedDatabaseTest
-    fun `deltakelsen endres mens forlengelsen venter - forlengelsen oppdateres med den nye deltakelsen`() {
-        withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
-            val deltakelse = tac.tiltaksdeltakelse(5.januar(2025) til 5.mai(2025))
-            val (sak) = iverksettSøknadsbehandling(
-                tac = tac,
-                tiltaksdeltakelse = deltakelse,
-                innvilgelsesperioder = innvilgelsesperioder(deltakelse.lukketPeriode!!, deltakelse),
-            )
-            val revurdering = tac.opprettAutomatiskForlengelse(
-                sak = sak,
-                tiltaksdeltakelse = deltakelse,
-                nåtilstand = deltakelse.medPeriode(tilOgMed = 30.juni(2025)),
-            )
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
-            tac.hentRevurdering(sak, revurdering).skalVæreSattPåVentTilFireDagerFørStartdatoen()
-
-            val forlengetIgjen = deltakelse.medPeriode(tilOgMed = 31.juli(2025))
-            tac.behandleEndring(sak, deltakelse, forlengetIgjen).shouldBeInstanceOf<IngenRelevantEndring>()
-
-            val fremskyndetVenterTil = tac.hentRevurdering(sak, revurdering).also {
-                it.ventestatus.erSattPåVent shouldBe true
-            }.venterTil.shouldNotBeNull()
-            fremskyndetVenterTil.isBefore(2.mai(2025).atTime(6, 0)) shouldBe true
-
-            tac.clock.spolTil(fremskyndetVenterTil.plusMinutes(1))
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurderinger()
-
-            tac.hentRevurdering(sak, revurdering).also {
-                it.skalVæreSattPåVentTilFireDagerFørStartdatoen(tilOgMed = 31.juli(2025))
-                it.saksopplysninger.getTiltaksdeltakelse(deltakelse.internDeltakelseId).shouldNotBeNull()
-                    .periode.tilOgMed shouldBe 31.juli(2025)
-            }
-
-            tac.clock.spolTil(2.mai(2025).atTime(7, 0))
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurderinger()
-
-            tac.hentRevurdering(sak, revurdering).also {
                 it.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
-                it.innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (6.mai(2025) til 31.juli(2025))
+                it.innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (1.august(2025) til 31.august(2025))
             }
-            tac.sakContext.sakRepo.hentForSakId(sak.id)!!.rammebehandlinger.map { it.id } shouldBe
-                listOf(sak.rammebehandlinger.single().id, revurdering.id)
-            tac.oppgaveKlient.shouldBeInstanceOf<OppgaveFakeKlient>().opprettedeOppgaverUtenDuplikatkontroll.shouldBeEmpty()
         }
     }
 
     /**
-     * Saksbehandler endrer fristen på forlengelsen mens den venter, uten å endre begrunnelsen.
-     * Tidspunktet forlengelsen venter til skal stå seg, og en senere endring i deltakelsen skal fortsatt kunne flytte det.
+     * Forlengelser som lå på vent før de sluttet å settes på vent, er tatt av vent av en migrering, men har fortsatt ventestatusen.
+     * Det samme gjelder om saksbehandler har satt forlengelsen på vent.
+     * Jobben gjenopptar forlengelsen og behandler den, slik at gjenopptakelsen kommer med i ventestatusen og statistikken.
      */
     @Test
-    fun `saksbehandler endrer fristen mens forlengelsen venter - venter fortsatt og kan flyttes ved endring i deltakelsen`() {
+    fun `forlengelsen er satt på vent - gjenopptas og sendes til beslutning`() {
         withTestApplicationContextAndPostgres { tac ->
             val deltakelse = tac.tiltaksdeltakelse(5.januar(2025) til 5.mai(2025))
             val (sak) = iverksettSøknadsbehandling(
@@ -1363,52 +1235,26 @@ class DelautomatiskForlengelseServiceTest {
                 tiltaksdeltakelse = deltakelse,
                 nåtilstand = deltakelse.medPeriode(tilOgMed = 30.juni(2025)),
             )
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
+            settRammebehandlingPåVent(tac, sak.id, revurdering.id).shouldNotBeNull()
+            tac.hentRevurdering(sak, revurdering).ventestatus.erSattPåVent shouldBe true
 
-            settRammebehandlingPåVent(
-                tac = tac,
-                sakId = sak.id,
-                rammebehandlingId = revurdering.id,
-                begrunnelse = DelautomatiskForlengelseService.BEGRUNNELSE_STARTER_FREM_I_TID,
-                frist = 10.mai(2025),
-                oppdaterSattPåVent = true,
-            ).shouldNotBeNull()
-
-            tac.hentRevurdering(sak, revurdering).also {
-                it.skalVæreSattPåVentTilFireDagerFørStartdatoen()
-                it.ventestatus.sattPåVentFrist shouldBe 10.mai(2025)
-            }
-
-            val forlengetIgjen = deltakelse.medPeriode(tilOgMed = 31.juli(2025))
-            tac.behandleEndring(sak, deltakelse, forlengetIgjen).shouldBeInstanceOf<IngenRelevantEndring>()
-            val fremskyndetVenterTil = tac.hentRevurdering(sak, revurdering).venterTil.shouldNotBeNull()
-            fremskyndetVenterTil.isBefore(2.mai(2025).atTime(6, 0)) shouldBe true
-
-            tac.clock.spolTil(fremskyndetVenterTil.plusMinutes(1))
             tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
 
             tac.hentRevurdering(sak, revurdering).also {
-                it.skalVæreSattPåVentTilFireDagerFørStartdatoen(tilOgMed = 31.juli(2025))
-                it.ventestatus.sattPåVentFrist shouldBe 10.mai(2025)
+                it.ventestatus.erSattPåVent shouldBe false
+                it.ventestatus.ventestatusHendelser.last().endretAv shouldBe AUTOMATISK_SAKSBEHANDLER_ID
+                it.venterTil.shouldBeNull()
+                it.skalVæreSendtTilBeslutningMed(antallDagerPerMeldeperiode = 10)
             }
+            tac.sessionFactory.hentSaksstatistikk(sak.id)
+                .filter { it.behandlingId == revurdering.id.toString() }
+                .map { it.hendelse } shouldBe listOf(
+                StatistikkhendelseType.OPPRETTET_REVURDERING.value,
+                StatistikkhendelseType.BEHANDLING_SATT_PA_VENT.value,
+                StatistikkhendelseType.BEHANDLING_GJENOPPTATT.value,
+                StatistikkhendelseType.SENDT_TIL_BESLUTTER.value,
+            )
         }
-    }
-
-    /**
-     * Forlengelsen starter 6. mai, og venter til 2. mai, da det er færre enn fem dager igjen.
-     * Den er fylt ut til [tilOgMed] mens den venter.
-     */
-    private fun Revurdering.skalVæreSattPåVentTilFireDagerFørStartdatoen(tilOgMed: LocalDate = 30.juni(2025)) {
-        skalVæreSattPåVentTilFireDagerFørStartdatoenMedBegrunnelse(DelautomatiskForlengelseService.BEGRUNNELSE_STARTER_FREM_I_TID)
-        innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (6.mai(2025) til tilOgMed)
-    }
-
-    private fun Revurdering.skalVæreSattPåVentTilFireDagerFørStartdatoenMedBegrunnelse(begrunnelse: String) {
-        status shouldBe Rammebehandlingsstatus.UNDER_AUTOMATISK_BEHANDLING
-        saksbehandler shouldBe AUTOMATISK_SAKSBEHANDLER_ID
-        ventestatus.erSattPåVent shouldBe true
-        ventestatus.sattPåVentBegrunnelse shouldBe begrunnelse
-        venterTil shouldBe 2.mai(2025).atTime(6, 0)
     }
 
     @Test

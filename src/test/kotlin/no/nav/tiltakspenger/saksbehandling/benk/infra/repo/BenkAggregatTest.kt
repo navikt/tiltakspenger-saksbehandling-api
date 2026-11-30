@@ -778,43 +778,6 @@ class BenkAggregatTest {
     }
 
     /**
-     * Den automatiske forlengelsen starter 6. mai og settes på vent til 2. mai uten frist.
-     * Den manuelle revurderingen er satt på vent av saksbehandler med frist 10. mai.
-     * Benken viser tidspunktet den automatiske behandlingen venter til adskilt fra fristen.
-     * Ventestatuskolonnen sorterer på datoen den automatiske behandlingen venter til, på lik linje med fristen.
-     */
-    @Test
-    @IsolatedDatabaseTest
-    fun `revurderingsfanen viser og sorterer på datoen en automatisk behandling venter til`() {
-        withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
-            val (sakManuell, _, _, manuell) = iverksettSøknadsbehandlingOgStartRevurderingStans(tac = tac)
-            settRammebehandlingPåVent(tac = tac, sakId = sakManuell.id, rammebehandlingId = manuell.id, frist = 10.mai(2025))!!
-            val automatisk = opprettAutomatiskRevurdering(tac) { it.medPeriode(tilOgMed = 30.juni(2025)) }
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(automatisk.id)
-            val (sakIkkePåVent) = iverksettSøknadsbehandlingOgStartRevurderingStans(tac = tac)
-            val repo = tac.benkContext.benkRepo
-
-            repo.hentRevurderinger(revurderingerCommand()).behandlinger.single { it.id == automatisk.id }.let {
-                it.status shouldBe BenkBehandlingsstatus.UNDER_AUTOMATISK_BEHANDLING
-                it.felles.ventestatus.erSattPåVent shouldBe true
-                it.felles.ventestatus.frist shouldBe null
-                it.felles.ventestatus.venterTil?.toLocalDate() shouldBe 2.mai(2025)
-            }
-            repo.hentRevurderinger(revurderingerCommand()).behandlinger.single { it.id == manuell.id }.felles.ventestatus.let {
-                it.frist shouldBe 10.mai(2025)
-                it.venterTil shouldBe null
-            }
-
-            fun sorterteSaker(retning: BenkSorteringRetning) =
-                repo.hentRevurderinger(revurderingerCommand(kolonne = BenkRevurderingerKolonne.VENTESTATUS_FRIST, retning = retning))
-                    .behandlinger.map { it.felles.sakId }
-
-            sorterteSaker(BenkSorteringRetning.ASC) shouldBe listOf(automatisk.sakId, sakManuell.id, sakIkkePåVent.id)
-            sorterteSaker(BenkSorteringRetning.DESC) shouldBe listOf(sakManuell.id, automatisk.sakId, sakIkkePåVent.id)
-        }
-    }
-
-    /**
      * Iverksetter en innvilgelse og lar jobben for endringer i tiltaksdeltakelse opprette en revurdering under automatisk behandling når deltakelsen endres til [nåtilstand].
      */
     private suspend fun ApplicationTestBuilder.opprettAutomatiskRevurdering(

@@ -233,7 +233,7 @@ class DelautomatiskRevurderingSteg(
     /**
      * Lagrer den utfylte revurderingen, simuleringen den ble fylt ut med og statistikken i samme transaksjon.
      */
-    suspend fun lagreUtfylt(
+    private suspend fun lagreUtfylt(
         revurdering: Revurdering,
         simuleringMedMetadata: SimuleringMedMetadata?,
         statistikkhendelser: Statistikkhendelser,
@@ -264,7 +264,7 @@ class DelautomatiskRevurderingSteg(
     /**
      * Lagrer revurderingen og statistikken i samme transaksjon.
      */
-    suspend fun lagre(
+    private suspend fun lagre(
         revurdering: Revurdering,
         statistikkhendelser: Statistikkhendelser,
     ) {

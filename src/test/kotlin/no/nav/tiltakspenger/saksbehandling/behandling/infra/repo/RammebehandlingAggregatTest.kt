@@ -5,6 +5,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.testing.ApplicationTestBuilder
+import kotliquery.queryOf
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.dato.april
@@ -76,13 +77,14 @@ class RammebehandlingAggregatTest {
     }
 
     /**
-     * Køen for automatiske revurderinger har tre kriterier: behandlingstypen revurdering, statusen `UNDER_AUTOMATISK_BEHANDLING`, og at revurderingen ikke venter på noe.
+     * Køen for automatiske revurderinger har to kriterier: behandlingstypen revurdering og statusen `UNDER_AUTOMATISK_BEHANDLING`.
      * Den rommer både stans og forlengelse, som opprettes av jobben for endringer i tiltaksdeltakelse.
+     * Revurderinger settes ikke lenger på vent til et tidspunkt, så `venter_til` filtreres ikke bort.
      * Jobben som konsumerer køen testes i `DelautomatiskStansServiceTest` og `DelautomatiskForlengelseServiceTest`.
      */
     @Test
     @IsolatedDatabaseTest
-    fun `revurderingskøen tar kun revurderinger under automatisk behandling som ikke venter, sorterer eldst først og respekterer limit`() {
+    fun `revurderingskøen tar kun revurderinger under automatisk behandling, sorterer eldst først og respekterer limit`() {
         withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
             val eldst = opprettAutomatiskRevurdering(tac) { it.medPeriode(tilOgMed = 20.april(2025)).copy(deltakelseStatus = TiltakDeltakerstatus.Avbrutt) }
             val nyest = opprettAutomatiskRevurdering(tac) { it.medPeriode(tilOgMed = 30.juni(2025)) }
@@ -96,24 +98,22 @@ class RammebehandlingAggregatTest {
             repo.hentAutomatiskeRevurderingIder(limit = 10) shouldBe listOf(eldst.id, nyest.id)
             repo.hentAutomatiskeRevurderingIder(limit = 1) shouldBe listOf(eldst.id)
 
+            // En forlengelse som ble satt på vent før forlengelser sluttet å vente, skal fortsatt hentes.
+            tac.sessionFactory.withSession {
+                it.run(
+                    queryOf(
+                        "update behandling set venter_til = :venter_til where id = :id",
+                        mapOf("venter_til" to 1.juni(2025).atStartOfDay(), "id" to nyest.id.toString()),
+                    ).asUpdate,
+                )
+            }
+            repo.hentAutomatiskeRevurderingIder(limit = 10) shouldBe listOf(eldst.id, nyest.id)
+
             tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurderinger()
 
-            // Forlengelsen starter 6. mai, fem dager frem i tid.
-            // Den settes derfor på vent til 2. mai og faller ut av køen til `venter_til` har passert.
             repo.hentAutomatiskeRevurderingIder(limit = 10).shouldBeEmpty()
             tac.sakContext.sakRepo.hentForSakId(eldst.sakId)!!.hentRammebehandling(eldst.id)!!.status shouldBe
                 Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
-            tac.sakContext.sakRepo.hentForSakId(nyest.sakId)!!.hentRammebehandling(nyest.id)!!.also {
-                it.status shouldBe Rammebehandlingsstatus.UNDER_AUTOMATISK_BEHANDLING
-                it.venterTil shouldBe 2.mai(2025).atTime(6, 0)
-            }
-
-            tac.clock.spolTil(2.mai(2025).atTime(7, 0))
-            repo.hentAutomatiskeRevurderingIder(limit = 10) shouldBe listOf(nyest.id)
-
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurderinger()
-
-            repo.hentAutomatiskeRevurderingIder(limit = 10).shouldBeEmpty()
             tac.sakContext.sakRepo.hentForSakId(nyest.sakId)!!.hentRammebehandling(nyest.id)!!.status shouldBe
                 Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
             eldst.resultat.shouldBeInstanceOf<Revurderingsresultat.Stans>()

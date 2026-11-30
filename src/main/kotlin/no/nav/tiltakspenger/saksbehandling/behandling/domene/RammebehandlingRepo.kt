@@ -91,6 +91,9 @@ interface RammebehandlingRepo {
     /** Åpne automatiske søknadsbehandlinger som ikke venter (venter_til er null eller passert). */
     fun hentAutomatiskeSoknadsbehandlingIder(limit: Int): List<RammebehandlingId>
 
-    /** Revurderinger under automatisk behandling som ikke venter (venter_til er null eller passert), eldste først. */
+    /**
+     * Revurderinger under automatisk behandling, eldste først.
+     * Automatiske revurderinger behandles med en gang, så `venter_til` filtreres ikke på.
+     */
     fun hentAutomatiskeRevurderingIder(limit: Int): List<RammebehandlingId>
 }
