@@ -26,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Yt
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.medPaddingForAndreYtelser
 import no.nav.tiltakspenger.saksbehandling.felles.loggFeil
 import no.nav.tiltakspenger.saksbehandling.felles.min
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.person.EnkelPerson
 import no.nav.tiltakspenger.saksbehandling.person.Fødselsnumre
 import no.nav.tiltakspenger.saksbehandling.person.KunneIkkeHenteFødselsnumre
@@ -47,6 +48,7 @@ class HentSaksopplysingerService(
     private val tiltakspengerArenaClient: TiltakspengerArenaClient,
     private val clock: Clock,
     private val tiltaksdeltakerRepo: TiltaksdeltakerRepo,
+    private val kontrollerIdentForUtbetaldata: (Fnr) -> Unit = Configuration::kontrollerIdentForUtbetaldata,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -241,12 +243,14 @@ class HentSaksopplysingerService(
             } else {
                 Periode(utbetaldataFraOgMed, utbetaldataTilOgMed)
             }
+        kontrollerIdentForUtbetaldata(fnr)
         val fødselsnumre = hentNåværendeOgHistoriskeFnr(fnr).getOrElse { feil ->
             val loggkontekst = lagLoggcontext(correlationId = correlationId, sakId = sakId, saksnummer = saksnummer, behandlingId = behandlingId)
             feil.loggFeil(logger, Sikkerlogg, loggkontekst)
             // TODO jah: Gjør om til left ved neste korsvei
             throw IllegalStateException("Kunne ikke hente identer fra PDL. $loggkontekst")
         }
+        fødselsnumre.alle.forEach(kontrollerIdentForUtbetaldata)
         val ytelser = sokosUtbetaldataClient.hentYtelserFraUtbetaldata(
             fødselsnumre,
             utbetaldataPeriode,

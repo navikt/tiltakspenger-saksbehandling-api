@@ -44,6 +44,7 @@ Les disse først.
   For øvrige oppslag kjøres sperren etter persontilgang og audit og før svaret bygges, og sakens fnr kontrolleres før PDL kalles.
   Sperren ligger i `dev/person/` og deles med utbetaldataruten, slik at hvert oppslag henter identene fra PDL høyst én gang.
   Produksjon og lokal kjøring har ikke sperren, og lokal registrerer oppdragstilstandsruten uten den.
+  I dev avviser også henting av saksopplysninger oppslag mot Utbetaldata med samme krav om syntetiske identer, kontrollert via `EnvironmentConfig.kontrollerIdentForUtbetaldata`.
   Utbetaldataruten `GET /sak/{saksnummer}/utbetaldata` ligger i `dev/utbetaling/infra/route/`, og bare `registrerUtviklingsruter` registrerer den.
   Maskintoken på utbetaldataruten krever klient-ID og applikasjonsrollen `hent_utbetaldata`, som bare `azure-token-generator` får i dev, og uten rollen avvises kallet i stedet for å falle tilbake på testident eller saksbehandlertilgang.
   Saksbehandler på utbetaldataruten krever en rolle i `ROLLER_MED_PERSONINNSYN` og persontilgang.

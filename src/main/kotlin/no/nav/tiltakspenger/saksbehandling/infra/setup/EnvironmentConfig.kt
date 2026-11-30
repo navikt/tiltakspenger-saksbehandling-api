@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.infra.setup
 
 import no.nav.tiltakspenger.libs.common.SaksnummerGenerator
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.saksbehandling.tilbakekreving.infra.TilbakekrevingshendelsePolicy
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import java.time.LocalDateTime
@@ -128,6 +129,9 @@ interface EnvironmentConfig {
 
     /** Google Cloud-prosjektet appens logger ligger i, og null når appen ikke logger til Google Cloud. */
     val gcpProsjektId: String?
+
+    /** Kontrollerer at en ident kan brukes ved oppslag mot Utbetaldata under henting av saksopplysninger. */
+    fun kontrollerIdentForUtbetaldata(fnr: Fnr) {}
 }
 
 data object ProdConfig : EnvironmentConfig {
