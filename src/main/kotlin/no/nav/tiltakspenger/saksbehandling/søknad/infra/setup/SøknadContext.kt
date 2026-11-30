@@ -23,7 +23,6 @@ import no.nav.tiltakspenger.saksbehandling.person.PersonKlient
 import no.nav.tiltakspenger.saksbehandling.statistikk.StatistikkService
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.SøknadApiKlient
 import no.nav.tiltakspenger.saksbehandling.søknad.infra.http.SøknadApiHttpClient
-import no.nav.tiltakspenger.saksbehandling.søknad.infra.jobb.ReverserAvbruttSøknadUtenBehandlingJobb
 import no.nav.tiltakspenger.saksbehandling.søknad.infra.jobb.SendSøknadsutfallTilSøknadApiJobb
 import no.nav.tiltakspenger.saksbehandling.søknad.infra.repo.SøknadPostgresRepo
 import no.nav.tiltakspenger.saksbehandling.søknad.service.StartBehandlingAvManueltRegistrertSøknadService
@@ -92,10 +91,6 @@ open class SøknadContext(
             søknadApiKlient = søknadApiKlient,
             clock = clock,
         )
-    }
-
-    val reverserAvbruttSøknadUtenBehandlingJobb by lazy {
-        ReverserAvbruttSøknadUtenBehandlingJobb(sessionFactory = sessionFactory as PostgresSessionFactory)
     }
 
     val delautomatiskSøknadsbehandlingJobb by lazy {
