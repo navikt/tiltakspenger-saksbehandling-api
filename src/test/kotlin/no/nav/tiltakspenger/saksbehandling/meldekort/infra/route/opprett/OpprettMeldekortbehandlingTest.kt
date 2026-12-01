@@ -38,7 +38,7 @@ class OpprettMeldekortbehandlingTest {
     }
 
     @Test
-    fun `ny meldekortbehandling verken journalfører eller sender vedtaksbrevet før saksbehandler velger det`() {
+    fun `ny meldekortbehandling journalfører vedtaksbrevet som standard, men sender det ikke`() {
         withTestApplicationContext { tac ->
             val (sak, _, _) = this.iverksettSøknadsbehandling(
                 tac,
@@ -51,7 +51,7 @@ class OpprettMeldekortbehandlingTest {
             )!!
 
             val meldekortbehandling = oppdatertSak.meldekortbehandlinger.single()
-            meldekortbehandling.skalJournalføreVedtaksbrev shouldBe false
+            meldekortbehandling.skalJournalføreVedtaksbrev shouldBe true
             meldekortbehandling.skalDistribuereVedtaksbrev shouldBe false
         }
     }

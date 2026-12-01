@@ -330,7 +330,7 @@ fun Sak.opprettManuellMeldekortbehandling(
             meldeperioder = meldeperiodebehandlinger,
             beregning = null,
         ),
-        skalJournalføreVedtaksbrev = false,
+        skalJournalføreVedtaksbrev = true,
         skalDistribuereVedtaksbrev = false,
         skalJournalføreNotat = false,
         beslutterEndringer = MeldekortbehandlingBeslutterEndringer(
