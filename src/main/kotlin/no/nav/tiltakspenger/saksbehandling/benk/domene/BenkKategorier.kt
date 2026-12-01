@@ -53,6 +53,9 @@ enum class BenkMeldekortType {
     INNSENDT_MELDEKORT,
     KORRIGERT_MELDEKORT,
 
+    /** Benken samler brukers ventende meldekort på én rad per sak, og denne typen er raden med både innsendte og korrigerte meldekort. */
+    INNSENDT_OG_KORRIGERT_MELDEKORT,
+
     /**
      * Midlertidig kategori for korrigeringer den gamle benk-regelen feilaktig regnet som behandlet.
      * Se V289, som markerer dem.

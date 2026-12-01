@@ -473,6 +473,7 @@ class BenkPostgresRepo(
                 null::timestamptz               as venter_til,
                 m.status::text                  as status,
                 'MELDEKORTBEHANDLING'::text     as type,
+                array['MELDEKORTBEHANDLING']    as typer,
                 (
                     select jsonb_agg(el ->> 'kjedeId' order by el ->> 'kjedeId')
                     from jsonb_array_elements(m.meldeperioder) el
@@ -493,15 +494,22 @@ class BenkPostgresRepo(
               and m.status in ('KLAR_TIL_BEHANDLING', 'UNDER_BEHANDLING', 'KLAR_TIL_BESLUTNING', 'UNDER_BESLUTNING')
         """
 
-        /** Meldekortene fra bruker som ingen har tatt tak i (har aldri en tildelt saksbehandler eller beslutter). */
+        /**
+         * Meldekortene fra bruker som ingen har tatt tak i (har aldri en tildelt saksbehandler eller beslutter).
+         * Benken viser én rad per sak, med alle kjedene som venter, slik at en bruker ikke fyller benken med én rad per meldeperiode.
+         * Hver kjede bidrar med siste ubehandlede innsending, og raden får id-en til den sist mottatte av dem.
+         * Har minst én kjede et meldekort til etterkontroll, får raden den typen.
+         * Ellers får raden typen kjedene har felles, eller `INNSENDT_OG_KORRIGERT_MELDEKORT` når typene er blandet.
+         * `typer` er typene raden inneholder, og er det typefilteret treffer.
+         */
         @Language("PostgreSQL")
         const val MELDEKORT_FRA_BRUKER = """
             select
                 s.id,
                 s.fnr,
                 s.saksnummer,
-                siste.mottatt,
-                siste.mottatt,
+                min(ventende.mottatt),
+                max(ventende.mottatt),
                 null::text,
                 null::text,
                 false,
@@ -510,58 +518,72 @@ class BenkPostgresRepo(
                 null::date,
                 null::timestamptz,
                 'KLAR_TIL_BEHANDLING'::text,
-                /* TODO: Fjern MELDEKORT_TIL_ETTERKONTROLL og kolonnen til_etterkontroll når alle meldekortene V289 markerte, er kontrollert. */
-                case when siste.til_etterkontroll then 'MELDEKORT_TIL_ETTERKONTROLL'::text
-                when exists (
-                    select 1 from meldekort_bruker tidligere
-                    where tidligere.sak_id = siste.sak_id
-                      and tidligere.meldeperiode_kjede_id = siste.meldeperiode_kjede_id
-                      and tidligere.id != siste.id
-                ) then 'KORRIGERT_MELDEKORT'::text else 'INNSENDT_MELDEKORT'::text end,
-                jsonb_build_array(mp.kjede_id),
+                case when bool_or(ventende.type = 'MELDEKORT_TIL_ETTERKONTROLL') then 'MELDEKORT_TIL_ETTERKONTROLL'::text
+                when count(distinct ventende.type) > 1 then 'INNSENDT_OG_KORRIGERT_MELDEKORT'::text
+                else min(ventende.type) end,
+                array_agg(distinct ventende.type),
+                jsonb_agg(mp.kjede_id order by mp.kjede_id),
                 null::int,
-                siste.prioritering_begrunnelse,
-                siste.id
+                (array_agg(ventende.prioritering_begrunnelse order by ventende.mottatt desc)
+                    filter (where ventende.prioritering_begrunnelse is not null))[1],
+                (array_agg(ventende.id order by ventende.mottatt desc, ventende.id desc))[1]
             from (
+                select
+                    siste.id,
+                    siste.sak_id,
+                    siste.meldeperiode_id,
+                    siste.mottatt,
+                    siste.prioritering_begrunnelse,
+                    /* TODO: Fjern MELDEKORT_TIL_ETTERKONTROLL og kolonnen til_etterkontroll når alle meldekortene V289 markerte, er kontrollert. */
+                    case when siste.til_etterkontroll then 'MELDEKORT_TIL_ETTERKONTROLL'::text
+                    when exists (
+                        select 1 from meldekort_bruker tidligere
+                        where tidligere.sak_id = siste.sak_id
+                          and tidligere.meldeperiode_kjede_id = siste.meldeperiode_kjede_id
+                          and tidligere.id != siste.id
+                    ) then 'KORRIGERT_MELDEKORT'::text else 'INNSENDT_MELDEKORT'::text end as type
+                from (
+                    /*
+                     * Siste ubehandlede innsending per kjede.
+                     * Er en nyere innsending behandlet, fanges det av den første not exists-sjekken under.
+                     * Filteret på behandling_id ligger her, og ikke etter distinct on, slik at idx_meldekort_bruker_ubehandlet_kjede_mottatt kan brukes.
+                     * Den indeksen inneholder bare ubehandlede meldekort, og vokser derfor ikke med historikken.
+                     */
+                    select distinct on (sak_id, meldeperiode_kjede_id)
+                        id, sak_id, meldeperiode_id, meldeperiode_kjede_id, mottatt, prioritering_begrunnelse, til_etterkontroll
+                    from meldekort_bruker
+                    where behandling_id is null and behandles_automatisk = false
+                    order by sak_id, meldeperiode_kjede_id, mottatt desc
+                ) siste
                 /*
-                 * Siste ubehandlede innsending per kjede.
-                 * Er en nyere innsending behandlet, fanges det av den første not exists-sjekken under.
-                 * Filteret på behandling_id ligger her, og ikke etter distinct on, slik at idx_meldekort_bruker_ubehandlet_kjede_mottatt kan brukes.
-                 * Den indeksen inneholder bare ubehandlede meldekort, og vokser derfor ikke med historikken.
+                 * Samme regel som venterPåBehandling i domenet.
+                 * Meldekortet venter så lenge ingen iverksatt eller avbrutt behandling har behandlet det (behandling_id), ingen nyere innsending for kjeden er behandlet, og den åpne behandlingen av kjeden ikke er knyttet til det.
+                 * Statusfilteret er logisk overflødig, siden et meldekort som er knyttet til en avsluttet behandling, har behandling_id.
+                 * Det står likevel, fordi det lar planleggeren bruke idx_meldekortbehandling_benk_apen i stedet for å lese meldeperiodene til alle behandlingene i saken.
+                 * sak_id-betingelsene er bærende: kjedeId er bare datointervallet, og er ikke unik på tvers av saker.
                  */
-                select distinct on (sak_id, meldeperiode_kjede_id)
-                    id, sak_id, meldeperiode_id, meldeperiode_kjede_id, mottatt, prioritering_begrunnelse, til_etterkontroll
-                from meldekort_bruker
-                where behandling_id is null and behandles_automatisk = false
-                order by sak_id, meldeperiode_kjede_id, mottatt desc
-            ) siste
-                join sak s on s.id = siste.sak_id
-                join meldeperiode mp on mp.id = siste.meldeperiode_id
-            /*
-             * Samme regel som venterPåBehandling i domenet.
-             * Meldekortet venter så lenge ingen iverksatt eller avbrutt behandling har behandlet det (behandling_id), ingen nyere innsending for kjeden er behandlet, og den åpne behandlingen av kjeden ikke er knyttet til det.
-             * Statusfilteret er logisk overflødig, siden et meldekort som er knyttet til en avsluttet behandling, har behandling_id.
-             * Det står likevel, fordi det lar planleggeren bruke idx_meldekortbehandling_benk_apen i stedet for å lese meldeperiodene til alle behandlingene i saken.
-             * sak_id-betingelsene er bærende: kjedeId er bare datointervallet, og er ikke unik på tvers av saker.
-             */
-            where not exists (
-                select 1
-                from meldekort_bruker nyere
-                where nyere.sak_id = siste.sak_id
-                  and nyere.meldeperiode_kjede_id = siste.meldeperiode_kjede_id
-                  and nyere.mottatt > siste.mottatt
-                  and nyere.behandling_id is not null
-            )
-            and not exists (
-                select 1
-                from meldekortbehandling mb
-                where mb.sak_id = siste.sak_id
-                  and mb.avbrutt is null
-                  and mb.status in ('KLAR_TIL_BEHANDLING', 'UNDER_BEHANDLING', 'KLAR_TIL_BESLUTNING', 'UNDER_BESLUTNING')
-                  and mb.meldeperioder @> jsonb_build_array(
-                      jsonb_build_object('kjedeId', siste.meldeperiode_kjede_id, 'brukersMeldekortIder', jsonb_build_array(siste.id))
-                  )
-            )
+                where not exists (
+                    select 1
+                    from meldekort_bruker nyere
+                    where nyere.sak_id = siste.sak_id
+                      and nyere.meldeperiode_kjede_id = siste.meldeperiode_kjede_id
+                      and nyere.mottatt > siste.mottatt
+                      and nyere.behandling_id is not null
+                )
+                and not exists (
+                    select 1
+                    from meldekortbehandling mb
+                    where mb.sak_id = siste.sak_id
+                      and mb.avbrutt is null
+                      and mb.status in ('KLAR_TIL_BEHANDLING', 'UNDER_BEHANDLING', 'KLAR_TIL_BESLUTNING', 'UNDER_BESLUTNING')
+                      and mb.meldeperioder @> jsonb_build_array(
+                          jsonb_build_object('kjedeId', siste.meldeperiode_kjede_id, 'brukersMeldekortIder', jsonb_build_array(siste.id))
+                      )
+                )
+            ) ventende
+                join sak s on s.id = ventende.sak_id
+                join meldeperiode mp on mp.id = ventende.meldeperiode_id
+            group by s.id
         """
 
         /** Meldekortfanen samler meldekortbehandlingene og meldekortene fra bruker. */
@@ -775,9 +797,13 @@ class BenkPostgresRepo(
             and $VENTER_PÅ_ANNEN_SAKSBEHANDLER_FILTER
         """
 
+        /**
+         * Typefilteret treffer rader som inneholder typen.
+         * En rad med både innsendte og korrigerte meldekort treffes altså av begge filtrene.
+         */
         const val MELDEKORT_FILTER = """
             (:status::text is null or status = :status::text)
-            and (:type::text is null or type = :type::text)
+            and (:type::text is null or :type::text = any(typer))
             and $SAKSBEHANDLER_FILTER
             and $PÅ_VENT_FILTER
             and $PERSON_FILTER

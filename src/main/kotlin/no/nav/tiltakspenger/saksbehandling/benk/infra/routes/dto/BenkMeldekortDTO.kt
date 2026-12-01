@@ -14,6 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.saksbehandler.tilDTO
 /**
  * Filterverdien for meldekorttypen i meldekortfanen.
  * Til forskjell fra [BenkBehandlingstypeDTO], som er radens typeunion ut, er dette bare typene fanen kan filtrere på.
+ * Filteret treffer rader som inneholder typen, så en rad med både innsendte og korrigerte meldekort trenger ingen egen filterverdi.
  */
 enum class BenkMeldekortTypeDTO {
     MELDEKORTBEHANDLING,
@@ -73,6 +74,7 @@ private fun BenkMeldekortType.toDTO(): BenkBehandlingstypeDTO = when (this) {
     BenkMeldekortType.MELDEKORTBEHANDLING -> BenkBehandlingstypeDTO.MELDEKORTBEHANDLING
     BenkMeldekortType.INNSENDT_MELDEKORT -> BenkBehandlingstypeDTO.INNSENDT_MELDEKORT
     BenkMeldekortType.KORRIGERT_MELDEKORT -> BenkBehandlingstypeDTO.KORRIGERT_MELDEKORT
+    BenkMeldekortType.INNSENDT_OG_KORRIGERT_MELDEKORT -> BenkBehandlingstypeDTO.INNSENDT_OG_KORRIGERT_MELDEKORT
     BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL -> BenkBehandlingstypeDTO.MELDEKORT_TIL_ETTERKONTROLL
 }
 

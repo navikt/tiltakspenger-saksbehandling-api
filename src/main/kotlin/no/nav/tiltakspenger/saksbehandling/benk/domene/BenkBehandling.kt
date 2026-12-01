@@ -82,13 +82,17 @@ data class BenkRevurdering(
 
 data class BenkMeldekort(
     override val felles: BenkBehandlingsfelles,
-    /** Både meldekortbehandlinger og brukers meldekort har [MeldekortId] — brukers meldekort får id-en sin fra meldekort-api. */
+    /**
+     * Både meldekortbehandlinger og brukers meldekort har [MeldekortId] — brukers meldekort får id-en sin fra meldekort-api.
+     * Brukers meldekort samles på én rad per sak, og raden har id-en til det sist mottatte.
+     */
     val id: MeldekortId,
     val status: BenkBehandlingsstatus,
     val type: BenkMeldekortType,
     /**
      * Kjedene raden dekker, i kronologisk rekkefølge.
-     * Én for innsendte og korrigerte meldekort, én eller flere for meldekortbehandlinger.
+     * For brukers meldekort er det alle kjedene i saken med meldekort som venter på behandling.
+     * For meldekortbehandlinger er det kjedene behandlingen dekker.
      */
     val meldeperioder: List<Periode>,
     /** Beregnet beløp for meldekortbehandlinger som er beregnet, ellers null. */
