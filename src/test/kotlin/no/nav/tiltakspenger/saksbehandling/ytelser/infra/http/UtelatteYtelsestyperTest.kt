@@ -5,21 +5,17 @@ import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContainAnyOf
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.henteteYtelsestyper
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.tilYtelsetype
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.utelatteYtelsestyper
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetal
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tilYtelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper
 import org.junit.jupiter.api.Test
 
 class UtelatteYtelsestyperTest {
-    private val typerSomHentes = henteteYtelsestyper
-
-    /** Aktivitetspenger hentes fra ung-sak, fordi sokos-utbetaldata ikke har typen.
-     *  TODO: osjohans - midlertidlig fiks, retter opp i en senere PR*/
-    private val typerFraAndreKilder = setOf(Ytelsetype.AKTIVITETSPENGER)
+    private val typerSomHentes = setOf(henteteYtelsestyperSokosUtbetal + hentYtelsestyperUngSak)
 
     @Test
     fun `alle typene har en tekst fra sokos-utbetaldata eller kommer fra en annen kilde, så en ny type ikke glemmes`() {
-        typerSomHentes.map { it.tilYtelsetype() }.toSet() shouldBe Ytelsetype.entries.toSet() - typerFraAndreKilder
+        typerSomHentes.map { it.tilYtelsetype() }.toSet() shouldBe Ytelsetype.entries.toSet()
     }
 
     @Test

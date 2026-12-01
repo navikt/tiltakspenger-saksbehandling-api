@@ -6,6 +6,7 @@ import no.nav.tiltakspenger.libs.dato.september
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.SokosUtbetalingResponse
 
 /**
  * Eksempelsvar fra sokos-utbetaldata, bygget fra den offisielle spec-en og konsumentenes fixturer.

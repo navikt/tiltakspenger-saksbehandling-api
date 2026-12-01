@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response
+package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response
 
 /**
  * Kjente ytelsestyper fra sokos-utbetaldata som saksbehandlingen ikke henter, skrevet slik tjenesten sender dem.

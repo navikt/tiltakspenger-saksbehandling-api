@@ -25,11 +25,11 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.YtelserMedMetadata
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.request.SokosHentUtbetalingsinformasjonRequest
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.SokosUtbetalingResponse
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.tellUkjenteYtelsestyper
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.tilYtelsetype
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.utelatteYtelsestyper
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.request.SokosHentUtbetalingsinformasjonRequest
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.SokosUtbetalingResponse
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tellUkjenteYtelsestyper
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tilYtelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper
 import java.net.URI
 import java.time.Clock
 import java.time.LocalDate

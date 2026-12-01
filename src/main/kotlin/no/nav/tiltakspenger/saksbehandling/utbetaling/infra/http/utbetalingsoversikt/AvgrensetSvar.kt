@@ -7,8 +7,8 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktavgrensning
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktgrunnlag
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.sha256
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.erUkjentYtelsestype
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.tilYtelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.erUkjentYtelsestype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tilYtelsetype
 
 /** Svaret slik det lagres og mappes, og tallene på det som ble tatt bort. */
 data class AvgrensetSvar(

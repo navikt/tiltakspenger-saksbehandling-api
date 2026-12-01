@@ -26,6 +26,9 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktgrunnlag
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktsvar
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetal
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tellUkjenteYtelsestyper
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.tellUkjenteYtelsestyper
 import java.net.URI
 import java.time.Clock
@@ -56,6 +59,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Kalleren må derfor holde seg innenfor åpningstidene og stoppe ved første feil som rammer alle saker.
  *
+ * Ytelsestyper vi ikke kjenner, telles med [tellUkjenteYtelsestyper] ved vellykket oppslag, så vi ser hvilke typer som mangler i [henteteYtelsestyperSokosUtbetal] eller [utelatteYtelsestyper].
  * Ytelsestyper vi ikke kjenner, telles med [tellUkjenteYtelsestyper] ved vellykket oppslag, så vi ser hvilke typer som mangler i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.henteteYtelsestyper] eller [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.utelatteYtelsestyper].
  */
 class UtbetalingsoversiktHttpKlient(
