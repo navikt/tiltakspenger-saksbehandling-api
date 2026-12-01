@@ -59,6 +59,7 @@ class BenkGyldigeKommandoerTest {
                             id = RammebehandlingId.random(),
                             status = status,
                             resultat = BenkRevurderingResultat.STANS,
+                            vedtaksperiode = null,
                             prioritering = null,
                         ).finnGyldigeKommandoer(leserolle) shouldBe emptyList()
                         meldekort(status, felles).finnGyldigeKommandoer(leserolle) shouldBe emptyList()
@@ -90,6 +91,7 @@ class BenkGyldigeKommandoerTest {
                             id = RammebehandlingId.random(),
                             status = status,
                             resultat = BenkRevurderingResultat.STANS,
+                            vedtaksperiode = null,
                             prioritering = null,
                         ).finnGyldigeKommandoer(innlogget) shouldNotContain Avbryt
                         meldekort(status, felles).finnGyldigeKommandoer(innlogget) shouldNotContain Avbryt
@@ -125,6 +127,7 @@ class BenkGyldigeKommandoerTest {
         søknadstype = BenkSøknadstype.DIGITAL,
         kravtidspunkt = felles.startet,
         resultat = BenkSøknadsbehandlingResultat.IKKE_VALGT,
+        vedtaksperiode = null,
         prioritering = null,
     )
 
@@ -293,6 +296,7 @@ class BenkGyldigeKommandoerTest {
                 id = RammebehandlingId.random(),
                 status = BenkBehandlingsstatus.KLAR_TIL_BESLUTNING,
                 resultat = BenkRevurderingResultat.STANS,
+                vedtaksperiode = null,
                 prioritering = null,
             )
 

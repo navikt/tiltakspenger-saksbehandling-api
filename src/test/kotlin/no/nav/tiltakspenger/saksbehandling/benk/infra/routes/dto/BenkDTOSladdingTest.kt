@@ -94,6 +94,20 @@ class BenkDTOSladdingTest {
     }
 
     @Test
+    fun `vedtaksperioden er ikke identifiserende og forblir uendret`() {
+        fun BenkResponsMedTilgangDTO.vedtaksperioder() = oversikt.behandlinger.mapNotNull {
+            when (it) {
+                is BenkSøknadsbehandlingDTO -> it.vedtaksperiode
+                is BenkRevurderingDTO -> it.vedtaksperiode
+                is BenkMeldekortDTO, is BenkKlagebehandlingDTO, is BenkTilbakekrevingDTO -> null
+            }
+        }
+        benkResponsDTO().sladdet().vedtaksperioder() shouldBe List(2) {
+            PeriodeDTO(1.januar(2025).toString(), 31.januar(2025).toString())
+        }
+    }
+
+    @Test
     fun `ventebegrunnelse som mangler sladdes på linje med de andre`() {
         val utenVentebegrunnelse = benkResponsDTO().let { respons ->
             respons.copy(
@@ -176,6 +190,7 @@ class BenkDTOSladdingTest {
                     personmarkører = personmarkørerDTO(),
                     status = BenkBehandlingsstatusDTO.UNDER_BEHANDLING,
                     resultat = BenkRevurderingResultatDTO.STANS,
+                    vedtaksperiode = PeriodeDTO(1.januar(2025).toString(), 31.januar(2025).toString()),
                     prioritering = prioriteringDTO(),
                     gyldigeKommandoer = gyldigeKommandoer,
                 ),
@@ -273,6 +288,7 @@ class BenkDTOSladdingTest {
         søknadstype = BenkSøknadstypeDTO.DIGITAL,
         kravtidspunkt = 1.januarDateTime(2025).toString(),
         resultat = BenkSøknadsbehandlingResultatDTO.IKKE_VALGT,
+        vedtaksperiode = PeriodeDTO(1.januar(2025).toString(), 31.januar(2025).toString()),
         prioritering = prioriteringDTO(),
         gyldigeKommandoer = gyldigeKommandoer,
     )

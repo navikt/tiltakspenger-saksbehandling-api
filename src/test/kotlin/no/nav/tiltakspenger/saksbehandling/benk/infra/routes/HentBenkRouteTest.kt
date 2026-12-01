@@ -101,6 +101,7 @@ class HentBenkRouteTest {
                         "søknadstype": "DIGITAL",
                         "kravtidspunkt": "${søknad.mottatt}",
                         "resultat": "IKKE_VALGT",
+                        "vedtaksperiode": null,
                         "prioritering": null,
                         "gyldigeKommandoer": ["TildelSaksbehandler"]
                       }

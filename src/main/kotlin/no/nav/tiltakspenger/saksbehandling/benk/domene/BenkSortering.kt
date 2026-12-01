@@ -38,6 +38,7 @@ enum class BenkSøknaderKolonne(override val verdi: String) : BenkSorteringKolon
     SAKSBEHANDLER("saksbehandler"),
     BESLUTTER("beslutter"),
     VENTESTATUS_FRIST("ventestatus_frist"),
+    VEDTAKSPERIODE("vedtaksperiode"),
     ;
 
     companion object {
@@ -55,6 +56,7 @@ enum class BenkRevurderingerKolonne(override val verdi: String) : BenkSorteringK
     SAKSBEHANDLER("saksbehandler"),
     BESLUTTER("beslutter"),
     VENTESTATUS_FRIST("ventestatus_frist"),
+    VEDTAKSPERIODE("vedtaksperiode"),
     ;
 
     companion object {

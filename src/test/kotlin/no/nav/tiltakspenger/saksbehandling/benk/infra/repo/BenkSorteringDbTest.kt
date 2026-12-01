@@ -27,6 +27,7 @@ class BenkSorteringDbTest {
             BenkSøknaderKolonne.SAKSBEHANDLER to "saksbehandler",
             BenkSøknaderKolonne.BESLUTTER to "beslutter",
             BenkSøknaderKolonne.VENTESTATUS_FRIST to "vente_dato",
+            BenkSøknaderKolonne.VEDTAKSPERIODE to "vedtaksperiode",
         )
     }
 
@@ -41,6 +42,7 @@ class BenkSorteringDbTest {
             BenkRevurderingerKolonne.SAKSBEHANDLER to "saksbehandler",
             BenkRevurderingerKolonne.BESLUTTER to "beslutter",
             BenkRevurderingerKolonne.VENTESTATUS_FRIST to "vente_dato",
+            BenkRevurderingerKolonne.VEDTAKSPERIODE to "vedtaksperiode",
         )
     }
 

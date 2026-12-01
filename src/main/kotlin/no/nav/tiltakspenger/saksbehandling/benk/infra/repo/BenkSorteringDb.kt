@@ -17,25 +17,46 @@ import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkTilbakekrevingKolonne
 
 fun BenkSøknaderKolonne.toDbString(): String = when (this) {
     BenkSøknaderKolonne.FNR -> "fnr"
+
     BenkSøknaderKolonne.SØKNADSTYPE -> "søknadstype"
+
     BenkSøknaderKolonne.STATUS -> "status"
+
     BenkSøknaderKolonne.KRAVTIDSPUNKT -> "kravtidspunkt"
+
     BenkSøknaderKolonne.RESULTAT -> "resultat"
+
     BenkSøknaderKolonne.SIST_ENDRET -> "sist_endret"
+
     BenkSøknaderKolonne.SAKSBEHANDLER -> "saksbehandler"
+
     BenkSøknaderKolonne.BESLUTTER -> "beslutter"
+
     BenkSøknaderKolonne.VENTESTATUS_FRIST -> "vente_dato"
+
+    // Composit-typen periode sammenlignes feltvis, altså fra_og_med først og deretter til_og_med.
+    BenkSøknaderKolonne.VEDTAKSPERIODE -> "vedtaksperiode"
 }
 
 fun BenkRevurderingerKolonne.toDbString(): String = when (this) {
     BenkRevurderingerKolonne.FNR -> "fnr"
+
     BenkRevurderingerKolonne.RESULTAT -> "resultat"
+
     BenkRevurderingerKolonne.STATUS -> "status"
+
     BenkRevurderingerKolonne.STARTET -> "startet"
+
     BenkRevurderingerKolonne.SIST_ENDRET -> "sist_endret"
+
     BenkRevurderingerKolonne.SAKSBEHANDLER -> "saksbehandler"
+
     BenkRevurderingerKolonne.BESLUTTER -> "beslutter"
+
     BenkRevurderingerKolonne.VENTESTATUS_FRIST -> "vente_dato"
+
+    // Composit-typen periode sammenlignes feltvis, altså fra_og_med først og deretter til_og_med.
+    BenkRevurderingerKolonne.VEDTAKSPERIODE -> "vedtaksperiode"
 }
 
 fun BenkMeldekortKolonne.toDbString(): String = when (this) {

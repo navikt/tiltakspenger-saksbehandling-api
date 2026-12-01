@@ -50,6 +50,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkVentestatus
 import no.nav.tiltakspenger.saksbehandling.benk.domene.HentBenkKommando
 import no.nav.tiltakspenger.saksbehandling.benk.domene.HentMineKommando
 import no.nav.tiltakspenger.saksbehandling.infra.repo.dto.periode
+import no.nav.tiltakspenger.saksbehandling.infra.repo.dto.periodeOrNull
 import no.nav.tiltakspenger.saksbehandling.klage.domene.KlagebehandlingId
 import no.nav.tiltakspenger.saksbehandling.tilbakekreving.domene.TilbakekrevingId
 import org.intellij.lang.annotations.Language
@@ -410,6 +411,7 @@ class BenkPostgresRepo(
                 sø.soknadstype::text        as søknadstype,
                 sø.mottatt                as kravtidspunkt,
                 b.resultat                  as resultat,
+                b.vedtaksperiode            as vedtaksperiode,
                 b.prioritering_begrunnelse  as prioritering_begrunnelse,
                 b.id                        as id
             from behandling b
@@ -439,6 +441,7 @@ class BenkPostgresRepo(
                 $RAMMEBEHANDLING_VENTE_DATO as vente_dato,
                 b.status::text              as status,
                 b.resultat::text            as resultat,
+                b.vedtaksperiode            as vedtaksperiode,
                 b.prioritering_begrunnelse  as prioritering_begrunnelse,
                 b.id                        as id
             from behandling b
@@ -869,6 +872,7 @@ private fun Row.tilSøknadsbehandling(): BenkSøknadsbehandling = BenkSøknadsbe
     søknadstype = enum("søknadstype", BenkSøknadstype.entries),
     kravtidspunkt = localDateTime("kravtidspunkt"),
     resultat = enum("resultat", BenkSøknadsbehandlingResultat.entries),
+    vedtaksperiode = periodeOrNull("vedtaksperiode"),
     prioritering = tilPrioritering(),
 )
 
@@ -877,6 +881,7 @@ private fun Row.tilRevurdering(): BenkRevurdering = BenkRevurdering(
     id = RammebehandlingId.fromString(string("id")),
     status = tilBehandlingsstatus(),
     resultat = enumOrNull("resultat", BenkRevurderingResultat.entries),
+    vedtaksperiode = periodeOrNull("vedtaksperiode"),
     prioritering = tilPrioritering(),
 )
 

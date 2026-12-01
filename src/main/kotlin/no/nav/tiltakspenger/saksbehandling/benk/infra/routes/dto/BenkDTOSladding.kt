@@ -10,7 +10,7 @@ import no.nav.tiltakspenger.saksbehandling.infra.route.skalSladdeFor
  * Hver rad i benken bærer fødselsnummeret til personen saken gjelder, og ventestatusen bærer saksbehandlers begrunnelse.
  * Begrunnelsen for en prioritering er også fritekst og sladdes, men det at raden er prioritert beholdes.
  * sakId og saksnummer sladdes også, så raden ikke kan kobles til en sak.
- * Antallene, statusene, beløpene og identene i benken er ikke identifiserende og beholdes.
+ * Antallene, statusene, beløpene, periodene og identene i benken er ikke identifiserende og beholdes.
  *
  * Rader saksbehandleren ikke har persontilgang til, sladdes allerede i `BenkRad.toDTO`.
  * Sladdingen her kommer i tillegg, og gjelder rollene som ikke skal se personopplysninger i det hele tatt.

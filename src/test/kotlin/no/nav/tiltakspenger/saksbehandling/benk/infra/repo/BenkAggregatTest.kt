@@ -17,6 +17,7 @@ import no.nav.tiltakspenger.libs.dato.februar
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.juni
 import no.nav.tiltakspenger.libs.dato.mai
+import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.meldekort.BrukerutfyltMeldekortDTO
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
@@ -248,6 +249,7 @@ class BenkAggregatTest {
             rad.søknadstype shouldBe BenkSøknadstype.DIGITAL
             rad.kravtidspunkt shouldBe søknad.mottatt
             rad.resultat shouldBe BenkSøknadsbehandlingResultat.INNVILGELSE
+            rad.vedtaksperiode shouldBe underBehandling.vedtaksperiode.shouldNotBeNull()
             // Kommandoene på raden er de samme reglene som på selve behandlingen — dette pinner speilingen.
             rad.finnGyldigeKommandoer(ObjectMother.saksbehandler()) shouldBe
                 underBehandling.finnGyldigeKommandoer(ObjectMother.saksbehandler()) - SaksbehandlerBehandlingKommando.Avbryt
@@ -676,6 +678,44 @@ class BenkAggregatTest {
         }
     }
 
+    /**
+     * En søknadsbehandling der saksbehandler ikke har valgt vedtaksperiode ennå, har ingen vedtaksperiode.
+     * Den skal ligge nederst uansett retning, på linje med de andre kolonnene.
+     */
+    @Test
+    @IsolatedDatabaseTest
+    fun `søknadsfanen viser og sorterer på vedtaksperiode, med rader uten vedtaksperiode sist uansett retning`() {
+        withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
+            val tidligPeriode = 1.januar(2025) til 31.mars(2025)
+            val senPeriode = 1.april(2025) til 30.juni(2025)
+            val (sakSen) = opprettSøknadsbehandlingUnderBehandlingMedInnvilgelse(
+                tac = tac,
+                innvilgelsesperioder = ObjectMother.innvilgelsesperioder(senPeriode),
+            )
+            val (sakTidlig) = opprettSøknadsbehandlingUnderBehandlingMedInnvilgelse(
+                tac = tac,
+                innvilgelsesperioder = ObjectMother.innvilgelsesperioder(tidligPeriode),
+            )
+            val (sakUten) = opprettSøknadsbehandlingKlarTilBehandling(tac = tac)
+            val repo = tac.benkContext.benkRepo
+
+            fun sorterteRader(retning: BenkSorteringRetning) =
+                repo.hentSøknader(søknaderCommand(kolonne = BenkSøknaderKolonne.VEDTAKSPERIODE, retning = retning))
+                    .behandlinger.map { it.felles.sakId to it.vedtaksperiode }
+
+            sorterteRader(BenkSorteringRetning.ASC) shouldBe listOf(
+                sakTidlig.id to tidligPeriode,
+                sakSen.id to senPeriode,
+                sakUten.id to null,
+            )
+            sorterteRader(BenkSorteringRetning.DESC) shouldBe listOf(
+                sakSen.id to senPeriode,
+                sakTidlig.id to tidligPeriode,
+                sakUten.id to null,
+            )
+        }
+    }
+
     @Test
     @IsolatedDatabaseTest
     fun `revurderingsfanen viser åpne revurderinger`() {
@@ -693,6 +733,8 @@ class BenkAggregatTest {
                 it.id shouldBe revurdering.id
                 it.status shouldBe BenkBehandlingsstatus.UNDER_BEHANDLING
                 it.resultat shouldBe BenkRevurderingResultat.STANS
+                it.vedtaksperiode shouldBe tac.sakContext.sakRepo.hentForSakId(sak.id)!!
+                    .hentRammebehandling(revurdering.id)!!.vedtaksperiode.shouldNotBeNull()
                 it.finnGyldigeKommandoer(ObjectMother.saksbehandler()) shouldBe
                     revurdering.finnGyldigeKommandoer(ObjectMother.saksbehandler()) - SaksbehandlerBehandlingKommando.KonverterRevurdering - SaksbehandlerBehandlingKommando.Avbryt
             }

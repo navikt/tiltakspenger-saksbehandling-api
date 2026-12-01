@@ -67,7 +67,7 @@ data class BenkSøknadsbehandling(
     val søknadstype: BenkSøknadstype,
     val kravtidspunkt: LocalDateTime,
     val resultat: BenkSøknadsbehandlingResultat,
-    /** null når behandlingen ikke er prioritert. */
+    val vedtaksperiode: Periode?,
     val prioritering: BenkPrioritering?,
 ) : BenkBehandling
 
@@ -76,7 +76,7 @@ data class BenkRevurdering(
     val id: RammebehandlingId,
     val status: BenkBehandlingsstatus,
     val resultat: BenkRevurderingResultat?,
-    /** null når behandlingen ikke er prioritert. */
+    val vedtaksperiode: Periode?,
     val prioritering: BenkPrioritering?,
 ) : BenkBehandling
 
