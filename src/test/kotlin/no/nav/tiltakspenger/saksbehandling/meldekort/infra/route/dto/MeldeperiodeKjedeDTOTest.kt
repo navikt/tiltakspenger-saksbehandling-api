@@ -14,7 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.Prioriteri
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.infra.route.SladdetVerdi
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_GODKJENT_FRAVÆR_DAGER
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettOmgjøringInnvilgelse
@@ -326,8 +326,7 @@ class MeldeperiodeKjedeDTOTest {
             utfylt.keys
                 .filter { utfylt.getValue(it) != BrukerutfyltMeldekortDTO.Status.IKKE_BESVART }
                 .sorted()
-                .windowed(MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER + 1)
-                .first { vindu -> vindu.zipWithNext().all { (a, b) -> b == a.plusDays(1) } }
+                .take(MAKS_GODKJENT_FRAVÆR_DAGER + 1)
                 .toSet()
         } else {
             emptySet()

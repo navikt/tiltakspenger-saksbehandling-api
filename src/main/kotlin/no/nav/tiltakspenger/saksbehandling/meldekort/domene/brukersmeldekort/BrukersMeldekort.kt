@@ -92,10 +92,10 @@ data class BrukersMeldekort(
 
     companion object {
         /**
-         *  Maks antall dager med sammenhengende godkjent fravær for automatisk behandling.
-         *  Dersom antallet er høyere, skal meldekortet sendes til manuell behandling for kontroll.
-         *  */
-        const val MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER = 2
+         * Maks antall dager med godkjent fravær i meldekortet for automatisk behandling, uavhengig av om dagene er sammenhengende.
+         * Dersom antallet er høyere, skal meldekortet sendes til manuell behandling for kontroll.
+         */
+        const val MAKS_GODKJENT_FRAVÆR_DAGER = 2
     }
 
     /** Kalles når [meldekortbehandlingId] iverksettes eller avbrytes. */
@@ -110,14 +110,8 @@ data class BrukersMeldekort(
         return dager.any { it.dato.erHelg() && it.harRegistrert() }
     }
 
-    fun harForMangeDagerSammenhengendeGodkjentFravær(): Boolean {
-        return dager
-            .windowed(MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER + 1)
-            .any { forMangeDager ->
-                forMangeDager.all {
-                    it.status.erGodkjentFravær()
-                }
-            }
+    fun harForMangeDagerGodkjentFravær(): Boolean {
+        return dager.count { it.status.erGodkjentFravær() } > MAKS_GODKJENT_FRAVÆR_DAGER
     }
 
     fun tilUtfyltMeldeperiode(): UtfyltMeldeperiode {

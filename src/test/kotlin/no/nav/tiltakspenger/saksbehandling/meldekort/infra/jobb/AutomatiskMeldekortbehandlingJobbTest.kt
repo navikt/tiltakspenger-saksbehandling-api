@@ -30,7 +30,7 @@ import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndP
 import no.nav.tiltakspenger.saksbehandling.felles.Forsøkshistorikk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.BrukersMeldekortDag
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_GODKJENT_FRAVÆR_DAGER
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.InnmeldtStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatisk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
@@ -97,7 +97,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
             // Team Sak vil bare ha de manuelle meldekortbehandlingene i saksstatistikken.
             tac.sessionFactory.hentSaksstatistikk(sak.id).none { it.behandlingType == StatistikkBehandlingType.MELDEKORT } shouldBe true
 
-            // En annen sak der bruker melder tre sammenhengende dager med godkjent fravær.
+            // En annen sak der bruker melder tre dager med godkjent fravær.
             // Jobben avviser meldekortet og skriver statusen tilbake på raden — grunnsettet for `oppdaterAutomatiskBehandletStatus`.
             val (sakMedForMyeFravær) = iverksettSøknadsbehandling(tac = tac)
             val meldeperiode = sakMedForMyeFravær.meldeperiodeKjeder.first().hentSisteMeldeperiode()
@@ -108,8 +108,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
             val fraværsdager = utfylt.keys
                 .filter { utfylt.getValue(it) != BrukerutfyltMeldekortDTO.Status.IKKE_BESVART }
                 .sorted()
-                .windowed(MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER + 1)
-                .first { vindu -> vindu.zipWithNext().all { (a, b) -> b == a.plusDays(1) } }
+                .take(MAKS_GODKJENT_FRAVÆR_DAGER + 1)
                 .toSet()
             val dagerMedFravær = utfylt.mapValues { (dato, status) ->
                 if (dato in fraværsdager) BrukerutfyltMeldekortDTO.Status.FRAVÆR_GODKJENT_AV_NAV else status
@@ -925,7 +924,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
     }
 
     @Test
-    fun `skal ikke behandle automatisk ved for mange sammenhengende dager godkjent fravær`() {
+    fun `skal ikke behandle automatisk ved for mange dager godkjent fravær, selv om de ikke er sammenhengende`() {
         runTest {
             withTestApplicationContext(clock = clock) { tac ->
                 val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
@@ -954,15 +953,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
                     behandlesAutomatisk = true,
                     sakId = sak.id,
                     meldeperiode = meldeperiodeMedHelg,
-                    dager = meldeperiodeMedHelg.girRett.entries.chunked(MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER + 1)
-                        .flatMapIndexed { index, dager ->
-                            dager.map {
-                                BrukersMeldekort.BrukersMeldekortDag(
-                                    status = if (index % 2 == 0) InnmeldtStatus.FRAVÆR_STERKE_VELFERDSGRUNNER_ELLER_JOBBINTERVJU else InnmeldtStatus.IKKE_BESVART,
-                                    dato = it.key,
-                                )
-                            }
-                        },
+                    dager = meldeperiodeMedHelg.dagerMedFraværAnnenhverDag(antallFraværsdager = MAKS_GODKJENT_FRAVÆR_DAGER + 1),
                 )
 
                 brukersMeldekortRepo.lagre(brukersMeldekort)
@@ -978,7 +969,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
     }
 
     @Test
-    fun `skal behandle automatisk ved akseptabelt antall sammenhengende dager godkjent fravær`() {
+    fun `skal behandle automatisk ved akseptabelt antall dager godkjent fravær`() {
         runTest {
             withTestApplicationContext(clock = clock) { tac ->
                 val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
@@ -1007,15 +998,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
                     behandlesAutomatisk = true,
                     sakId = sak.id,
                     meldeperiode = meldeperiodeMedHelg,
-                    dager = meldeperiodeMedHelg.girRett.entries.chunked(MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER)
-                        .flatMapIndexed { index, dager ->
-                            dager.map {
-                                BrukersMeldekort.BrukersMeldekortDag(
-                                    status = if (index % 2 == 0) InnmeldtStatus.FRAVÆR_STERKE_VELFERDSGRUNNER_ELLER_JOBBINTERVJU else InnmeldtStatus.IKKE_BESVART,
-                                    dato = it.key,
-                                )
-                            }
-                        },
+                    dager = meldeperiodeMedHelg.dagerMedFraværAnnenhverDag(antallFraværsdager = MAKS_GODKJENT_FRAVÆR_DAGER),
                 )
 
                 brukersMeldekortRepo.lagre(brukersMeldekort)
@@ -2262,5 +2245,17 @@ class AutomatiskMeldekortbehandlingJobbTest {
         )
         tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
         return brukersMeldekort!!
+    }
+
+    /** Fravær med sterke velferdsgrunner annenhver dag fra starten av perioden, slik at ingen fraværsdager er sammenhengende. */
+    private fun Meldeperiode.dagerMedFraværAnnenhverDag(antallFraværsdager: Int): List<BrukersMeldekort.BrukersMeldekortDag> {
+        val fraværsdager = periode.tilDager().filterIndexed { index, _ -> index % 2 == 0 }.take(antallFraværsdager)
+        require(fraværsdager.size == antallFraværsdager)
+        return periode.tilDager().map { dato ->
+            BrukersMeldekort.BrukersMeldekortDag(
+                status = if (dato in fraværsdager) InnmeldtStatus.FRAVÆR_STERKE_VELFERDSGRUNNER_ELLER_JOBBINTERVJU else InnmeldtStatus.IKKE_BESVART,
+                dato = dato,
+            )
+        }
     }
 }

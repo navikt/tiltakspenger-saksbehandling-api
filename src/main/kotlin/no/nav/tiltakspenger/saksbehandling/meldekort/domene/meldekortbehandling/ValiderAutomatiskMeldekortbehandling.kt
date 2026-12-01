@@ -42,7 +42,7 @@ private fun Sak.validerTilstanderSomIkkeKanPrøvesPåNytt(
         return MeldekortBehandletAutomatiskStatus.KAN_IKKE_MELDE_HELG.left()
     }
 
-    if (brukersMeldekort.harForMangeDagerSammenhengendeGodkjentFravær()) {
+    if (brukersMeldekort.harForMangeDagerGodkjentFravær()) {
         return MeldekortBehandletAutomatiskStatus.FOR_MANGE_DAGER_GODKJENT_FRAVÆR.left()
     }
 

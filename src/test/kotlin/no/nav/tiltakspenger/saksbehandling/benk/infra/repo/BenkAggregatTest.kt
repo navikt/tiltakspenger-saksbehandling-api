@@ -65,7 +65,7 @@ import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedPostg
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.infra.setup.AUTOMATISK_SAKSBEHANDLER_ID
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_GODKJENT_FRAVÆR_DAGER
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.finnGyldigeKommandoer
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.avbrytMeldekortbehandling
@@ -1919,7 +1919,7 @@ class BenkAggregatTest {
     }
 
     /**
-     * Sender inn brukers meldekort med for mye sammenhengende godkjent fravær via motta-ruta.
+     * Sender inn brukers meldekort med for mye godkjent fravær via motta-ruta.
      * Ruta setter `behandlesAutomatisk = true` på alle kort, så prodstien til benken går gjennom den automatiske jobben: den gir opp kortet og markerer det for manuell behandling.
      */
     private suspend fun ApplicationTestBuilder.mottaManueltMeldekortForKjede(
@@ -1932,8 +1932,7 @@ class BenkAggregatTest {
         val fraværsdager = utfylt.keys
             .filter { utfylt.getValue(it) != BrukerutfyltMeldekortDTO.Status.IKKE_BESVART }
             .sorted()
-            .windowed(MAKS_SAMMENHENGENDE_GODKJENT_FRAVÆR_DAGER + 1)
-            .first { vindu -> vindu.zipWithNext().all { (a, b) -> b == a.plusDays(1) } }
+            .take(MAKS_GODKJENT_FRAVÆR_DAGER + 1)
             .toSet()
         val dagerMedFravær = utfylt.mapValues { (dato, status) ->
             if (dato in fraværsdager) BrukerutfyltMeldekortDTO.Status.FRAVÆR_GODKJENT_AV_NAV else status
