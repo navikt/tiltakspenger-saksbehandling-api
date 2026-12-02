@@ -5,6 +5,7 @@ import no.nav.person.pdl.aktor.v2.Aktor
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.person.Identtype
 import no.nav.tiltakspenger.saksbehandling.person.Personident
 import no.nav.tiltakspenger.saksbehandling.person.identhendelser.infra.repo.IdenthendelseDb
@@ -47,6 +48,11 @@ class IdenthendelseService(
                 log.error { "Fant flere saker knyttet til samme nye fnr, kan ikke behandle identendringen. Se sikkerlogg for mer informasjon" }
                 Sikkerlogg.error { "Fant flere saker knyttet til samme nye fnr, kan ikke behandle identendringen: $personidenter" }
                 throw IllegalStateException("Fant flere saker knyttet til samme nye fnr, kan ikke behandle identendringen")
+            }
+
+            if (identOgSakMap.isNotEmpty() && !Configuration.tillaterIdent(nyttFnr)) {
+                log.debug { "Forkaster identhendelse fordi den nye identen ikke er tillatt i miljøet." }
+                return
             }
 
             identOgSakMap.entries.forEach {

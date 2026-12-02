@@ -20,6 +20,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.KunneIkkeHenteEnkelPerson
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.PersonService
 import no.nav.tiltakspenger.saksbehandling.felles.exceptions.IkkeFunnetException
+import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillattIdent
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.hentMeldeperiodeKjederMedKunRettIHelg
 import no.nav.tiltakspenger.saksbehandling.person.BarnMedSkjerming
 import no.nav.tiltakspenger.saksbehandling.person.EnkelPersonMedSkjerming
@@ -46,6 +47,7 @@ class SakService(
         oppdragsversjon: Oppdragsversjon? = null,
     ): Pair<Sak, Boolean> {
         sakRepo.hentForFnr(fnr)?.let { return it to false }
+        krevTillattIdent(fnr)
 
         val nySak = NySak.opprett(
             fnr = fnr,

@@ -1,18 +1,45 @@
 package no.nav.tiltakspenger.saksbehandling.person.identhendelser
 
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockkObject
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
+import no.nav.tiltakspenger.saksbehandling.dev.person.erSyntetisk
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
+import no.nav.tiltakspenger.saksbehandling.person.Identtype
 import no.nav.tiltakspenger.saksbehandling.person.identhendelser.infra.repo.hentIdenthendelserForGammeltFnr
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSakOgSøknad
+import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.fnrMedMåned
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.Isolated
 import kotlin.test.assertFailsWith
 
 /**
  * Tilstanden bygges gjennom prodstiene: saken opprettes via søknadsruta, og hendelsen kommer inn via [no.nav.tiltakspenger.saksbehandling.person.identhendelser.kafka.AktorV2Consumer] slik den gjør i nais.
  */
+@Isolated("Bruker utviklingsmiljøets identregel i den vanlige applikasjonen.")
 class IdenthendelseServiceTest {
+
+    @Test
+    fun `ny ordinær ident avvises før lagring, men en ny syntetisk ident lagres`() = mockkObject(Configuration) {
+        every { Configuration.tillaterIdent(any()) } answers { firstArg<Fnr>().erSyntetisk() }
+        withTestApplicationContextAndPostgres { tac ->
+            val gammeltFnr = fnrMedMåned("32")
+            val nyttFnr = fnrMedMåned("33")
+            val (sak, _) = opprettSakOgSøknad(tac = tac, fnr = gammeltFnr)
+
+            tac.aktorV2Consumer.consume("key", aktor(fnrMedMåned("31"), listOf(gammeltFnr)))
+            tac.sessionFactory.hentIdenthendelserForGammeltFnr(gammeltFnr) shouldBe emptyList()
+
+            tac.aktorV2Consumer.consume("key", aktor(nyttFnr, listOf(gammeltFnr)))
+            val hendelse = tac.sessionFactory.hentIdenthendelserForGammeltFnr(gammeltFnr).single()
+            hendelse.sakId shouldBe sak.id
+            hendelse.nyttFnr shouldBe nyttFnr
+            hendelse.personidenter.count { it.identtype == Identtype.AKTORID } shouldBe 1
+        }
+    }
 
     @Test
     fun `behandleIdenthendelse - finnes ingen sak - ignorerer`() {

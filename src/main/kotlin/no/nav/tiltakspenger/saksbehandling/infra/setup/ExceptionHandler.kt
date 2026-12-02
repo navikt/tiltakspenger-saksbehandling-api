@@ -29,6 +29,11 @@ object ExceptionHandler {
         val uri = call.request.uri
         val loggmelding = "Feil mot frontend: ${cause.message}. Uri: $uri"
         when (cause) {
+            is AvvistPersonident -> {
+                logger.info { "Avviste personident fra forespørsel eller ekstern kilde." }
+                call.respond403Forbidden(melding = "Miljøet krever syntetiske personidenter.", kode = "ikke_syntetisk_ident")
+            }
+
             is IllegalStateException -> {
                 logger.error(cause) { loggmelding }
                 call.respond500InternalServerError(serverfeil())

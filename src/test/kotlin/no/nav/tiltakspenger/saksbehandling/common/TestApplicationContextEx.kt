@@ -19,7 +19,7 @@ import no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ktorSetup
 import no.nav.tiltakspenger.saksbehandling.sak.IdGenerators
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.OpprettSaksoppslagstilgang
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.standardtilgangForSaksoppslag
+import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.saksbehandlertilgangForSaksoppslag
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import java.time.Clock
 
@@ -87,7 +87,7 @@ fun withTestApplicationContext(
     sessionFactory: TestSessionFactory = TestSessionFactory(),
     tilgangsmaskinFakeClient: TilgangsmaskinFakeTestClient = TilgangsmaskinFakeTestClient(),
     readiness: Readiness = Readiness(),
-    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = standardtilgangForSaksoppslag,
+    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
     tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
     testBlock: suspend ApplicationTestBuilder.(TestApplicationContextMedInMemoryDb) -> Unit,
 ) {

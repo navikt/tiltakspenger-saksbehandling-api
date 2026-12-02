@@ -21,6 +21,7 @@ import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerRolle
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
 import no.nav.tiltakspenger.saksbehandling.infra.route.loggOgSvarFeil
 import no.nav.tiltakspenger.saksbehandling.infra.route.withSaksnummer
+import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillatteBarn
 import no.nav.tiltakspenger.saksbehandling.journalføring.JournalpostId
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.BarnetilleggFraSøknad
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.Behandlingsarsak
@@ -79,6 +80,7 @@ fun Route.startBehandlingAvManueltRegistrertSøknadRoute(
             tilgangskontrollService.harTilgangTilPersonForSaksnummer(saksnummer, saksbehandler, token)
 
             call.withBody<ManueltRegistrertSøknadBody> { body ->
+                krevTillatteBarn((body.svar.barnetilleggPdl + body.svar.barnetilleggManuelle).map { it.fnr })
                 val internTiltaksdeltakelsesId = body.svar.tiltak?.let {
                     tiltaksdeltakerRepo.hentEllerLagre(
                         eksternId = it.eksternDeltakelseId,

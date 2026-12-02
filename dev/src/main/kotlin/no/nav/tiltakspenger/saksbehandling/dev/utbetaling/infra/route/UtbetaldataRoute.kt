@@ -7,7 +7,6 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingCall
 import io.ktor.server.routing.get
 import no.nav.tiltakspenger.libs.ktor.common.respond400BadRequest
-import no.nav.tiltakspenger.libs.ktor.common.respond403Forbidden
 import no.nav.tiltakspenger.libs.ktor.common.respond404NotFound
 import no.nav.tiltakspenger.libs.ktor.common.respond500InternalServerError
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
@@ -28,7 +27,7 @@ private val logger = KotlinLogging.logger {}
 
 /**
  * Henter utbetaldata for en sak i dev.
- * Tilgangen avgjøres av [utbetaldataaktør], og tjenesten avviser saker der en av identene ikke er syntetisk.
+ * Tilgangen avgjøres av [utbetaldataaktør].
  * Oppslag auditeres med saksbehandlerens NAV-ident eller applikasjonens klient-ID.
  */
 fun Route.utbetaldataRoute(service: UtbetaldataService, clock: Clock) {
@@ -52,14 +51,6 @@ fun Route.utbetaldataRoute(service: UtbetaldataService, clock: Clock) {
                         UtbetaldataService.Feil.SakIkkeFunnet -> {
                             logger.warn { "Fant ikke sak ved oppslag av utbetaldata, correlationId=$correlationId" }
                             call.respond404NotFound(Standardfeil.ikkeFunnet())
-                        }
-
-                        UtbetaldataService.Feil.IkkeSyntetiskIdent -> {
-                            logger.warn { "Avviste oppslag av utbetaldata fordi minst én ident ikke er syntetisk, correlationId=$correlationId" }
-                            call.respond403Forbidden(
-                                melding = "Oppslaget krever at sakens fødselsnummer og alle historiske identer er syntetiske.",
-                                kode = "ikke_syntetisk_ident",
-                            )
                         }
 
                         is UtbetaldataService.Feil.KunneIkkeHenteIdenter -> {

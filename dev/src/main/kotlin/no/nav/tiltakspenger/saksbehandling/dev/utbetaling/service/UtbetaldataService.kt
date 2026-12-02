@@ -15,7 +15,6 @@ import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.PersonService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
-import no.nav.tiltakspenger.saksbehandling.dev.person.SyntetiskIdentSperre
 import no.nav.tiltakspenger.saksbehandling.felles.exceptions.IkkeFunnetException
 import no.nav.tiltakspenger.saksbehandling.felles.loggFeil
 import no.nav.tiltakspenger.saksbehandling.person.KunneIkkeHenteFødselsnumre
@@ -29,18 +28,16 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 /**
  * Henter utbetaldata for en sak i dev.
  * Persontilgangen kontrolleres og oppslaget auditeres på sakens fnr før identene hentes fra PDL.
- * Sakens fnr og alle historiske identer må være syntetiske før utbetaldata hentes, ellers avvises hele oppslaget.
  * Oppslaget filtrerer på posteringsdato i den forespurte perioden og avgrenser ytelsene til sakens behandlingsgrunnlagsperioder.
  */
 class UtbetaldataService(
     private val sakService: SakService,
     private val auditService: AuditService,
-    personService: PersonService,
+    private val personService: PersonService,
     private val utbetalingsoversiktklient: Utbetalingsoversiktklient,
     private val tilgangskontrollService: TilgangskontrollService,
 ) {
     private val logger = KotlinLogging.logger {}
-    private val syntetiskIdentSperre = SyntetiskIdentSperre(personService)
 
     /** Den som gjør oppslaget, med identen auditloggen bruker. */
     sealed interface Aktør {
@@ -59,9 +56,6 @@ class UtbetaldataService(
 
     sealed interface Feil {
         data object SakIkkeFunnet : Feil
-
-        /** Minst én av identene er ikke syntetisk, og identen skal ikke vises i logg eller feilsvar. */
-        data object IkkeSyntetiskIdent : Feil
 
         data class KunneIkkeHenteIdenter(val årsak: KunneIkkeHenteFødselsnumre) : Feil
 
@@ -91,14 +85,9 @@ class UtbetaldataService(
             contextMessage = "Henter utbetaldata for saken",
             correlationId = correlationId,
         )
-        val fødselsnumre = syntetiskIdentSperre.kontroller(
-            saksident = sak.fnr,
-            loggkontekst = "Ved henting av identer til oppslag av utbetaldata i dev",
-        ).getOrElse { feil ->
-            return when (feil) {
-                SyntetiskIdentSperre.Feil.IkkeSyntetiskIdent -> Feil.IkkeSyntetiskIdent
-                is SyntetiskIdentSperre.Feil.KunneIkkeHenteIdenter -> Feil.KunneIkkeHenteIdenter(feil.årsak)
-            }.left()
+        val fødselsnumre = personService.hentNåværendeOgHistoriskeFnr(sak.fnr).getOrElse { feil ->
+            feil.loggFeil(logger, Sikkerlogg, "Ved henting av identer til oppslag av utbetaldata i dev")
+            return Feil.KunneIkkeHenteIdenter(feil).left()
         }
         val periodetype = Oppslagsperiodetype.UTBETALINGSPERIODE
         if (sak.behandlingsgrunnlagsperioder == null) {

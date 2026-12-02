@@ -13,6 +13,7 @@ import no.nav.tiltakspenger.saksbehandling.barnetillegg.UgyldigBarnetillegg
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.UgyldigBarnetilleggException
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ValgtBarnetillegg
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
+import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillattIdent
 import java.time.LocalDate
 
 /**
@@ -54,7 +55,7 @@ data class OppdaterBarnMedBarnetilleggDTO(
     fun tilDomene(): BarnMedBarnetillegg = BarnMedBarnetillegg(
         fnr = fnr?.takeIf { it.isNotBlank() }?.let {
             Fnr.tryFromString(it.trim()) ?: throw UgyldigBarnetilleggException(UgyldigBarnetillegg.UgyldigFnr(fødselsdato))
-        },
+        }?.also(::krevTillattIdent),
         fornavn = fornavn?.trim()?.ifBlank { null },
         mellomnavn = mellomnavn?.trim()?.ifBlank { null },
         etternavn = etternavn?.trim()?.ifBlank { null },

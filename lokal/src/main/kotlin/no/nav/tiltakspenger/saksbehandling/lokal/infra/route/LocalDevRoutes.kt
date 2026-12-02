@@ -19,7 +19,6 @@ fun Route.localDevRoutes(applicationContext: ApplicationContext) {
         utbetalingRepo = applicationContext.utbetalingContext.utbetalingRepo,
         auditService = applicationContext.personContext.auditService,
         tilgangskontrollService = applicationContext.tilgangskontrollService,
-        syntetiskIdentSperre = null,
     )
     nySøknadDevRoute(applicationContext = applicationContext)
     nyKlagehendelseDevRoute(lokalKabalHendelseService = applicationContext.lokalKabalHendelseService)

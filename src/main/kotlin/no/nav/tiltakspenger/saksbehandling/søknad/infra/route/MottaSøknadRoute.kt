@@ -15,6 +15,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.felles.Systembruker
 import no.nav.tiltakspenger.saksbehandling.felles.krevHentEllerOpprettSakRollen
 import no.nav.tiltakspenger.saksbehandling.felles.krevLagreSoknadRollen
+import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillatteBarn
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
 import java.time.Clock
 
@@ -35,6 +36,7 @@ fun Route.mottaSøknadRoute(
             logger.debug { "Deserialisert søknad OK med id ${søknadDTO.søknadId}" }
             krevHentEllerOpprettSakRollen(systembruker)
             krevLagreSoknadRollen(systembruker)
+            krevTillatteBarn((søknadDTO.barnetilleggPdl + søknadDTO.barnetilleggManuelle).map { it.fnr })
             val sak = sakService.hentForSaksnummer(
                 Saksnummer(
                     søknadDTO.saksnummer,

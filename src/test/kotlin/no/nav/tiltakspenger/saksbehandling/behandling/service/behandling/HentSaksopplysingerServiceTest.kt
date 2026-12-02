@@ -1029,49 +1029,6 @@ class HentSaksopplysingerServiceTest {
     }
 
     @Test
-    fun `avviser oppslag mot Utbetaldata ved avvist saksident eller historisk ident`() {
-        runBlocking {
-            val periode: Periode = 2.januar(2023) til 30.januar(2023)
-            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
-            val gjeldende = Fnr.random()
-            val gyldigHistorisk = Fnr.random()
-            val avvistHistorisk = Fnr.random()
-            val feilmelding = "Kan ikke hente ytelser fra Utbetaldata i dev fordi en av identene ikke er syntetisk."
-
-            listOf(
-                Triple(gjeldende, emptyList(), 0),
-                Triple(avvistHistorisk, listOf(gyldigHistorisk, avvistHistorisk), 1),
-            ).forEach { (avvistIdent, tidligere, forventetPdlKall) ->
-                val utbetaldata = SokosUtbetaldataFakeClient()
-                var pdlKall = 0
-                val service = serviceMedTiltakshistorikk(
-                    tiltak.first,
-                    fødselsnumre = {
-                        pdlKall++
-                        Fødselsnumre(gjeldende = it, tidligere = tidligere)
-                    },
-                    sokosUtbetaldataClient = utbetaldata,
-                    kontrollerIdentForUtbetaldata = { check(it != avvistIdent) { feilmelding } },
-                )
-
-                shouldThrow<IllegalStateException> {
-                    service.hentSaksopplysningerFraRegistre(
-                        fnr = gjeldende,
-                        correlationId = CorrelationId.generate(),
-                        tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
-                        aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
-                        sakId = SakId.random(),
-                        inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
-                    )
-                }.message shouldBe feilmelding
-
-                pdlKall shouldBe forventetPdlKall
-                utbetaldata.oppslag.shouldBeEmpty()
-            }
-        }
-    }
-
-    @Test
     fun `kaster når tiltakspengevedtak fra Arena ikke kan hentes`() {
         runBlocking {
             val periode: Periode = 2.januar(2023) til 30.januar(2023)
@@ -1111,7 +1068,6 @@ class HentSaksopplysingerServiceTest {
                 correlationId: CorrelationId,
             ) = ytelser
         },
-        kontrollerIdentForUtbetaldata: (Fnr) -> Unit = {},
     ): HentSaksopplysingerService {
         val tiltaksdeltakerRepo = TiltaksdeltakerFakeRepo().apply {
             lagre(
@@ -1164,7 +1120,6 @@ class HentSaksopplysingerServiceTest {
             },
             clock = Clock.fixed(1.februar(2023).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
             tiltaksdeltakerRepo = tiltaksdeltakerRepo,
-            kontrollerIdentForUtbetaldata = kontrollerIdentForUtbetaldata,
         )
     }
 }

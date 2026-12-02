@@ -121,11 +121,7 @@ data object DevConfig : EnvironmentConfig {
     override val saksbehandlingFrontendUrl = "https://tiltakspenger-saksbehandling.ansatt.dev.nav.no"
     override val gcpProsjektId = "tpts-dev-6211"
 
-    override fun kontrollerIdentForUtbetaldata(fnr: Fnr) {
-        check(fnr.erSyntetisk()) {
-            "Kan ikke hente ytelser fra Utbetaldata i dev fordi en av identene ikke er syntetisk."
-        }
-    }
+    override fun tillaterIdent(fnr: Fnr): Boolean = fnr.erSyntetisk()
 }
 
 private data object DevSaksnummerGenerator : SaksnummerGenerator {

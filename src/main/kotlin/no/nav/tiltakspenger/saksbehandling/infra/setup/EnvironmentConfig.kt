@@ -130,8 +130,20 @@ interface EnvironmentConfig {
     /** Google Cloud-prosjektet appens logger ligger i, og null når appen ikke logger til Google Cloud. */
     val gcpProsjektId: String?
 
-    /** Kontrollerer at en ident kan brukes ved oppslag mot Utbetaldata under henting av saksopplysninger. */
-    fun kontrollerIdentForUtbetaldata(fnr: Fnr) {}
+    /** Avgjør om en personident som er ny for systemet, kan lagres i miljøet. */
+    fun tillaterIdent(fnr: Fnr): Boolean = true
+}
+
+class AvvistPersonident : RuntimeException("Personidenten er ikke tillatt i dette miljøet.")
+
+private fun erAvvistPersonident(verdi: String?): Boolean = verdi?.let { Fnr.tryFromString(it.trim()) }?.let(Configuration::tillaterIdent) == false
+
+fun krevTillatteBarn(identer: List<String?>) {
+    if (identer.any(::erAvvistPersonident)) throw AvvistPersonident()
+}
+
+fun krevTillattIdent(fnr: Fnr) {
+    if (!Configuration.tillaterIdent(fnr)) throw AvvistPersonident()
 }
 
 data object ProdConfig : EnvironmentConfig {

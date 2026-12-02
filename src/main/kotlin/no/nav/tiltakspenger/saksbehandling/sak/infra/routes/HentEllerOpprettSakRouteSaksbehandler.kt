@@ -20,6 +20,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerEllerBeslutterRolle
 import no.nav.tiltakspenger.saksbehandling.infra.route.Standardfeil.fantIkkeFnr
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
+import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillattIdent
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 
 fun Route.hentEllerOpprettSakRoute(
@@ -39,6 +40,8 @@ fun Route.hentEllerOpprettSakRoute(
         val correlationId = call.correlationId()
         call.withBody<HentEllerOpprettSakBody> { body ->
             val fnr: Fnr = Fnr.fromString(body.fnr)
+            // En ident uten sak er ny og må være tillatt i miljøet før den sendes til tilgangskontroll.
+            if (sakService.hentForFnr(fnr) == null) krevTillattIdent(fnr)
             if (body.oppdragsversjon != null && erProd) {
                 call.respond400BadRequest(
                     melding = "Oppdragsversjon kan bare velges utenfor prod.",

@@ -87,7 +87,7 @@ interface MottaSøknadRouteBuilder {
             jwt = jwt,
             forventet = ForventetRespons(status = 200),
             body =
-            createRequest(
+            søknadsforespørsel(
                 saksnummer = saksnummer.verdi,
                 fnr = fnr.verdi,
                 søknadId = søknadId.toString(),
@@ -111,7 +111,7 @@ interface MottaSøknadRouteBuilder {
         }
     }
 
-    private fun createRequest(
+    fun søknadsforespørsel(
         søknadId: String = SøknadId.random().toString(),
         clock: Clock,
         saksnummer: String = Saksnummer.genererSaknummer(løpenr = "0001", clock = clock).verdi,

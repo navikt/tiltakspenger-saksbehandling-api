@@ -24,7 +24,7 @@ fun Route.sakRoutes(
     erProd: Boolean,
     migrerTilOppdragsversjon3Service: MigrerTilOppdragsversjon3Service,
 ) {
-    søkFnrSaksnummerOgSakIdRoute(sakService, auditService, clock, tilgangskontrollService, saksoppslagstilgang)
+    søkFnrSaksnummerOgSakIdRoute(sakService, auditService, clock, tilgangskontrollService)
     hentSakForSaksnummerRoute(sakService, saksoppslagstilgang)
     hentEllerOpprettSakSystembrukerRoute(sakService)
     hentEllerOpprettSakRoute(sakService, auditService, tilgangskontrollService, personService, erProd)

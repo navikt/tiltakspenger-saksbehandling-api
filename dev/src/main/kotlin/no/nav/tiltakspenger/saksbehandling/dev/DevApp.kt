@@ -1,7 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.dev
 
 import io.ktor.server.routing.Route
-import no.nav.tiltakspenger.saksbehandling.dev.person.SyntetiskIdentSperre
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.oppdragstilstand.hentOppdragstilstandRoute
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.saksoppslag.utviklingstilgangForSaksoppslag
 import no.nav.tiltakspenger.saksbehandling.dev.utbetaling.infra.route.utbetaldataRoute
@@ -15,7 +14,6 @@ val registrerUtviklingsruter: Route.(ApplicationContext) -> Unit = { context ->
         utbetalingRepo = context.utbetalingContext.utbetalingRepo,
         auditService = context.personContext.auditService,
         tilgangskontrollService = context.tilgangskontrollService,
-        syntetiskIdentSperre = SyntetiskIdentSperre(context.personContext.personService),
         tillatMaskintoken = true,
     )
     utbetaldataRoute(

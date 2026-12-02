@@ -190,7 +190,6 @@ class HentOppdragstilstandRouteTest {
                 utbetalingRepo = kontekst.utbetalingContext.utbetalingRepo,
                 auditService = kontekst.personContext.auditService,
                 tilgangskontrollService = kontekst.tilgangskontrollService,
-                syntetiskIdentSperre = null,
             )
         },
     ) { kontekst ->
