@@ -216,9 +216,7 @@ private suspend fun Sak.startRevurderingForlengelse(
     rammevedtakIdSomForlenges: VedtakId,
     opprettet: LocalDateTime,
 ): Either<KanIkkeStarteRevurdering, Revurdering> {
-    val rammevedtak: Rammevedtak = this.hentRammevedtakForId(rammevedtakIdSomForlenges)
-
-    val forlenger = rammevedtaksliste.forlengelseAv(rammevedtak)
+    val forlenger = rammevedtaksliste.forlengelseAv(rammevedtakIdSomForlenges)
         ?: return KanIkkeStarteRevurdering.VedtaketKanIkkeForlenges(
             vedtakId = rammevedtakIdSomForlenges,
             saksnummer = this.saksnummer,
@@ -247,7 +245,7 @@ suspend fun Sak.startAutomatiskForlengelse(
     clock: Clock,
     hentSaksopplysninger: HentSaksopplysninger,
 ): Pair<Sak, Revurdering> {
-    val forlenger = rammevedtaksliste.forlengelseAv(hentRammevedtakForId(vedtakIdSomForlenges))
+    val forlenger = rammevedtaksliste.forlengelseAv(vedtakIdSomForlenges)
     requireNotNull(forlenger) {
         "Vedtaket $vedtakIdSomForlenges på saksnummer $saksnummer kan ikke forlenges"
     }

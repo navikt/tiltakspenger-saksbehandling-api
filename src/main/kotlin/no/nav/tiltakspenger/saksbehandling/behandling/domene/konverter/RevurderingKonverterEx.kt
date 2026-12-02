@@ -54,7 +54,7 @@ fun Sak.konverterRevurdering(
         is KonverterRevurderingKommando.TilForlengelse -> {
             val vedtakId = kommando.vedtakIdSomForlenges
             val forlenger = rammevedtaksliste.find { it.id == vedtakId }
-                ?.let { rammevedtaksliste.forlengelseAv(it) }
+                ?.let { rammevedtaksliste.forlengelseAv(it.id) }
                 ?: return KanIkkeKonvertereRevurdering.VedtaketKanIkkeForlenges(vedtakId).left()
 
             Revurderingsresultat.Forlengelse.opprett(forlenger)

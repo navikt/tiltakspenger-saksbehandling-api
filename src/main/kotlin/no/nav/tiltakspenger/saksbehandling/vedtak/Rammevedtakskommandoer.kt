@@ -49,5 +49,5 @@ private fun Rammevedtak.gyldigOpphørskommando(): Rammevedtakskommando.Opphør? 
 }
 
 private fun Rammevedtaksliste.gyldigForlengelseskommando(vedtak: Rammevedtak): Rammevedtakskommando.Forleng? {
-    return forlengelseAv(vedtak)?.let { Rammevedtakskommando.Forleng(forlengesFraOgMed = it.forlengesFraOgMed) }
+    return forlengelseAv(vedtak.id)?.let { Rammevedtakskommando.Forleng(forlengesFraOgMed = it.forlengesFraOgMed) }
 }

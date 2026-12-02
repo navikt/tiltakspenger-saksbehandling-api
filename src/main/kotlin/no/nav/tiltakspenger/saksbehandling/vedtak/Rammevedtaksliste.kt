@@ -215,7 +215,7 @@ data class Rammevedtaksliste(
      * Et annet vedtak kan ha blitt iverksatt i mellomtiden, for eksempel en stans, en omgjøring eller en annen forlengelse.
      */
     fun kanFortsattForlenges(forlenger: ForlengerRammevedtak): Boolean {
-        return forlengelseAv(hentRammevedtakForId(forlenger.rammevedtakId)) == forlenger
+        return forlengelseAv(forlenger.rammevedtakId) == forlenger
     }
 
     /**

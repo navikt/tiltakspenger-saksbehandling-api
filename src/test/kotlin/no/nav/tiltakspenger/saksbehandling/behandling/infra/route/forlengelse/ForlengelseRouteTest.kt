@@ -189,8 +189,8 @@ class ForlengelseRouteTest {
 
             forlengelsesvedtak.periode shouldBe (1.april(2025) til 31.mai(2025))
             sakEtter.rammevedtaksliste.innvilgetTidslinje.totalPeriode shouldBe (1.januar(2025) til 31.mai(2025))
-            sakEtter.rammevedtaksliste.forlengelseAv(sakEtter.hentRammevedtakForId(vedtak.id)).shouldBeNull()
-            sakEtter.rammevedtaksliste.forlengelseAv(forlengelsesvedtak).shouldNotBeNull().forlengesFraOgMed shouldBe 1.juni(2025)
+            sakEtter.rammevedtaksliste.forlengelseAv(vedtak.id).shouldBeNull()
+            sakEtter.rammevedtaksliste.forlengelseAv(forlengelsesvedtak.id).shouldNotBeNull().forlengesFraOgMed shouldBe 1.juni(2025)
 
             startForlengelse(tac, sak.id, vedtak.id, forventet = feil(400)).shouldBeNull()
         }

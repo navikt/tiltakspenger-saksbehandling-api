@@ -390,7 +390,7 @@ private fun Sak.vurderAutomatiskRevurdering(
             val sisteDagSomGirRett = sisteDagSomGirRett
             val vedtakSomForlenges = gjeldendeInnvilgelse.vedtakVedSlutt
             val sluttdatoErEtterRetten = sisteDagSomGirRett == null || endring.nySluttdato.isAfter(sisteDagSomGirRett)
-            if (sluttdatoErEtterRetten && rammevedtaksliste.forlengelseAv(vedtakSomForlenges) != null) {
+            if (sluttdatoErEtterRetten && rammevedtaksliste.forlengelseAv(vedtakSomForlenges.id) != null) {
                 AutomatiskRevurderingAvEndring.Forlengelse(vedtakSomForlenges.id)
             } else {
                 AutomatiskRevurderingAvEndring.Ubestemt
