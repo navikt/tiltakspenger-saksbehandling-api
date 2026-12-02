@@ -18,6 +18,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilRammebe
 import no.nav.tiltakspenger.saksbehandling.omgjøring.Omgjøringsgrad
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtaksliste
+import no.nav.tiltakspenger.saksbehandling.vedtak.finnGyldigeKommandoer
 import no.nav.tiltakspenger.saksbehandling.vedtak.infra.route.OmgjøringsgradDTO.Companion.tilDTO
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -92,7 +93,7 @@ fun Rammevedtak.tilRammevedtakDTO(rammevedtaksliste: Rammevedtaksliste): Rammeve
         opprinneligInnvilgetPerioder = this.opprinneligInnvilgetPerioder.map { it.toDTO() },
         gjeldendeInnvilgetPerioder = this.gjeldendeInnvilgetPerioder.map { it.toDTO() },
         erGjeldende = this.erGjeldende,
-        gyldigeKommandoer = rammevedtaksliste.gyldigeKommandoer(this).toDTO(),
+        gyldigeKommandoer = rammevedtaksliste.finnGyldigeKommandoer(this).toDTO(),
         omgjortGrad = this.omgjortGrad?.tilDTO(),
         skalSendeVedtaksbrev = this.skalSendeVedtaksbrev,
     )

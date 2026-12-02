@@ -4,7 +4,6 @@ import arrow.core.NonEmptyList
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.libs.periode.Periode
-import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
 import no.nav.tiltakspenger.libs.periodisering.Periodisering
 import no.nav.tiltakspenger.libs.periodisering.tilPeriodisering
@@ -212,27 +211,11 @@ data class Rammevedtaksliste(
     }
 
     /**
-     * Et vedtak kan forlenges når det fortsatt er innvilget helt frem til slutten av vedtaksperioden, og dagen etter ikke dekkes av et annet vedtak.
-     * Avslag, stans og opphør kan derfor ikke forlenges.
-     * Det kan heller ikke vedtak der slutten er stanset, opphørt eller omgjort av et senere vedtak.
-     */
-    fun gyldigForlengelseskommando(vedtak: Rammevedtak): Rammevedtakskommando.Forleng? {
-        val sisteInnvilgedeDag = vedtak.innvilgelsesperioder?.tilOgMed ?: return null
-        if (vedtak.periode.tilOgMed != sisteInnvilgedeDag) return null
-        if (vedtak.gjeldendeInnvilgetPerioder.lastOrNull()?.tilOgMed != sisteInnvilgedeDag) return null
-
-        val forlengesFraOgMed = sisteInnvilgedeDag.plusDays(1)
-        if (tidslinje.overlapper(forlengesFraOgMed til forlengesFraOgMed)) return null
-
-        return Rammevedtakskommando.Forleng(forlengesFraOgMed = forlengesFraOgMed)
-    }
-
-    /**
      * Sann når vedtaket fortsatt kan forlenges fra samme dag som da forlengelsen ble opprettet.
      * Et annet vedtak kan ha blitt iverksatt i mellomtiden, for eksempel en stans, en omgjøring eller en annen forlengelse.
      */
     fun kanFortsattForlenges(forlenger: ForlengerRammevedtak): Boolean {
-        return gyldigForlengelseskommando(hentRammevedtakForId(forlenger.rammevedtakId))?.forlengesFraOgMed == forlenger.forlengesFraOgMed
+        return forlengelseAv(hentRammevedtakForId(forlenger.rammevedtakId)) == forlenger
     }
 
     /**
@@ -243,11 +226,6 @@ data class Rammevedtaksliste(
     fun kanFortsattForlenges(forlengelse: Revurderingsresultat.Forlengelse): Boolean {
         return kanFortsattForlenges(forlengelse.forlenger) &&
             forlengelse.vedtaksperiode?.let { tidslinje.overlapper(it) } != true
-    }
-
-    /** Kommandoene på [vedtak] som avhenger av de andre vedtakene på saken, i tillegg til [Rammevedtak.gyldigeKommandoer]. */
-    fun gyldigeKommandoer(vedtak: Rammevedtak): Rammevedtakskommandoer {
-        return Rammevedtakskommandoer(vedtak.gyldigeKommandoer + setOfNotNull(gyldigForlengelseskommando(vedtak)))
     }
 
     fun finnRammevedtakForBehandling(id: RammebehandlingId): Rammevedtak? {

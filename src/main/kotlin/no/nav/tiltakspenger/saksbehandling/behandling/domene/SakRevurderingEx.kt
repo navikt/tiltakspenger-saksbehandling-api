@@ -9,7 +9,6 @@ import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.libs.common.nå
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengerRammevedtak
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.HentSaksopplysninger
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Saksopplysninger
 import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerRolle
@@ -20,6 +19,8 @@ import no.nav.tiltakspenger.saksbehandling.omgjøring.OmgjørRammevedtak
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.AutomatiskOpprettetRevurderingGrunn
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
+import no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv
+import no.nav.tiltakspenger.saksbehandling.vedtak.kanOmgjøres
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -204,7 +205,7 @@ private suspend fun Sak.startRevurderingInnvilgelse(
 
 /**
  * Starter en forlengelse av [rammevedtakIdSomForlenges] fra dagen etter at vedtaket slutter.
- * Vedtaket må kunne forlenges, se [no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtaksliste.gyldigForlengelseskommando].
+ * Vedtaket må kunne forlenges, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv].
  * Saksbehandler fyller ut ny til og med-dato i behandlingen.
  */
 private suspend fun Sak.startRevurderingForlengelse(
@@ -217,7 +218,7 @@ private suspend fun Sak.startRevurderingForlengelse(
 ): Either<KanIkkeStarteRevurdering, Revurdering> {
     val rammevedtak: Rammevedtak = this.hentRammevedtakForId(rammevedtakIdSomForlenges)
 
-    val forlengelseskommando = rammevedtaksliste.gyldigForlengelseskommando(rammevedtak)
+    val forlenger = rammevedtaksliste.forlengelseAv(rammevedtak)
         ?: return KanIkkeStarteRevurdering.VedtaketKanIkkeForlenges(
             vedtakId = rammevedtakIdSomForlenges,
             saksnummer = this.saksnummer,
@@ -231,10 +232,7 @@ private suspend fun Sak.startRevurderingForlengelse(
         saksbehandler = saksbehandler,
         saksopplysninger = hentSaksopplysningerForInnvilgelse(hentSaksopplysninger, correlationId),
         opprettet = opprettet,
-        forlenger = ForlengerRammevedtak(
-            rammevedtakId = rammevedtakIdSomForlenges,
-            forlengesFraOgMed = forlengelseskommando.forlengesFraOgMed,
-        ),
+        forlenger = forlenger,
     ).right()
 }
 
@@ -319,7 +317,7 @@ private suspend fun Sak.startRevurderingOmgjøring(
     val omgjørRammevedtak = if (rammevedtakIdSomOmgjøres != null) {
         val rammevedtak: Rammevedtak = this.hentRammevedtakForId(rammevedtakIdSomOmgjøres)
 
-        if (rammevedtak.gyldigOmgjøringskommando == null) {
+        if (!rammevedtak.kanOmgjøres()) {
             return KanIkkeStarteRevurdering.VedtaketKanIkkeOmgjøres(
                 vedtakId = rammevedtakIdSomOmgjøres,
                 saksnummer = this.saksnummer,

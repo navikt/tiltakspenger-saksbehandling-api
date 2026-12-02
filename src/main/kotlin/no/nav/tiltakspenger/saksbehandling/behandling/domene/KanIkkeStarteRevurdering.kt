@@ -13,7 +13,7 @@ sealed interface KanIkkeStarteRevurdering : Loggbar {
 
     /**
      * Vedtaket er ikke lenger gjeldende, eller det er et avslagsvedtak.
-     * Tilsvarer at [no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak.gyldigOmgjøringskommando] er null.
+     * Tilsvarer at [no.nav.tiltakspenger.saksbehandling.vedtak.kanOmgjøres] er usann.
      */
     data class VedtaketKanIkkeOmgjøres(
         val vedtakId: VedtakId,
@@ -24,7 +24,7 @@ sealed interface KanIkkeStarteRevurdering : Loggbar {
 
     /**
      * Vedtaket er ikke innvilget helt frem til slutten av vedtaksperioden, eller dagen etter dekkes av et annet vedtak.
-     * Tilsvarer at [no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtaksliste.gyldigForlengelseskommando] er null.
+     * Tilsvarer at [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv] er null.
      */
     data class VedtaketKanIkkeForlenges(
         val vedtakId: VedtakId,

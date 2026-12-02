@@ -35,7 +35,7 @@ sealed interface Rammevedtakskommando {
     /**
      * Vedtaket er innvilget helt frem til slutten av vedtaksperioden, og dagen etter dekkes ikke av et annet vedtak.
      * Saksbehandler kan kun velge ny til og med-dato.
-     * Se [Rammevedtaksliste.gyldigForlengelseskommando].
+     * Se [forlengelseAv].
      */
     data class Forleng(
         val forlengesFraOgMed: LocalDate,

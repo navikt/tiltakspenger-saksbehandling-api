@@ -2,7 +2,6 @@ package no.nav.tiltakspenger.saksbehandling.vedtak
 
 import arrow.core.NonEmptyList
 import arrow.core.toNonEmptyListOrNull
-import arrow.core.toNonEmptyListOrThrow
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
@@ -186,44 +185,6 @@ data class Rammevedtak(
      */
     val erGjeldende: Boolean by lazy {
         gjeldendePerioder.isNotEmpty()
-    }
-
-    val gyldigeKommandoer: Rammevedtakskommandoer by lazy {
-        Rammevedtakskommandoer(
-            setOfNotNull(
-                gyldigStanskommando,
-                gyldigOmgjøringskommando,
-                gyldigOpphørskommando,
-            ),
-        )
-    }
-
-    /**
-     * Krever at det finnes en gjeldende innvilgelsesperiode.
-     * Hvis det er flere perioder (hull), støtter vi bare og stanse den siste.
-     * Merk at til og med-verdien ikke kan styres av saksbehandler.
-     * Saksbehandler kan kun velge fra og med-dato, og stanses alltid ut hele den gjeldende innvilgede vedtaksperioden.
-     */
-    val gyldigStanskommando: Rammevedtakskommando.Stans? by lazy {
-        gjeldendeInnvilgetPerioder.lastOrNull()?.let {
-            Rammevedtakskommando.Stans(
-                tidligsteFraOgMedDato = it.fraOgMed,
-                tvungenStansTilOgMedDato = it.tilOgMed,
-            )
-        }
-    }
-
-    val gyldigOmgjøringskommando: Rammevedtakskommando.Omgjør? by lazy {
-        if (gjeldendePerioder.isEmpty() || erAvslag) {
-            return@lazy null
-        }
-
-        Rammevedtakskommando.Omgjør(perioderSomKanOmgjøres = gjeldendePerioder.toNonEmptyListOrThrow())
-    }
-
-    val gyldigOpphørskommando: Rammevedtakskommando.Opphør? by lazy {
-        if (gjeldendeInnvilgetPerioder.isEmpty()) return@lazy null
-        Rammevedtakskommando.Opphør(gjeldendeInnvilgetPerioder.toNonEmptyListOrNull()!!)
     }
 
     /**

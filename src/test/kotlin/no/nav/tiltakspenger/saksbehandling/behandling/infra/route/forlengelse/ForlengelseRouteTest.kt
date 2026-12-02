@@ -53,6 +53,7 @@ import no.nav.tiltakspenger.saksbehandling.søknad.domene.BarnetilleggFraSøknad
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.Søknad
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
+import no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -188,8 +189,8 @@ class ForlengelseRouteTest {
 
             forlengelsesvedtak.periode shouldBe (1.april(2025) til 31.mai(2025))
             sakEtter.rammevedtaksliste.innvilgetTidslinje.totalPeriode shouldBe (1.januar(2025) til 31.mai(2025))
-            sakEtter.rammevedtaksliste.gyldigForlengelseskommando(sakEtter.hentRammevedtakForId(vedtak.id)).shouldBeNull()
-            sakEtter.rammevedtaksliste.gyldigForlengelseskommando(forlengelsesvedtak).shouldNotBeNull().forlengesFraOgMed shouldBe 1.juni(2025)
+            sakEtter.rammevedtaksliste.forlengelseAv(sakEtter.hentRammevedtakForId(vedtak.id)).shouldBeNull()
+            sakEtter.rammevedtaksliste.forlengelseAv(forlengelsesvedtak).shouldNotBeNull().forlengesFraOgMed shouldBe 1.juni(2025)
 
             startForlengelse(tac, sak.id, vedtak.id, forventet = feil(400)).shouldBeNull()
         }

@@ -42,7 +42,7 @@ sealed interface KanIkkeKonvertereRevurdering : Loggbar {
         override val loggkontekst = Loggkontekst(melding = "Revurderingen er allerede av typen den skal konverteres til")
     }
 
-    /** Tilsvarer at [no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtaksliste.gyldigForlengelseskommando] er null. */
+    /** Tilsvarer at [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv] er null. */
     data class VedtaketKanIkkeForlenges(val vedtakId: VedtakId) : KanIkkeKonvertereRevurdering {
         override val loggkontekst = Loggkontekst(melding = "Vedtaket $vedtakId finnes ikke på saken eller kan ikke forlenges")
     }

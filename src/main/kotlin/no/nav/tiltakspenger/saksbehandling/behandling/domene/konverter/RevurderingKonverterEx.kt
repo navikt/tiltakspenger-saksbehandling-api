@@ -8,12 +8,12 @@ import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus.UNDER_BEHANDLING
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengerRammevedtak
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Omgjøringsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerRolle
 import no.nav.tiltakspenger.saksbehandling.omgjøring.OmgjørRammevedtak
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
+import no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv
 import java.time.Clock
 
 /**
@@ -53,16 +53,11 @@ fun Sak.konverterRevurdering(
 
         is KonverterRevurderingKommando.TilForlengelse -> {
             val vedtakId = kommando.vedtakIdSomForlenges
-            val forlengelseskommando = rammevedtaksliste.find { it.id == vedtakId }
-                ?.let { rammevedtaksliste.gyldigForlengelseskommando(it) }
+            val forlenger = rammevedtaksliste.find { it.id == vedtakId }
+                ?.let { rammevedtaksliste.forlengelseAv(it) }
                 ?: return KanIkkeKonvertereRevurdering.VedtaketKanIkkeForlenges(vedtakId).left()
 
-            Revurderingsresultat.Forlengelse.opprett(
-                ForlengerRammevedtak(
-                    rammevedtakId = vedtakId,
-                    forlengesFraOgMed = forlengelseskommando.forlengesFraOgMed,
-                ),
-            )
+            Revurderingsresultat.Forlengelse.opprett(forlenger)
         }
     }
 
