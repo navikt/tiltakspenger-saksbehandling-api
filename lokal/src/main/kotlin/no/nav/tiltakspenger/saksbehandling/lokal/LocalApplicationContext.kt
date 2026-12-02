@@ -132,11 +132,8 @@ class LocalApplicationContext(
 
     private val brukFakeMeldekortApi: Boolean =
         System.getenv("BRUK_FAKE_MELDEKORT_API")?.toBooleanStrictOrNull() ?: true
-    private val brukFakeTexasClient: Boolean =
-        System.getenv("BRUK_FAKE_AUTH")?.toBooleanStrictOrNull() ?: true
 
-    override val texasClient =
-        if (brukFakeTexasClient) TexasClientFake(clock) else super.texasClient
+    override val texasClient = TexasClientFake(clock)
 
     private val personFakeKlient = PersonFakeKlient(clock)
     private val genererFakeVedtaksbrevForMeldekortKlient: GenererVedtaksbrevForMeldekortKlient =
@@ -466,7 +463,7 @@ class LocalApplicationContext(
             fnr = fnr,
             person = ObjectMother.personopplysningKjedeligFyr(fnr = fnr),
         )
-        (texasClient as? TexasClientFake)?.also {
+        texasClient.also {
             it.leggTilBruker(
                 TexasClientFake.LOKAL_FRONTEND_TOKEN_BRUKER_1,
                 saksbehandlerOgBeslutter(

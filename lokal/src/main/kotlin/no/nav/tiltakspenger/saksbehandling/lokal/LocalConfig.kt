@@ -9,7 +9,9 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-private const val WIREMOCK_URL = "http://host.docker.internal:8091"
+// Klientene som ville brukt disse adressene, er erstattet med fakes i LocalApplicationContext.
+// Domenet .invalid er reservert og kan aldri slås opp.
+private const val UBRUKT_URL = "http://ubrukt.invalid"
 
 private data object LokalSaksnummerGenerator : SaksnummerGenerator {
     override fun generer(dato: LocalDate): Saksnummer = Saksnummer.genererSaknummer(dato = dato, løpenr = "1001")
@@ -18,7 +20,7 @@ private data object LokalSaksnummerGenerator : SaksnummerGenerator {
 /**
  * Konfigurasjonen for lokal kjøring, levert av [LocalConfigProvider].
  * Ligger bare i lokalmodulen, så verken produksjons- eller utviklingsimaget kan starte med den.
- * `LokalMain` bruker normalt fakes i stedet for disse URL-ene.
+ * `LokalMain` bruker fakes og fake-innlogging i stedet for eksterne tjenester.
  */
 data object LocalConfig : EnvironmentConfig {
     override val environmentProfile = EnvironmentProfile.LOCAL
@@ -40,35 +42,35 @@ data object LocalConfig : EnvironmentConfig {
     override val dbJdbcUrl = System.getenv("DB_JDBC_URL")
         ?: "jdbc:postgresql://host.docker.internal:5433/saksbehandling?user=postgres&password=test"
 
-    override val tokenEndpoint = System.getenv("NAIS_TOKEN_ENDPOINT") ?: "http://localhost:7165/api/v1/token"
-    override val tokenIntrospectionEndpoint = System.getenv("NAIS_TOKEN_INTROSPECTION_ENDPOINT") ?: "http://localhost:7165/api/v1/introspect"
-    override val tokenExchangeEndpoint = System.getenv("NAIS_TOKEN_EXCHANGE_ENDPOINT") ?: "http://localhost:7165/api/v1/token/exchange"
+    override val tokenEndpoint = UBRUKT_URL
+    override val tokenIntrospectionEndpoint = UBRUKT_URL
+    override val tokenExchangeEndpoint = UBRUKT_URL
 
     override val pdlScope = "localhost"
-    override val pdlUrl = "$WIREMOCK_URL/graphql"
+    override val pdlUrl = "$UBRUKT_URL/graphql"
 
     override val skjermingScope = "localhost"
-    override val skjermingUrl = WIREMOCK_URL
+    override val skjermingUrl = UBRUKT_URL
 
     override val tiltakshistorikkScope = "localhost"
-    override val tiltakshistorikkUrl = WIREMOCK_URL
+    override val tiltakshistorikkUrl = UBRUKT_URL
 
     override val utbetalingScope = "localhost"
-    override val utbetalingUrl = WIREMOCK_URL
+    override val utbetalingUrl = UBRUKT_URL
 
     override val helvedSimuleringScope = "localhost"
-    override val helvedSimuleringUrl = WIREMOCK_URL
+    override val helvedSimuleringUrl = UBRUKT_URL
 
     override val dokarkivScope = "localhost"
-    override val dokarkivUrl = WIREMOCK_URL
+    override val dokarkivUrl = UBRUKT_URL
 
     override val dokdistScope = "localhost"
-    override val dokdistUrl = WIREMOCK_URL
+    override val dokdistUrl = UBRUKT_URL
 
     override val pdfgenrsUrl = "http://host.docker.internal:8084"
 
     override val microsoftScope = "localhost"
-    override val microsoftUrl = WIREMOCK_URL.replaceFirst("http://", "")
+    override val microsoftUrl = UBRUKT_URL.replaceFirst("http://", "")
 
     override val datadelingScope = "localhost"
     override val datadelingUrl = "http://host.docker.internal:8082"
@@ -80,28 +82,28 @@ data object LocalConfig : EnvironmentConfig {
     override val soknadApiUrl = "http://localhost:8085"
 
     override val aoKontorScope = "localhost"
-    override val aoKontorUrl = WIREMOCK_URL
+    override val aoKontorUrl = UBRUKT_URL
 
     override val oppgaveScope = "localhost"
-    override val oppgaveUrl = WIREMOCK_URL
+    override val oppgaveUrl = UBRUKT_URL
 
     override val sokosUtbetaldataScope = "localhost"
-    override val sokosUtbetaldataUrl = WIREMOCK_URL
+    override val sokosUtbetaldataUrl = UBRUKT_URL
 
-    override val tilgangsmaskinenUrl = WIREMOCK_URL
+    override val tilgangsmaskinenUrl = UBRUKT_URL
     override val tilgangsmaskinenScope = "localhost"
 
-    override val entraProxyUrl = WIREMOCK_URL
+    override val entraProxyUrl = UBRUKT_URL
     override val entraProxyScope = "localhost"
 
-    override val tiltakspengerArenaUrl = WIREMOCK_URL
+    override val tiltakspengerArenaUrl = UBRUKT_URL
     override val tiltakspengerArenaScope = "localhost"
 
-    override val safUrl = WIREMOCK_URL
+    override val safUrl = UBRUKT_URL
     override val safScope = "localhost"
 
     override val kabalScope = "localhost"
-    override val kabalUrl = WIREMOCK_URL
+    override val kabalUrl = UBRUKT_URL
 
     override val arenaTiltaksdeltakerTopic = "arena.tiltaksdeltaker"
     override val kometTiltaksdeltakerTopic = "komet.tiltaksdeltaker"
