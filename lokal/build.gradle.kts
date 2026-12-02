@@ -8,7 +8,7 @@ base {
     archivesName.set("tiltakspenger-saksbehandling-api-lokal")
 }
 
-// `:lokal:run` starter LokalMain med fakes, mens imaget for docker-compose bruker LokalComposeMain (se Dockerfile).
+// `:lokal:run` starter LokalMain med fakes.
 application {
     applicationName = "tiltakspenger-saksbehandling-api-lokal"
     mainClass.set("no.nav.tiltakspenger.saksbehandling.lokal.LokalMainKt")

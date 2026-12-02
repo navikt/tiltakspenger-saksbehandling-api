@@ -17,15 +17,10 @@ En del av satsningen ["Flere i arbeid – P4"](https://memu.no/artikler/stor-sat
 ## Lokal kjøring
 
 Appen kan kjøres opp lokalt med `./gradlew :lokal:run`, eller med `main`-funksjonen i [LokalMain.kt](lokal/src/main/kotlin/no/nav/tiltakspenger/saksbehandling/lokal/LokalMain.kt).
-Denne bruker fakes for de fleste tjenester, og krever en lokal database og autentiseringstjenestene i Docker.
+Denne bruker fakes for de fleste tjenester, og krever bare en lokal database.
 
-Tjenestene kan startes med docker-compose i [meta-repoet for tiltakspenger](https://github.com/navikt/tiltakspenger).
+Databasen startes med `./up-min.sh` i [meta-repoet for tiltakspenger](https://github.com/navikt/tiltakspenger).
 Se README der for fremgangsmåte og import av data.
-
-Compose kan også kjøre selve API-et.
-`./gradlew :lokal:installDist` bygger distribusjonen som [lokal/Dockerfile](lokal/Dockerfile) pakker, med `lokal` som byggekontekst.
-Imaget har eget inngangspunkt i [LokalComposeMain.kt](lokal/src/main/kotlin/no/nav/tiltakspenger/saksbehandling/lokal/LokalComposeMain.kt), som bruker ekte klienter mot tjenestene i Compose.
-Compose-oppsettet i metarepoet og API-repoet må oppdateres sammen, fordi Compose peker på denne modulen og distribusjonen.
 
 ## Kover Report
 

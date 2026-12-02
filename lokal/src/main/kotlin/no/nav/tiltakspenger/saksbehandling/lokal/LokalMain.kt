@@ -9,10 +9,9 @@ import no.nav.tiltakspenger.saksbehandling.start
 import java.time.Clock
 
 /**
- * Starter opp serveren lokalt med postgres og auth i docker og in-memory fakes.
+ * Starter opp serveren lokalt med postgres i docker og in-memory fakes.
  * Gjenbruker lokale innstillinger i [Configuration]
  * Gjenbruker fakes fra testene.
- * Dette er et alternativ til å starte opp serveren med docker-compose (som bruker wiremock for eksterne tjenester).
  */
 fun main() {
     requireLocalCluster(System.getenv("NAIS_CLUSTER_NAME"))

@@ -9,7 +9,6 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Wiremock kan kjøres opp med docker-compose i metarepoet. */
 private const val WIREMOCK_URL = "http://host.docker.internal:8091"
 
 private data object LokalSaksnummerGenerator : SaksnummerGenerator {
@@ -19,7 +18,7 @@ private data object LokalSaksnummerGenerator : SaksnummerGenerator {
 /**
  * Konfigurasjonen for lokal kjøring, levert av [LocalConfigProvider].
  * Ligger bare i lokalmodulen, så verken produksjons- eller utviklingsimaget kan starte med den.
- * `LokalMain` bruker normalt fakes i stedet for URL-ene, mens `LokalComposeMain` bruker dem mot Wiremock og de andre tjenestene i docker-compose.
+ * `LokalMain` bruker normalt fakes i stedet for disse URL-ene.
  */
 data object LocalConfig : EnvironmentConfig {
     override val environmentProfile = EnvironmentProfile.LOCAL

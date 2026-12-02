@@ -71,7 +71,7 @@ Les disse først.
   Mapping av en felles domenetype er infrastruktur selv om typen den mapper er felles, og hører derfor hjemme under `infra` — ikke ved siden av typen.
   Håndheves av `FellesErDomenepakkeKonsistTest`, som har en whitelist-ratchet for det som gjenstår.
 - **Kode som kun brukes ved lokal kjøring ligger i `lokal`-pakka i modulen `lokal`.**
-  Det gjelder `LokalMain`, `LokalComposeMain`, `LocalConfig`, `LocalApplicationContext`, lokale fakes og lokale dev-endepunkter.
+  Det gjelder `LokalMain`, `LocalConfig`, `LocalApplicationContext`, lokale fakes og lokale dev-endepunkter.
   Under `lokal` speiles prodstrukturen (`lokal/<domene>/infra/route/` osv.), og hvert dev-endepunkt ligger i sin egen fil.
   `lokal` avhenger av rota, `dev` og rotas testfixtures, og verken rotas hovedkode eller `dev` skal avhenge av `lokal`.
   Fakes og testdata som deles mellom testene og `lokal`, ligger i `src/testFixtures`.
@@ -79,8 +79,6 @@ Les disse først.
   Testene og testfixtures skal ikke referere til noe i `lokal`.
   Håndheves av `LokalKodeKonsistTest`.
   `./gradlew :lokal:run` starter `LokalMain` med fakes.
-  Compose bygger imaget fra `lokal/Dockerfile` etter `./gradlew :lokal:installDist`, og imaget har eget inngangspunkt i `LokalComposeMain` med ekte klienter mot tjenestene i Compose.
-  Endrer du modulens plassering, distribusjon eller oppstartskrav, må `docker-compose.yml` i metarepoet oppdateres sammen med API-et.
 
 ## Sladding av personopplysninger
 
