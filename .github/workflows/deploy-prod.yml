@@ -26,7 +26,6 @@ on:
       - 'clean_lint_and_build.sh'
       - 'CODEOWNERS'
       - 'doc/**'
-      - 'docker-compose/**'
       - 'docs/**'
       - 'LICENSE'
       - 'lint_and_build.sh'
