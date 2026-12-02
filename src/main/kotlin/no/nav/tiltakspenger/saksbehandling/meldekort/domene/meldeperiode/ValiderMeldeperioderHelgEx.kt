@@ -3,6 +3,7 @@ package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode
 import arrow.core.getOrElse
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Søknadsbehandlingsresultat
 import no.nav.tiltakspenger.saksbehandling.felles.erHverdag
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import java.time.Clock
@@ -15,7 +16,8 @@ fun Sak.meldeperioderErGyldigeForHelg(behandlingId: RammebehandlingId, clock: Cl
     val rammebehandling = hentRammebehandling(behandlingId)!!
 
     // Uten en vedtaksperiode (f.eks. når resultatet er "ikke valgt") finnes det ingen nye meldeperioder å validere.
-    if (rammebehandling.vedtaksperiode == null) {
+    // Ved avslag er vedtaksperioden ikke relevant for meldeperiodene, så det samme gjelder der.
+    if (rammebehandling.vedtaksperiode == null || rammebehandling.resultat is Søknadsbehandlingsresultat.Avslag) {
         return meldeperioderErGyldigeForHelg()
     }
 

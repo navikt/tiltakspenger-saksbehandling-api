@@ -1,8 +1,11 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode
 
 import arrow.core.left
+import arrow.core.nonEmptySetOf
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.common.fixedClock
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Avslagsgrunnlag
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.SøknadsbehandlingsresultatType
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import org.junit.jupiter.api.Test
 
@@ -37,5 +40,17 @@ class GenererMeldeperioderForValideringTest {
 
         sak.genererMeldeperioderForValidering(vedtattBehandling, fixedClock) shouldBe
             GenererMeldeperioderFeil.FeilKallForVedtattBehandling.left()
+    }
+
+    @Test
+    fun `avslag gir FeilKallForAvslag`() {
+        val (sak, _) = ObjectMother.sakMedOpprettetBehandling()
+        val avslag = ObjectMother.nySøknadsbehandlingKlarTilBeslutning(
+            resultat = SøknadsbehandlingsresultatType.AVSLAG,
+            avslagsgrunner = nonEmptySetOf(Avslagsgrunnlag.Alder),
+        )
+
+        sak.genererMeldeperioderForValidering(avslag, fixedClock) shouldBe
+            GenererMeldeperioderFeil.FeilKallForAvslag.left()
     }
 }

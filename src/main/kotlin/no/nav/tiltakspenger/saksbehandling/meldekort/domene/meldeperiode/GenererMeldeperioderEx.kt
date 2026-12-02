@@ -17,6 +17,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMelde
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.finnAntallDagerForMeldeperiode
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Søknadsbehandlingsresultat
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtaksliste
 import java.time.Clock
@@ -31,6 +32,9 @@ typealias OppdaterteKjederOgMeldeperioder = Pair<MeldeperiodeKjeder, List<Meldep
 enum class GenererMeldeperioderFeil {
     BehandlingManglerVedtaksperiode,
     FeilKallForVedtattBehandling,
+
+    /** Vedtaksperioden ved avslag er ikke relevant for generering av meldeperioder. */
+    FeilKallForAvslag,
     HarMeldeperioderUtenVedtaksperioder,
 
     /** Den angitte datoen er ikke en gyldig dato (MIN eller MAX). */
@@ -66,11 +70,17 @@ fun MeldeperiodeKjeder.genererMeldeperioderOgOppdaterKjeder(
  *  Genererer hypotetiske meldeperioder ut fra en ikke-vedtatt behandling.
  *
  *  Skal kun benyttes for validering/testing, ikke for å generere faktiske meldeperioder som persisteres
+ *
+ *  Skal ikke kalles for avslag, da vedtaksperioden ved avslag ikke er relevant for generering av meldeperioder.
  * */
 fun Sak.genererMeldeperioderForValidering(
     rammebehandling: Rammebehandling,
     clock: Clock,
 ): Either<GenererMeldeperioderFeil, List<Meldeperiode>> {
+    if (rammebehandling.resultat is Søknadsbehandlingsresultat.Avslag) {
+        return GenererMeldeperioderFeil.FeilKallForAvslag.left()
+    }
+
     val vedtaksperiode = rammebehandling.vedtaksperiode
         ?: return GenererMeldeperioderFeil.BehandlingManglerVedtaksperiode.left()
 
