@@ -73,13 +73,13 @@ data object LocalConfig : EnvironmentConfig {
     override val microsoftUrl = UBRUKT_URL.replaceFirst("http://", "")
 
     override val datadelingScope = "localhost"
-    override val datadelingUrl = "http://host.docker.internal:8082"
+    override val datadelingUrl = "http://localhost:8082"
 
     override val meldekortApiScope = "tiltakspenger-meldekort-api"
     override val meldekortApiUrl = "http://localhost:8083"
 
     override val soknadApiScope = "localhost:tpts:tiltakspenger-soknad-api"
-    override val soknadApiUrl = "http://localhost:8085"
+    override val soknadApiUrl = "http://localhost:8086"
 
     override val aoKontorScope = "localhost"
     override val aoKontorUrl = UBRUKT_URL
