@@ -19,7 +19,7 @@ En del av satsningen ["Flere i arbeid – P4"](https://memu.no/artikler/stor-sat
 Appen kan kjøres opp lokalt med `./gradlew :lokal:run`, eller med `main`-funksjonen i [LokalMain.kt](lokal/src/main/kotlin/no/nav/tiltakspenger/saksbehandling/lokal/LokalMain.kt).
 Denne bruker fakes for de fleste tjenester, og krever bare en lokal database.
 
-Databasen startes med `./up-min.sh` i [meta-repoet for tiltakspenger](https://github.com/navikt/tiltakspenger).
+Databasen startes med `./up.sh` i [meta-repoet for tiltakspenger](https://github.com/navikt/tiltakspenger).
 Se README der for fremgangsmåte og import av data.
 
 ## Kover Report
