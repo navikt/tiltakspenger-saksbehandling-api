@@ -23,6 +23,8 @@ import no.nav.tiltakspenger.libs.ktor.common.oppstart.Readiness
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
 import no.nav.tiltakspenger.libs.texas.TexasAuthenticationProvider
 import no.nav.tiltakspenger.libs.texas.client.TexasClient
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.OpprettSimuleringstilgang
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.saksbehandlertilgangForSimulering
 import no.nav.tiltakspenger.saksbehandling.infra.route.routes
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.OpprettSaksoppslagstilgang
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.saksbehandlertilgangForSaksoppslag
@@ -35,6 +37,7 @@ fun Application.ktorSetup(
     applicationContext: ApplicationContext,
     readiness: Readiness,
     opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
+    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::saksbehandlertilgangForSimulering,
     tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
 ) {
     // Gjenbruker Nav-Call-Id fra kalleren, slik at én forespørsel har samme call-id i loggene og i kallene videre.
@@ -65,6 +68,9 @@ fun Application.ktorSetup(
                 applicationContext.tilgangskontrollService,
                 applicationContext.personContext.auditService,
                 applicationContext.clock,
+            ),
+            simuleringstilgang = opprettSimuleringstilgang(
+                applicationContext.tilgangskontrollService,
             ),
             tilleggsruter = tilleggsruter,
         )

@@ -53,6 +53,7 @@ fun Route.rammebehandlingRoutes(
     oppdaterBeregningOgSimuleringRammebehandlingService: OppdaterBeregningOgSimuleringRammebehandlingService,
     oppdaterBeregningOgSimuleringMeldekortService: OppdaterBeregningOgSimuleringMeldekortService,
     tilgangskontrollService: TilgangskontrollService,
+    simuleringstilgang: Simuleringstilgang,
     clock: Clock,
 ) {
     behandleSøknadPåNyttRoute(behandleSøknadPåNyttService, auditService, tilgangskontrollService)
@@ -78,7 +79,7 @@ fun Route.rammebehandlingRoutes(
         oppdaterBeregningOgSimuleringRammebehandlingService,
         oppdaterBeregningOgSimuleringMeldekortService,
         auditService,
-        tilgangskontrollService,
+        simuleringstilgang,
         clock,
     )
 }

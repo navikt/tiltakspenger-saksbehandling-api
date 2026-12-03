@@ -4,11 +4,14 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
+import no.nav.tiltakspenger.libs.common.SakId
+import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.common.UlidBase
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.ktor.common.withSakId
@@ -28,26 +31,50 @@ import java.time.Clock
 
 private const val OPPDATER_SIMULERING_PATH = "/sak/{sakId}/behandling/{behandlingId}/oppdaterSimulering"
 
+data class Simuleringsaktør(
+    val saksbehandler: Saksbehandler,
+    val auditident: String,
+    val krevPersontilgang: suspend (SakId) -> Unit,
+)
+
+typealias Simuleringstilgang = suspend ApplicationCall.() -> Simuleringsaktør?
+
+typealias OpprettSimuleringstilgang = (
+    tilgangskontrollService: TilgangskontrollService,
+) -> Simuleringstilgang
+
+fun saksbehandlertilgangForSimulering(
+    tilgangskontrollService: TilgangskontrollService,
+): Simuleringstilgang = tilgang@{
+    val token = principal<TexasPrincipalInternal>()?.token ?: return@tilgang null
+    val saksbehandler = saksbehandler(autoriserteBrukerroller()) ?: return@tilgang null
+    Simuleringsaktør(
+        saksbehandler = saksbehandler,
+        auditident = saksbehandler.navIdent,
+        krevPersontilgang = { sakId -> tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token) },
+    )
+}
+
 fun Route.oppdaterSimuleringRoute(
     oppdaterBeregningOgSimuleringRammebehandlingService: OppdaterBeregningOgSimuleringRammebehandlingService,
     oppdaterBeregningOgSimuleringMeldekortService: OppdaterBeregningOgSimuleringMeldekortService,
     auditService: AuditService,
-    tilgangskontrollService: TilgangskontrollService,
+    simuleringstilgang: Simuleringstilgang,
     clock: Clock,
 ) {
     val logger = KotlinLogging.logger { }
 
     post(OPPDATER_SIMULERING_PATH) {
         logger.debug { "Mottatt post-request på $OPPDATER_SIMULERING_PATH - saksbehandler prøver og oppdatere simuleringen på en behandling under behandling" }
-        val token = call.principal<TexasPrincipalInternal>()?.token ?: return@post
-        val saksbehandler = call.saksbehandler(autoriserteBrukerroller()) ?: return@post
+        val aktør = call.simuleringstilgang() ?: return@post
+        val saksbehandler = aktør.saksbehandler
         call.withSakId { sakId ->
             // Kommentar jah: Dette kan både være en MeldekortId eller BehandlingId, burde kanskje hatt en fellestype for disse?
             val behandlingId = UlidBase(call.parameters["behandlingId"]!!)
             val correlationId = call.correlationId()
 
             krevSaksbehandlerRolle(saksbehandler)
-            tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)
+            aktør.krevPersontilgang(sakId)
             val resultat = if (behandlingId.erRammebehandlingId()) {
                 oppdaterBeregningOgSimuleringRammebehandlingService.oppdaterSimulering(
                     sakId = sakId,
@@ -71,7 +98,7 @@ fun Route.oppdaterSimuleringRoute(
                         ifLeft = {
                             auditService.logMedRammebehandlingId(
                                 behandlingId = it.id,
-                                navIdent = saksbehandler.navIdent,
+                                navIdent = aktør.auditident,
                                 action = AuditLogEvent.Action.UPDATE,
                                 contextMessage = "Saksbehandler har oppdatert simuleringen på en rammebehandling under behandling",
                                 correlationId = correlationId,
@@ -80,7 +107,7 @@ fun Route.oppdaterSimuleringRoute(
                         ifRight = {
                             auditService.logMedMeldekortId(
                                 meldekortId = it.id,
-                                navIdent = saksbehandler.navIdent,
+                                navIdent = aktør.auditident,
                                 action = AuditLogEvent.Action.UPDATE,
                                 contextMessage = "Saksbehandler har oppdatert simuleringen på en meldekortbehandling under behandling",
                                 correlationId = correlationId,

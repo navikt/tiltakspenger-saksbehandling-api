@@ -29,12 +29,17 @@ Les disse først.
   Bare utviklingsimaget godtar også maskintoken på ruten, med krav om klient-ID og med usladdet svar.
   Maskinoppslag bruker `TEST-SAKSBEHANDLER` og rollen `SAKSBEHANDLER` som standard.
   Bruk `testident` én gang for å velge `TEST-SAKSBEHANDLER` eller `TEST-BESLUTTER`, og gjenta `rolle` for hver ønsket `Saksbehandlerrolle`.
+  `testident` godtar i tillegg en Nav-ident med én stor bokstav og seks sifre, for eksempel identen som eier en behandling.
   Parametrene kan overstyres uavhengig av hverandre.
   Tomme eller ugyldige verdier gir 400.
   Ved vellykket maskinoppslag skriver appen operasjonen, klient-ID, testident og roller på INFO-nivå i vanlig applogg, uten saks- eller personopplysninger.
   Saksoppslagets felles rute ligger i `sak/infra/routes/saksoppslag/`, og utviklingstilgangen ligger i `dev/sak/infra/route/saksoppslag/`.
   Ved oppstart henter `ktorSetup` `TilgangskontrollService`, `AuditService` og `Clock` fra `ApplicationContext` og gir dem som eksplisitte avhengigheter til `opprettSaksoppslagstilgang`.
   Produksjon og lokal kjøring bruker `saksbehandlertilgangForSaksoppslag`.
+  `POST /sak/{sakId}/behandling/{behandlingId}/oppdaterSimulering` godtar maskintoken bare i utviklingsimaget, via `utviklingstilgangForSimulering` i `dev/behandling/infra/route/simulering/`.
+  Strategien leverer bare aktør, auditident og persontilgangssjekk; rollesjekken står i ruten og gjelder også maskinkall.
+  Maskinkallet bruker testaktøren som saksbehandler uten OBO-tilgangskontroll og skriver klient-ID i auditloggen ved suksess, uten egen INFO-linje i appens logg, mens domenet selv avviser en testident som ikke eier behandlingen.
+  `ktorSetup` gir `TilgangskontrollService` til `opprettSimuleringstilgang`, og produksjon og lokal kjøring bruker `saksbehandlertilgangForSimulering`.
   Oppdragstilstandsruten ligger i `dev/sak/infra/route/oppdragstilstand/`.
   Oppdragstilstandsruten registreres i dev og lokalt, men bare `registrerUtviklingsruter` aktiverer maskintilgang.
   Saksbehandleroppslag krever Texas-rolle og persontilgang, mens maskinoppslag bruker verifisert systemidentitet og klient-ID uten å slå opp saksbehandlerens persontilgang.

@@ -8,6 +8,8 @@ import no.nav.tiltakspenger.libs.ktor.common.oppstart.Jobboppsett
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.prometheusMeterRegistry
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.startApp
 import no.nav.tiltakspenger.libs.tid.zoneIdOslo
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.OpprettSimuleringstilgang
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.saksbehandlertilgangForSimulering
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext
 import no.nav.tiltakspenger.saksbehandling.infra.setup.CALL_ID_MDC_KEY
 import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
@@ -23,6 +25,7 @@ fun main() {
 /** Oppstarten på Nais, der [tilleggsruter] lar et annet inngangspunkt legge til egne ruter. */
 fun startIMiljø(
     opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
+    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::saksbehandlertilgangForSimulering,
     tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
 ) {
     System.setProperty("logback.configurationFile", Configuration.logbackConfigurationFile)
@@ -39,6 +42,7 @@ fun startIMiljø(
         log = log,
         clock = Clock.system(zoneIdOslo),
         opprettSaksoppslagstilgang = opprettSaksoppslagstilgang,
+        opprettSimuleringstilgang = opprettSimuleringstilgang,
         tilleggsruter = tilleggsruter,
     )
 }
@@ -65,6 +69,7 @@ fun start(
         erProd = Configuration.isProd(),
     ),
     opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
+    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::saksbehandlertilgangForSimulering,
     tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
 ) {
     log.info { "App context initialized" }
@@ -80,6 +85,7 @@ fun start(
             applicationContext = applicationContext,
             readiness = readiness,
             opprettSaksoppslagstilgang = opprettSaksoppslagstilgang,
+            opprettSimuleringstilgang = opprettSimuleringstilgang,
             tilleggsruter = tilleggsruter,
         )
     }

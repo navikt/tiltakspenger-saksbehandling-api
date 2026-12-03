@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.dev
 
 import io.ktor.server.routing.Route
+import no.nav.tiltakspenger.saksbehandling.dev.behandling.infra.route.simulering.utviklingstilgangForSimulering
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.oppdragstilstand.hentOppdragstilstandRoute
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.saksoppslag.utviklingstilgangForSaksoppslag
 import no.nav.tiltakspenger.saksbehandling.dev.utbetaling.infra.route.utbetaldataRoute
@@ -33,6 +34,7 @@ fun main() {
     startDevApp(System.getenv("NAIS_CLUSTER_NAME")) {
         startIMiljø(
             opprettSaksoppslagstilgang = ::utviklingstilgangForSaksoppslag,
+            opprettSimuleringstilgang = ::utviklingstilgangForSimulering,
             tilleggsruter = registrerUtviklingsruter,
         )
     }

@@ -13,6 +13,8 @@ import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
 import no.nav.tiltakspenger.libs.texas.client.TexasClient
 import no.nav.tiltakspenger.saksbehandling.auth.infra.TexasClientFake
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.infra.TilgangsmaskinFakeTestClient
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.OpprettSimuleringstilgang
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.saksbehandlertilgangForSimulering
 import no.nav.tiltakspenger.saksbehandling.fixedClockAt
 import no.nav.tiltakspenger.saksbehandling.infra.repo.TestDatabaseManager
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext
@@ -88,6 +90,7 @@ fun withTestApplicationContext(
     tilgangsmaskinFakeClient: TilgangsmaskinFakeTestClient = TilgangsmaskinFakeTestClient(),
     readiness: Readiness = Readiness(),
     opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
+    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::saksbehandlertilgangForSimulering,
     tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
     testBlock: suspend ApplicationTestBuilder.(TestApplicationContextMedInMemoryDb) -> Unit,
 ) {
@@ -106,6 +109,7 @@ fun withTestApplicationContext(
                     applicationContext = tac,
                     readiness = readiness,
                     opprettSaksoppslagstilgang = opprettSaksoppslagstilgang,
+                    opprettSimuleringstilgang = opprettSimuleringstilgang,
                     tilleggsruter = tilleggsruter,
                 )
                 additionalConfig()

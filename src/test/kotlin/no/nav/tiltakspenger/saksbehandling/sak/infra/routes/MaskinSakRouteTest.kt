@@ -9,6 +9,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.post
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.Route
@@ -25,8 +26,10 @@ import no.nav.tiltakspenger.saksbehandling.auth.infra.TexasClientFake
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.AvvistMetadata
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangsvurdering
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangsvurderingAvvistÅrsak
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.OpprettSimuleringstilgang
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedInMemoryDb
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.dev.behandling.infra.route.simulering.utviklingstilgangForSimulering
 import no.nav.tiltakspenger.saksbehandling.dev.registrerUtviklingsruter
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.saksoppslag.utviklingstilgangForSaksoppslag
 import no.nav.tiltakspenger.saksbehandling.fixedClock
@@ -182,6 +185,66 @@ class MaskinSakRouteTest {
         respons.status shouldBe HttpStatusCode.Forbidden
         respons.bodyAsText() shouldNotContain sak.fnr.verdi
     }
+
+    @Test
+    fun `maskin oppdaterer simulering som behandlingens saksbehandler og auditeres med klient-ID`() = medMaskinrute { kontekst ->
+        val (sak, _, behandling) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
+        checkNotNull(taRammebehandlinger(kontekst, listOf(sak.id to behandling.id), ObjectMother.saksbehandler(navIdent = "Z123456")))
+        val auditlogger = LoggerFactory.getLogger("audit") as Logger
+        val auditlogg = ListAppender<ILoggingEvent>().apply { start() }
+        auditlogger.addAppender(auditlogg)
+        try {
+            val respons = client.post("/sak/${sak.id}/behandling/${behandling.id}/oppdaterSimulering?testident=Z123456") {
+                bearerAuth("maskin")
+            }
+            respons.status shouldBe HttpStatusCode.OK
+            auditlogg.list.map { it.formattedMessage }.single { "msg=Saksbehandler har oppdatert simuleringen" in it } shouldContain " suid=maskin-id "
+        } finally {
+            auditlogger.detachAppender(auditlogg)
+            auditlogg.stop()
+        }
+    }
+
+    @Test
+    fun `maskin med beslutterrolle avvises på simulering`() = medMaskinrute { kontekst ->
+        val (sak, _, behandling) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
+        checkNotNull(taRammebehandlinger(kontekst, listOf(sak.id to behandling.id), ObjectMother.saksbehandler(navIdent = "Z123456")))
+        val respons = client.post("/sak/${sak.id}/behandling/${behandling.id}/oppdaterSimulering?testident=Z123456&rolle=BESLUTTER") {
+            bearerAuth("maskin")
+        }
+        respons.status shouldBe HttpStatusCode.Forbidden
+    }
+
+    @Test
+    fun `maskin med annen testident avvises av domenet, og ugyldig identformat gir 400`() = medMaskinrute { kontekst ->
+        val (sak, _, behandling) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
+        checkNotNull(taRammebehandlinger(kontekst, listOf(sak.id to behandling.id), ObjectMother.saksbehandler(navIdent = "Z123456")))
+        val sti = "/sak/${sak.id}/behandling/${behandling.id}/oppdaterSimulering"
+        client.post("$sti?testident=Z654321") { bearerAuth("maskin") }.status shouldBe HttpStatusCode.InternalServerError
+        val ugyldig = client.post("$sti?testident=z12345") { bearerAuth("maskin") }
+        ugyldig.status shouldBe HttpStatusCode.BadRequest
+        JSONObject(ugyldig.bodyAsText()).getString("kode") shouldBe "ugyldig_testident"
+    }
+
+    @Test
+    fun `saksbehandlertoken på simulering går gjennom persontilgangen`() = medMaskinrute { kontekst ->
+        val (sak, _, behandling) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
+        val saksbehandler = ObjectMother.saksbehandler()
+        kontekst.leggTilBruker("saksbehandler", saksbehandler)
+        checkNotNull(taRammebehandlinger(kontekst, listOf(sak.id to behandling.id), saksbehandler))
+        kontekst.tilgangsmaskinFakeClient.leggTil(
+            sak.fnr,
+            Tilgangsvurdering.Avvist(
+                årsak = TilgangsvurderingAvvistÅrsak.SKJERMET,
+                begrunnelse = "Tilgang er avvist",
+                metadata = AvvistMetadata(type = "test", avvisningskode = "test", navIdent = saksbehandler.navIdent, brukerIdent = sak.fnr),
+            ),
+        )
+        val respons = client.post("/sak/${sak.id}/behandling/${behandling.id}/oppdaterSimulering") {
+            bearerAuth("saksbehandler")
+        }
+        respons.status shouldBe HttpStatusCode.Forbidden
+    }
 }
 
 const val MASKINOPPSLAG_LOGGER = "no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.Maskinoppslag"
@@ -189,6 +252,7 @@ const val MASKINOPPSLAG_LOGGER = "no.nav.tiltakspenger.saksbehandling.dev.sak.in
 fun medMaskinrute(
     tilleggsruter: Route.(ApplicationContext) -> Unit = registrerUtviklingsruter,
     opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::utviklingstilgangForSaksoppslag,
+    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::utviklingstilgangForSimulering,
     test: suspend ApplicationTestBuilder.(TestApplicationContextMedInMemoryDb) -> Unit,
 ) {
     val texasClient = object : TexasClientFake(fixedClock) {
@@ -217,6 +281,7 @@ fun medMaskinrute(
     withTestApplicationContext(
         texasClient = texasClient,
         opprettSaksoppslagstilgang = opprettSaksoppslagstilgang,
+        opprettSimuleringstilgang = opprettSimuleringstilgang,
         tilleggsruter = tilleggsruter,
         testBlock = test,
     )

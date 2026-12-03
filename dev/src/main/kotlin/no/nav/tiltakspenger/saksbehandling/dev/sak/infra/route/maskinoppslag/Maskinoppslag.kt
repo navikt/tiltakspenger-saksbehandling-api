@@ -14,6 +14,8 @@ import no.nav.tiltakspenger.saksbehandling.infra.route.verifisertAzurePrincipal
 
 private val logger = KotlinLogging.logger {}
 
+private val navIdentformat = Regex("[A-Z]\\d{6}")
+
 private object TommeScopes :
     GenerellSystembrukerroller<GenerellSystembrukerrolle>,
     Set<GenerellSystembrukerrolle> by emptySet() {
@@ -32,7 +34,8 @@ suspend fun ApplicationCall.testaktør(): Saksbehandler? {
     val parametere = request.queryParameters
     val testidenter = parametere.getAll("testident") ?: listOf("TEST-SAKSBEHANDLER")
     val testident = testidenter.singleOrNull()
-    if (testident == null || testident !in setOf("TEST-SAKSBEHANDLER", "TEST-BESLUTTER")) {
+    // TODO jah: Dette er dårlige sjekker for dev; vi bør gjøre oppslag på disse via klienten mot azure ad (via den nye nav-proxyen)
+    if (testident == null || (testident !in setOf("TEST-SAKSBEHANDLER", "TEST-BESLUTTER") && !navIdentformat.matches(testident))) {
         respond400BadRequest(melding = "Oppgi høyst én gyldig testident.", kode = "ugyldig_testident")
         return null
     }
