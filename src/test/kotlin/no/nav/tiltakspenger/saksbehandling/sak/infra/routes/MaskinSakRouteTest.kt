@@ -247,6 +247,15 @@ class MaskinSakRouteTest {
     }
 
     @Test
+    fun `maskin uten testident på ukjent behandling faller tilbake til standard testident og stoppes av domenet`() = medMaskinrute { kontekst ->
+        val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
+        val respons = client.post("/sak/${sak.id}/behandling/${RammebehandlingId.random()}/oppdaterSimulering") {
+            bearerAuth("maskin")
+        }
+        respons.status shouldBe HttpStatusCode.InternalServerError
+    }
+
+    @Test
     fun `maskin uten klient-ID får 403 på simulering før saken slås opp`() = medMaskinrute {
         val respons = client.post("/sak/${SakId.random()}/behandling/${RammebehandlingId.random()}/oppdaterSimulering") {
             bearerAuth("maskin-uten-klient")

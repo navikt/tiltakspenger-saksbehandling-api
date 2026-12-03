@@ -295,7 +295,7 @@ open class ApplicationContext(
         HelvedStatusConsumer(
             utbetalingskvitteringRepo = utbetalingContext.utbetalingskvitteringRepo,
             topic = Configuration.helvedStatusTopic,
-            kafkaConfig = kafkaConfig(autoOffsetReset = "earliest"),
+            kafkaConfig = kafkaConfig(autoOffsetReset = "none"),
             clock = clock,
             meterRegistry = meterRegistry,
         )

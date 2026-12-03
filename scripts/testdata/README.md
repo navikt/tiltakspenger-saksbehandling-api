@@ -10,11 +10,14 @@ Lagvis shell-bibliotek for lokal testdata mot LokalMain (`http://localhost:8080`
 
 ## Lag 1 – per endpoint
 
-- `_lib.sh` – felles helpers (BASE_URL, tokens, HTTP, jval, server-sjekk, logging,
-  `post_og_lagre_pdfer` for PDF-responser).
+- `_lib.sh` – felles helpers (BASE_URL, tokens, HTTP, jval, server-sjekk, logging, `post_og_lagre_pdfer` for PDF-responser).
 - `seed-digital-soknad.sh` – oppretter digital søknad via `/dev/soknad/ny`.
 - `hent-eller-opprett-sak.sh FNR [V2|V3]` – oppretter/henter sak via `PUT /sak`; versjonen velger oppdragsversjon når saken opprettes, og avvises i produksjon.
-- `registrer-papir-soknad.sh SAKSNUMMER [SOKNADSTYPE]` – registrerer papirsøknad og returnerer behandling/id. Journalposten er `12345` lokalt og brukerens egen fra SAF i dev; `JOURNALPOST_ID` overstyrer. Tiltaket er fiktivt lokalt; i dev gjelder søknaden hele tiltaket med indeks `TILTAKSINDEKS` (default 0) blant tiltaksdeltakelsene på saken i sb-api (2023–2027) som gir rett. Mottatt dato er tiltakets startdato; `SOKNAD_MOTTATT_DATO` overstyrer.
+- `registrer-papir-soknad.sh SAKSNUMMER [SOKNADSTYPE]` – registrerer papirsøknad og returnerer behandling/id.
+
+  Journalposten er `12345` lokalt og brukerens egen fra SAF i dev; `JOURNALPOST_ID` overstyrer.
+  Tiltaket er fiktivt lokalt; i dev gjelder søknaden hele tiltaket med indeks `TILTAKSINDEKS` (default 0) blant tiltaksdeltakelsene på saken i sb-api (2023–2027) som gir rett.
+  Mottatt dato er tiltakets startdato; `SOKNAD_MOTTATT_DATO` overstyrer.
 - `hent-sak.sh` – henter sak og evt. trekker ut felt via uttrykk.
 - `start-soknadsbehandling.sh` – oppretter søknadsbehandling for digital søknad.
 - `oppdater-innvilgelse.sh` – oppdaterer behandling med resultat INNVILGELSE.
@@ -22,48 +25,33 @@ Lagvis shell-bibliotek for lokal testdata mot LokalMain (`http://localhost:8080`
 - `ta-behandling.sh` – beslutter tar behandlingen (4-øyne) via `POST /behandlinger/ta`.
 - `iverksett.sh` – beslutter iverksetter behandlingen.
 - `opprett-meldekortbehandling.sh` – oppretter meldekortbehandling for kjede.
-- `_meldekort_flyt.py` – delt driver for meldekortflyten (opprett, fyll ut,
-  til beslutning, ta, iverksett); brukes av meldekort-scriptene under.
-- `opprett-klage.sh SAK_ID [VEDTAK_ID]` – oppretter klagebehandling (med VEDTAK_ID:
-  klage på vedtaket, kan opprettholdes).
-- `start-revurdering.sh SAK_ID TYPE [RAMMEVEDTAK_ID]` – starter revurdering
-  (STANS | REVURDERING_INNVILGELSE | OMGJØRING).
+- `_meldekort_flyt.py` – delt driver for meldekortflyten (opprett, fyll ut, til beslutning, ta, iverksett); brukes av meldekort-scriptene under.
+- `opprett-klage.sh SAK_ID [VEDTAK_ID]` – oppretter klagebehandling (med VEDTAK_ID: klage på vedtaket, kan opprettholdes).
+- `start-revurdering.sh SAK_ID TYPE [RAMMEVEDTAK_ID]` – starter revurdering (STANS | REVURDERING_INNVILGELSE | OMGJØRING).
 - `vurder-klage-oppretthold.sh SAK_ID KLAGE_ID` – vurderer klage til OPPRETTHOLD.
-- `forhandsvis-vedtaksbrev.sh SAK_ID BEH_ID RESULTAT [INTERN_DELTAKELSE_ID]` –
-  forhåndsviser rammevedtaksbrev (INNVILGELSE | AVSLAG | STANS |
-  REVURDERING_INNVILGELSE | OMGJØRING | OMGJØRING_OPPHØR) og lagrer PDF-en.
-- `forhandsvis-klagebrev.sh SAK_ID KLAGE_ID [NAVN]` – forhåndsviser klagebrev
-  (avvisning eller innstilling, avhengig av klagens tilstand) og lagrer PDF-en.
-- `forhandsvis-meldekortbrev.sh SAKSNUMMER MELDEKORT_ID` – forhåndsviser
-  meldekortvedtaksbrev og lagrer PDF-en.
+- `forhandsvis-vedtaksbrev.sh SAK_ID BEH_ID RESULTAT [INTERN_DELTAKELSE_ID]` – forhåndsviser rammevedtaksbrev (INNVILGELSE | AVSLAG | STANS | REVURDERING_INNVILGELSE | OMGJØRING | OMGJØRING_OPPHØR) og lagrer PDF-en.
+- `forhandsvis-klagebrev.sh SAK_ID KLAGE_ID [NAVN]` – forhåndsviser klagebrev (avvisning eller innstilling, avhengig av klagens tilstand) og lagrer PDF-en.
+- `forhandsvis-meldekortbrev.sh SAKSNUMMER MELDEKORT_ID` – forhåndsviser meldekortvedtaksbrev og lagrer PDF-en.
 
 ## Lag 2 – kombinasjoner
 
 - `innvilg-og-iverksett.sh` – kjører oppdater → sendtilbeslutning → ta → iverksett.
 - `opprett-innvilget-sak-digital.sh` – digital flyt frem til iverksatt innvilgelse.
 - `opprett-innvilget-sak-papir.sh` – papirflyt frem til iverksatt innvilgelse.
-- `fyll-og-iverksett-meldekort.sh SAKSNUMMER [DATO=STATUS ...]` – oppretter, fyller
-  ut og iverksetter meldekort på første kjede (default: rett-hverdager deltatt).
-- `opprett-meldekort-korrigering.sh SAKSNUMMER [DATO=STATUS ...]` – korrigerende
-  meldekortbehandling som blir stående åpen, med simulering i behandlingsbildet.
+- `fyll-og-iverksett-meldekort.sh SAKSNUMMER [DATO=STATUS ...]` – oppretter, fyller ut og iverksetter meldekort på første kjede (default: rett-hverdager deltatt).
+- `opprett-meldekort-korrigering.sh SAKSNUMMER [DATO=STATUS ...]` – korrigerende meldekortbehandling som blir stående åpen, med simulering i behandlingsbildet.
 
 ## Lag 3 – toppnivå
 
 - `opprett-alt-digital.sh` – digital innvilgelse + meldekortbehandling + klage.
 - `opprett-alt-papir.sh` – papir innvilgelse + meldekortbehandling + klage.
-- `opprett-simuleringsscenarioer.sh` – elleve saker som dekker simuleringsvisningene:
-  ren ytelse, feilutbetaling, justering endags/flerdags, ubalansert justering,
-  trekk med reversering, trekk med justering på tvers av meldeperioder (dev-casen
-  i `TrekkMedJusteringFraDevTest`, tillates med advarsel), justering over
-  månedsskiftet, ytelse flyttet mellom meldeperioder (sperres), feilutbetaling
-  + etterbetaling splittet av månedsskiftet, og en eksakt avspilling av dev-casen
-  i `TrekkMedJusteringFraDevTest` (innspilte responser, valgt på meldeperiode). Sperre-scenarioene trigges av faste
-  test-fødselsnumre som simuleringsfaken kjenner igjen (`DevSimuleringsscenario`
-  i saksbehandling-api). Personer gjenbrukes mellom kjøringer lokalt – endrer du
-  et scenariooppsett, bytt fnr i både enumen og skriptet, eller nullstill basen.
-- `forhandsvis-alle-pdfer.sh` – innvilget sak + forhåndsvisning av alle PDF-brev
-  (vedtaksbrev, meldekortvedtaksbrev, klagebrev). PDF-ene lagres i `$PDF_UT_DIR`
-  (default `/tmp/tiltakspenger-pdfer`), én fil per brev.
+- `opprett-simuleringsscenarioer.sh` – elleve saker som dekker simuleringsvisningene: ren ytelse, feilutbetaling, justering endags/flerdags, ubalansert justering, trekk med reversering, trekk med justering på tvers av meldeperioder (dev-casen i `TrekkMedJusteringFraDevTest`, tillates med advarsel), justering over månedsskiftet, ytelse flyttet mellom meldeperioder (sperres), feilutbetaling + etterbetaling splittet av månedsskiftet, og en eksakt avspilling av dev-casen i `TrekkMedJusteringFraDevTest` (innspilte responser, valgt på meldeperiode).
+
+  Sperre-scenarioene trigges av faste test-fødselsnumre som simuleringsfaken kjenner igjen (`DevSimuleringsscenario` i saksbehandling-api).
+  Personer gjenbrukes mellom kjøringer lokalt – endrer du et scenariooppsett, bytt fnr i både enumen og skriptet, eller nullstill basen.
+- `forhandsvis-alle-pdfer.sh` – innvilget sak + forhåndsvisning av alle PDF-brev (vedtaksbrev, meldekortvedtaksbrev, klagebrev).
+
+  PDF-ene lagres i `$PDF_UT_DIR` (default `/tmp/tiltakspenger-pdfer`), én fil per brev.
 
 ## Dev
 
@@ -96,7 +84,7 @@ Scriptene godtar bare syntetiske fødselsnumre: Navs serie fra Dolly og testnorg
 - `migrer-uten-kontrollsimulering.sh SAKSNUMMER ...` – migrerer flere V2-saker parallelt, opphever sperren straks uten kontrollsimulering og iverksetter et meldekort etter OK fra Hel Ved.
 - `sjekk-testbrukere.sh` – slår opp hver bruker i `.dev-testbrukere.json` (tiltak med rett på tiltakspenger fra `GET /tiltak` i soknad-api, og sak fra sb-api), lagrer svaret i fila og lister brukerne med søkbare tiltak. `V3-KLAR` er `ja` når brukeren ikke har sak og et tiltak startet minst fire uker tilbake og varer forbi kravfristen.
 - `send-soknad-dev.sh FNR [TILTAKSINDEKS]` – sender en søknad til soknad-api i dev som brukeren selv (TokenX-token fra tokengeneratoren) og venter til den er hos sb-api.
-- `fullfor-soknadsbehandling.sh SAKSNUMMER [FOM TOM]` – fører den nyeste søknadsbehandlingen fram til vedtak, også når den starter som automatisk behandling. Virker lokalt også.
+- `fullfor-soknadsbehandling.sh SAKSNUMMER [FOM TOM]` – fører den nyeste søknadsbehandlingen fram til vedtak, også når den starter som automatisk behandling, og virker lokalt også.
 - `helved-v3-scenarioer.sh FNR|SAKSNUMMER [TILTAKSINDEKS]` – legacy-modus med innvilgelse, første utbetaling, ny meldeperiode, korrigering med feilutbetaling, korrigering med etterbetaling og stans på én sak.
 - `helved-v3-scenarioer.sh forbered-papir FNR V2|V3 [TILTAKSINDEKS]` – oppretter en ny sak, registrerer papirsøknad og fører den til VEDTATT.
 - `helved-v3-scenarioer.sh fullfor MANIFEST.tsv` – fører hver unike sak i første kolonne til VEDTATT og hopper over en allerede vedtatt nyeste papirsøknad.
@@ -110,7 +98,10 @@ Samme journalpost kan brukes til flere søknader.
 Scriptene under snakker rett med SAF og dokarkiv i dev med maskintoken fra tokengeneratoren, så de trenger naisdevice, men ingen OBO-tokens.
 
 - `finn-journalpost.sh FNR` – skriver ut en av brukerens journalposter fra SAF, helst en søknad med tema IND, ellers den nyeste. `registrer-papir-soknad.sh` bruker den selv i dev.
-- `opprett-journalpost.sh FNR` – lager en inngående journalpost med en skannet testsøknad (tema IND, kanal SKAN_IM) i dokarkiv og skriver ut id-en. Bruk den når brukeren ikke har noen journalposter, i stedet for å lage en i Gosys. `tiltakspenger-journalposthendelser` journalfører den på brukerens sak, eller lager en journalføringsoppgave i Gosys i dev, som for en ekte papirsøknad.
+- `opprett-journalpost.sh FNR` – lager en inngående journalpost med en skannet testsøknad (tema IND, kanal SKAN_IM) i dokarkiv og skriver ut id-en.
+
+  Bruk den når brukeren ikke har noen journalposter, i stedet for å lage en i Gosys.
+  `tiltakspenger-journalposthendelser` journalfører den på brukerens sak, eller lager en journalføringsoppgave i Gosys i dev, som for en ekte papirsøknad.
 
 ```bash
 MILJO=dev ./hent-eller-opprett-sak.sh <FNR> V2
@@ -193,9 +184,7 @@ SAKSNUMMER	FORVENTET_OK
 
 ## PDF-forhåndsvisning: forutsetninger
 
-`LokalMain` bruker ekte pdfgenrs-klient, så pdfgenrs må kjøre i docker på `8084`
-for at forhåndsvisning skal virke (`docker compose up -d` i metarepoet).
+`LokalMain` bruker ekte pdfgenrs-klient, så pdfgenrs må kjøre i docker på `8084` for at forhåndsvisning skal virke (`docker compose up -d` i metarepoet).
 Responsen er én PDF, som `post_og_lagre_pdfer` i `_lib.sh` lagrer til fil.
 
-PDF-er som kun genereres av jobber (journalføring av vedtaksbrev m.m.) dekkes
-ikke av disse scriptene.
+PDF-er som kun genereres av jobber (journalføring av vedtaksbrev m.m.) dekkes ikke av disse scriptene.

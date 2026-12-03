@@ -13,7 +13,7 @@ usage() {
 [[ $# -le 1 ]] || usage
 require_server
 
-fnr="${1:-12345678911}"
+fnr="${1:-12845678911}"
 saksnummer="$("${SCRIPT_DIR}/hent-eller-opprett-sak.sh" "$fnr")"
 sak_id="$("${SCRIPT_DIR}/hent-sak.sh" "$saksnummer" "sakId")"
 registrer_output="$("${SCRIPT_DIR}/registrer-papir-soknad.sh" "$saksnummer")"
