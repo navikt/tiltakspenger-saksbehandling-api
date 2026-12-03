@@ -170,4 +170,4 @@ Bare Team Sak og Team Spenn leser tabellene, så en feil synes ikke hos oss; avk
 ## Lokal testdata
 
 - Hvordan du oppretter en meldekortbehandling og en klagebehandling lokalt (scripts, curl og GUI fra A til Å, både digital og papir søknad) er dokumentert i frontend-repoet: [`../tiltakspenger-saksbehandling/docs/opprette-behandlinger-lokalt.md`](../tiltakspenger-saksbehandling/docs/opprette-behandlinger-lokalt.md).
-- Kjørbare script ligger i [`../tiltakspenger-saksbehandling/scripts/testdata/`](../tiltakspenger-saksbehandling/scripts/testdata/) og kjører mot `LokalMain` på `http://localhost:8080`.
+- Kjørbare script ligger i [`scripts/testdata/`](scripts/testdata/) og kjører mot `LokalMain` på `http://localhost:8080`.

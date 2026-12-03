@@ -98,7 +98,7 @@ interface SimuleringMother {
  * OS lager dem ved motregning mot forhold utenfor behandlingen -- kravgrunnlag, namsmann -- så lokalt må de bestilles eksplisitt.
  * Opprett saken med scenarioets fødselsnummer, så får alle simuleringene på saken scenarioets oppførsel.
  * Personen gjenbrukes mellom kjøringer lokalt -- endres scenariooppsettet (f.eks. innvilgelsesperioden), må fødselsnummeret byttes eller databasen resettes.
- * Scriptene i tiltakspenger-saksbehandling `scripts/testdata/` gjør dette for deg.
+ * Scriptene i `scripts/testdata/` gjør dette for deg.
  */
 enum class DevSimuleringsscenario(val fnr: String) {
     /**
