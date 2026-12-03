@@ -286,7 +286,7 @@ open class ApplicationContext(
         KlageinstansKlagehendelseConsumer(
             klagehendelseRepo = klagebehandlingContext.klagehendelseRepo,
             clock = clock,
-            kafkaConfig = kafkaConfig(autoOffsetReset = "earliest"),
+            kafkaConfig = kafkaConfig(autoOffsetReset = "none"),
             meterRegistry = meterRegistry,
         )
     }
