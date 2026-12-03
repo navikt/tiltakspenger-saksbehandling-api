@@ -59,6 +59,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.taRamme
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.BarnetilleggFraSøknad
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.Søknad
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
 import no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv
@@ -463,6 +464,50 @@ class ForlengelseRouteTest {
             forlengelsesvedtak.rammebehandling.tiltakOgAntallDager() shouldBe forventet
             forlengelsesvedtak.omgjørRammevedtak.rammevedtakIDer shouldBe listOf(vedtak.id)
             forlengelsesvedtak.omgjørRammevedtak.perioder shouldBe listOf(1.mars(2025) til 31.mars(2025))
+        }
+    }
+
+    @Test
+    fun `tiltaksdeltakelse som ikke lenger kan innvilges, kan ikke videreføres når en annen forlenges fra tidligere`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val deltakelseA = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+            val deltakelseB = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+            val (sak) = iverksettSøknadsbehandling(
+                tac = tac,
+                tiltaksdeltakelse = deltakelseA,
+                innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseA),
+            )
+            iverksettSøknadsbehandling(
+                tac = tac,
+                sakId = sak.id,
+                fnr = sak.fnr,
+                tiltaksdeltakelse = deltakelseB,
+                innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseB),
+            )
+            val (_, vedtak) = iverksettRevurderingInnvilgelse(
+                tac = tac,
+                sakId = sak.id,
+                innvilgelsesperioder = innvilgelsesperioder(
+                    innvilgelsesperiode(1.januar(2025) til 28.februar(2025), nonEmptyListOf(deltakelseA, deltakelseB)),
+                    innvilgelsesperiode(1.mars(2025) til 31.mars(2025), deltakelseA),
+                ),
+            )
+            tac.oppdaterTiltaksdeltakelse(sak.fnr, deltakelseA.copy(deltakelseStatus = TiltakDeltakerstatus.IkkeAktuell))
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(
+                        deltakelseA.internDeltakelseId to listOf(1.mars(2025) til 31.mars(2025)),
+                        deltakelseB.internDeltakelseId to listOf(1.mars(2025) til 31.mai(2025)),
+                    ),
+                    antallDager = listOf((1.mars(2025) til 31.mai(2025)) to 10),
+                ),
+                forventet = feil(400),
+            ).third.skalHaFeilkode("tiltaksdeltakelsen_kan_ikke_forlenges")
         }
     }
 

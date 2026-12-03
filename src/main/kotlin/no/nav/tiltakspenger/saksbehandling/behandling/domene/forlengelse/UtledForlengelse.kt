@@ -84,9 +84,13 @@ fun Sak.utledForlengelse(
             val tiltaksdeltakelse = tiltaksdeltakelserIVedtaket.find { it.internDeltakelseId == tiltaksdeltakerId }
                 ?: return KanIkkeForlenge.TiltaksdeltakelsenKanIkkeForlenges(tiltaksdeltakerId).left()
 
-            val deltakelsesperiode = revurdering.saksopplysninger.getTiltaksdeltakelse(tiltaksdeltakerId)?.lukketPeriode
-            if (deltakelsesperiode == null || !deltakelsesperiode.inneholderHele(periode)) {
+            val deltakelse = revurdering.saksopplysninger.getTiltaksdeltakelse(tiltaksdeltakerId)
+            if (deltakelse?.lukketPeriode?.inneholderHele(periode) != true) {
                 return KanIkkeForlenge.TiltaksdeltakelsenDekkerIkkeForlengelsen(periode).left()
+            }
+            // Gjelder også periodene som videreføres fra vedtaket, siden de innvilges på nytt i forlengelsen.
+            if (!deltakelse.kanInnvilges) {
+                return KanIkkeForlenge.TiltaksdeltakelsenKanIkkeForlenges(tiltaksdeltakerId).left()
             }
 
             periode.trekkFra(tiltaksdeltakelse.innvilgetIVedtaket).onEach { nyPeriode ->
