@@ -16,6 +16,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.antallD
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelsenSomForlenges
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.AntallDagerPerMeldeperiodeDTO
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.ForlengetTiltaksdeltakelseDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.HjemmelForStansDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelsesperioderDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.RammebehandlingResultatTypeDTO
@@ -77,8 +78,7 @@ interface ForhåndsvisRammevedtaksbrevTestbuilder {
                 "valgteHjemler": ${valgteHjemler?.joinToString(prefix = "[", postfix = "]") { """"$it"""" }},
                 "barnetillegg": ${barnetillegg?.let { serialize(it) }},
                 "resultat": "$resultat",
-                "tilOgMed": ${tilOgMed?.let { "\"$it\"" }},
-                "internDeltakelseId": ${internDeltakelseId?.let { "\"$it\"" }},
+                "tiltaksdeltakelser": ${tilOgMed?.let { serialize(listOf(ForlengetTiltaksdeltakelseDTO(internDeltakelseId.toString(), it))) }},
                 "antallDagerPerMeldeperiode": ${antallDagerPerMeldeperiode?.let { serialize(it) }},
                 "avslagsgrunner": ${avslagsgrunner?.joinToString(prefix = "[", postfix = "]") { """"$it"""" }},
                 "innvilgelsesperioder": ${innvilgelsesperioder?.let { serialize(it) }}

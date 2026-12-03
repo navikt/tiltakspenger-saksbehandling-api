@@ -21,6 +21,8 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SkalJournalføreNotat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskForlengelse.AutomatiskForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskForlengelse.utledAutomatiskForlengelse
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengedeTiltaksdeltakelser
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengetTiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.utledForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.gjenoppta.GjenopptaRammebehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.gjenoppta.gjenoppta
@@ -207,8 +209,14 @@ class DelautomatiskForlengelseService(
             correlationId = correlationId,
             begrunnelseVilkårsvurdering = automatiskForlengelse.begrunnelse,
             fritekstTilVedtaksbrev = null,
-            tilOgMed = automatiskForlengelse.innvilgelsesperiode.tilOgMed,
-            tiltaksdeltakerId = automatiskForlengelse.tiltaksdeltakerId,
+            tiltaksdeltakelser = ForlengedeTiltaksdeltakelser(
+                nonEmptyListOf(
+                    ForlengetTiltaksdeltakelse(
+                        tiltaksdeltakerId = automatiskForlengelse.tiltaksdeltakerId,
+                        tilOgMed = automatiskForlengelse.innvilgelsesperiode.tilOgMed,
+                    ),
+                ),
+            ),
             antallDagerPerMeldeperiode = SammenhengendePeriodisering(
                 automatiskForlengelse.antallDagerPerMeldeperiode,
                 automatiskForlengelse.innvilgelsesperiode,
@@ -221,8 +229,7 @@ class DelautomatiskForlengelseService(
 
         val utledetForlengelse = utledForlengelse(
             revurdering = revurdering,
-            tilOgMed = kommando.tilOgMed,
-            tiltaksdeltakerId = kommando.tiltaksdeltakerId,
+            tiltaksdeltakelser = kommando.tiltaksdeltakelser,
             antallDagerPerMeldeperiode = kommando.antallDagerPerMeldeperiode,
             barnetillegg = kommando.barnetillegg,
         ).getOrElse {

@@ -15,7 +15,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterRe
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterRevurderingKommando.Stans.ValgtStansFraOgMed
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse.Companion.toBegrunnelse
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import java.time.LocalDate
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "resultat")
@@ -63,14 +62,14 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
     }
 
     /**
+     * @param tiltaksdeltakelser Tiltaksdeltakelsene vedtaket forlenges for, hver med sin egen til og med-dato.
      * @param antallDagerPerMeldeperiode Kan periodiseres, men periodene må dekke hele forlengelsen uten hull eller overlapp.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
      */
     data class Forlengelse(
         override val fritekstTilVedtaksbrev: String?,
         override val begrunnelseVilkårsvurdering: String?,
-        val tilOgMed: LocalDate,
-        val internDeltakelseId: String,
+        val tiltaksdeltakelser: List<ForlengetTiltaksdeltakelseDTO>,
         val antallDagerPerMeldeperiode: List<AntallDagerPerMeldeperiodeDTO>,
         val barnetillegg: OppdaterBarnetilleggDTO?,
         override val skalSendeVedtaksbrev: Boolean = true,
@@ -92,8 +91,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
                 correlationId = correlationId,
                 begrunnelseVilkårsvurdering = begrunnelseVilkårsvurdering?.toBegrunnelse(),
                 fritekstTilVedtaksbrev = fritekstTilVedtaksbrev?.let { FritekstTilVedtaksbrev.create(it) },
-                tilOgMed = tilOgMed,
-                tiltaksdeltakerId = TiltaksdeltakerId.fromString(internDeltakelseId),
+                tiltaksdeltakelser = tiltaksdeltakelser.tilForlengedeTiltaksdeltakelser(),
                 antallDagerPerMeldeperiode = antallDagerPerMeldeperiode.tilPeriodisering(),
                 barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
                 skalSendeVedtaksbrev = skalSendeVedtaksbrev,

@@ -7,9 +7,8 @@ import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.periodisering.IkkeTomPeriodisering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengedeTiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ValgtBarnetillegg
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
-import java.time.LocalDate
 
 /**
  * Forhåndsviser vedtaksbrevet for en forlengelse med verdiene saksbehandler har i skjemaet.
@@ -23,8 +22,7 @@ data class ForhåndsvisVedtaksbrevForForlengelseKommando(
     override val correlationId: CorrelationId,
     override val saksbehandler: Saksbehandler,
     override val fritekstTilVedtaksbrev: FritekstTilVedtaksbrev?,
-    val tilOgMed: LocalDate,
-    val tiltaksdeltakerId: TiltaksdeltakerId,
+    val tiltaksdeltakelser: ForlengedeTiltaksdeltakelser,
     val antallDagerPerMeldeperiode: IkkeTomPeriodisering<AntallDagerForMeldeperiode>,
     val barnetillegg: ValgtBarnetillegg?,
 ) : ForhåndsvisVedtaksbrevForRevurderingKommando

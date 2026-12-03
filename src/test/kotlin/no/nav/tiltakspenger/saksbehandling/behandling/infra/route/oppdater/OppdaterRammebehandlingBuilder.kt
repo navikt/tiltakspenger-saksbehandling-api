@@ -23,6 +23,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.antallD
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelsenSomForlenges
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.tilOppdaterBarnetilleggDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.AntallDagerPerMeldeperiodeDTO
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.ForlengetTiltaksdeltakelseDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelsesperioderDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilHjemmelForOpphørDTO
@@ -304,6 +305,8 @@ interface OppdaterRammebehandlingBuilder {
     }
 
     /**
+     * Forlenger enten én tiltaksdeltakelse til og med [tilOgMed], eller hver av [tiltaksdeltakelser] til og med sin egen dato.
+     *
      * @param tiltaksdeltakerId Null betyr tiltaksdeltakelsen på siste innvilgede dag i vedtaket som forlenges.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
      * @param antallDagerPerMeldeperiode Null betyr antall dager på siste innvilgede dag i vedtaket som forlenges, for hele forlengelsen.
@@ -312,8 +315,9 @@ interface OppdaterRammebehandlingBuilder {
         tac: TestApplicationContext,
         sakId: SakId,
         behandlingId: RammebehandlingId,
-        tilOgMed: LocalDate,
+        tilOgMed: LocalDate? = null,
         tiltaksdeltakerId: TiltaksdeltakerId? = null,
+        tiltaksdeltakelser: List<Pair<TiltaksdeltakerId, LocalDate>>? = null,
         barnetillegg: Barnetillegg? = null,
         antallDagerPerMeldeperiode: List<PeriodeMedVerdi<AntallDagerForMeldeperiode>>? = null,
         begrunnelseVilkårsvurdering: String? = null,
@@ -321,7 +325,11 @@ interface OppdaterRammebehandlingBuilder {
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
     ): Triple<Sak, Rammebehandling, String> {
-        val antallDager = (antallDagerPerMeldeperiode ?: tac.sakContext.sakRepo.hentForSakId(sakId)!!.antallDagerForHeleForlengelsen(behandlingId, tilOgMed))
+        require((tilOgMed == null) != (tiltaksdeltakelser == null)) { "Angi enten tilOgMed eller tiltaksdeltakelser" }
+        val sak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
+        val forlengedeTiltaksdeltakelser = tiltaksdeltakelser?.map { (id, dato) -> ForlengetTiltaksdeltakelseDTO(id.toString(), dato) }
+            ?: listOf(ForlengetTiltaksdeltakelseDTO((tiltaksdeltakerId ?: sak.tiltaksdeltakelsenSomForlenges(behandlingId)).toString(), tilOgMed!!))
+        val antallDager = (antallDagerPerMeldeperiode ?: sak.antallDagerForHeleForlengelsen(behandlingId, forlengedeTiltaksdeltakelser.maxOf { it.tilOgMed }))
             .map { AntallDagerPerMeldeperiodeDTO(periode = it.periode.toDTO(), antallDagerPerMeldeperiode = it.verdi.value) }
 
         @Language("JSON")
@@ -330,8 +338,7 @@ interface OppdaterRammebehandlingBuilder {
               "resultat": "FORLENGELSE",
               "begrunnelseVilkårsvurdering": ${begrunnelseVilkårsvurdering?.medQuotes()},
               "fritekstTilVedtaksbrev": ${fritekstTilVedtaksbrev?.medQuotes()},
-              "tilOgMed": "$tilOgMed",
-              "internDeltakelseId": "${tiltaksdeltakerId ?: tac.sakContext.sakRepo.hentForSakId(sakId)!!.tiltaksdeltakelsenSomForlenges(behandlingId)}",
+              "tiltaksdeltakelser": ${serialize(forlengedeTiltaksdeltakelser)},
               "antallDagerPerMeldeperiode": ${serialize(antallDager)},
               "barnetillegg": ${barnetillegg?.let { serialize(it.tilOppdaterBarnetilleggDTO()) }},
               "skalSendeVedtaksbrev": true,

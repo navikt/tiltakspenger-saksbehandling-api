@@ -11,10 +11,12 @@ import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev.Companion.toFritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.AntallDagerPerMeldeperiodeDTO
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.ForlengetTiltaksdeltakelseDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.HjemmelForOpphørDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.HjemmelForStansDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelsesperioderDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.ValgtHjemmelForAvslagDTO
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilForlengedeTiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilPeriodisering
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.toAvslagsgrunnlag
@@ -27,7 +29,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.Fo
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevForSøknadsbehandlingAvslagKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevForSøknadsbehandlingInnvilgelseKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevKommando
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import java.time.LocalDate
 
 /**
@@ -200,8 +201,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
      */
     data class Forlengelse(
         val fritekst: String?,
-        val tilOgMed: LocalDate,
-        val internDeltakelseId: String,
+        val tiltaksdeltakelser: List<ForlengetTiltaksdeltakelseDTO>,
         val antallDagerPerMeldeperiode: List<AntallDagerPerMeldeperiodeDTO>,
         val barnetillegg: OppdaterBarnetilleggDTO?,
     ) : ForhåndsvisVedtaksbrevRequestBody {
@@ -217,8 +217,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
                 correlationId = correlationId,
                 saksbehandler = saksbehandler,
                 fritekstTilVedtaksbrev = fritekst?.toFritekstTilVedtaksbrev(),
-                tilOgMed = tilOgMed,
-                tiltaksdeltakerId = TiltaksdeltakerId.fromString(internDeltakelseId),
+                tiltaksdeltakelser = tiltaksdeltakelser.tilForlengedeTiltaksdeltakelser(),
                 antallDagerPerMeldeperiode = antallDagerPerMeldeperiode.tilPeriodisering(),
                 barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
             )

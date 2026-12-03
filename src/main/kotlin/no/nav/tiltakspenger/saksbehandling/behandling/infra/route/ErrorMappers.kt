@@ -103,7 +103,7 @@ fun KanIkkeOppdatereBehandling.tilStatusOgErrorJson(): Pair<HttpStatusCode, Erro
     )
 
     is KanIkkeForlenge.TiltaksdeltakelsenDekkerIkkeForlengelsen -> HttpStatusCode.BadRequest to ErrorJson(
-        "Tiltaksdeltakelsen dekker ikke hele forlengelsen ${this.forlengelsesperiode}",
+        "Tiltaksdeltakelsen dekker ikke hele perioden ${this.periode} den forlenges for",
         "tiltaksdeltakelsen_dekker_ikke_forlengelsen",
     )
 

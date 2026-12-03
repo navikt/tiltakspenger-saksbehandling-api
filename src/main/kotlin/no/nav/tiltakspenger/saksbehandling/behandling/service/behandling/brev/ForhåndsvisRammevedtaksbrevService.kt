@@ -164,8 +164,7 @@ class ForhåndsvisRammevedtaksbrevService(
         val (innvilgelsesperioder, barnetilleggsperioder, barnSomFyller16) = if (behandling.brukSkjema(kommando)) {
             val utledet = sak.utledForlengelse(
                 revurdering = behandling,
-                tilOgMed = kommando.tilOgMed,
-                tiltaksdeltakerId = kommando.tiltaksdeltakerId,
+                tiltaksdeltakelser = kommando.tiltaksdeltakelser,
                 antallDagerPerMeldeperiode = kommando.antallDagerPerMeldeperiode,
                 barnetillegg = kommando.barnetillegg,
             ).getOrElse {

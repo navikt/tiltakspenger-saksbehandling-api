@@ -15,9 +15,9 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.HjemmelForStans
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.InnvilgelsesperiodeKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Prioritering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SkalJournalføreNotat
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengedeTiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ValgtBarnetillegg
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import java.time.LocalDate
 
 sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
@@ -98,7 +98,7 @@ sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
         OppdaterBehandlingKommando.Innvilgelse
 
     /**
-     * Saksbehandler velger bare ny til og med-dato, hvilken tiltaksdeltakelse vedtaket forlenges for og antall dager per meldeperiode.
+     * Saksbehandler velger bare hvilke tiltaksdeltakelser vedtaket forlenges for, en til og med-dato for hver av dem og antall dager per meldeperiode.
      * Resten utledes fra vedtaket som forlenges, se [no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.utledForlengelse].
      *
      * @param antallDagerPerMeldeperiode Kan periodiseres, men må dekke hele forlengelsen.
@@ -111,8 +111,7 @@ sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
         override val correlationId: CorrelationId,
         override val begrunnelseVilkårsvurdering: Begrunnelse?,
         override val fritekstTilVedtaksbrev: FritekstTilVedtaksbrev?,
-        val tilOgMed: LocalDate,
-        val tiltaksdeltakerId: TiltaksdeltakerId,
+        val tiltaksdeltakelser: ForlengedeTiltaksdeltakelser,
         val antallDagerPerMeldeperiode: IkkeTomPeriodisering<AntallDagerForMeldeperiode>,
         val barnetillegg: ValgtBarnetillegg?,
         override val skalSendeVedtaksbrev: Boolean,

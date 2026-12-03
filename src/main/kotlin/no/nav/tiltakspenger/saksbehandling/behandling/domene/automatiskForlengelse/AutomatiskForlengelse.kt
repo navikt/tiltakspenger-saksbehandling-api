@@ -171,7 +171,7 @@ fun Sak.utledAutomatiskForlengelse(
     val antallBarnIVedtaket = sisteInnvilgedeDag?.let { rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(it) } ?: AntallBarn.ZERO
     val barnetillegg = innvilgelsesperiode?.let {
         utledBarnetilleggForForlengelse(
-            tiltaksdeltakerId = tiltaksdeltakerId,
+            tiltaksdeltakerIder = nonEmptyListOf(tiltaksdeltakerId),
             sisteInnvilgedeDag = sisteInnvilgedeDag!!,
             innvilgelsesperiode = it,
         ).onLeft { grunn -> grunner.add(grunn) }.getOrNull()

@@ -22,8 +22,8 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
     /** Tiltaksdeltakelsen var ikke innvilget i vedtaket som forlenges, eller varer ikke lenger enn vedtaket. */
     data class TiltaksdeltakelsenKanIkkeForlenges(val tiltaksdeltakerId: TiltaksdeltakerId) : KanIkkeForlenge
 
-    /** Tiltaksdeltakelsen i saksopplysningene dekker ikke hele forlengelsen, eller finnes ikke lenger. */
-    data class TiltaksdeltakelsenDekkerIkkeForlengelsen(val forlengelsesperiode: Periode) : KanIkkeForlenge
+    /** Tiltaksdeltakelsen i saksopplysningene dekker ikke hele [periode] den forlenges for, eller finnes ikke lenger. */
+    data class TiltaksdeltakelsenDekkerIkkeForlengelsen(val periode: Periode) : KanIkkeForlenge
 
     /** Periodene for antall dager per meldeperiode dekker ikke nøyaktig hele forlengelsen, eller har hull. */
     data class AntallDagerDekkerIkkeForlengelsen(val forlengelsesperiode: Periode) : KanIkkeForlenge

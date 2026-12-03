@@ -104,7 +104,7 @@ class PersonidentVedInngangTest {
             val behandling = "/sak/${sak.id}/behandling/${RammebehandlingId.random()}"
             avvis(
                 "$behandling/forhandsvis",
-                """{"resultat":"FORLENGELSE","tilOgMed":"2025-01-31","internDeltakelseId":"${tiltak.internDeltakelseId}","antallDagerPerMeldeperiode":[{"periode":{"fraOgMed":"2025-01-01","tilOgMed":"2025-01-31"},"antallDagerPerMeldeperiode":10}],"barnetillegg":{"barn":[{"fnr":"${ordinær.verdi}","fødselsdato":"2015-01-01","kilde":"SAKSBEHANDLER"}]}}""",
+                """{"resultat":"FORLENGELSE","tiltaksdeltakelser":[{"internDeltakelseId":"${tiltak.internDeltakelseId}","tilOgMed":"2025-01-31"}],"antallDagerPerMeldeperiode":[{"periode":{"fraOgMed":"2025-01-01","tilOgMed":"2025-01-31"},"antallDagerPerMeldeperiode":10}],"barnetillegg":{"barn":[{"fnr":"${ordinær.verdi}","fødselsdato":"2015-01-01","kilde":"SAKSBEHANDLER"}]}}""",
                 saksbehandler,
                 ordinær,
             )
