@@ -62,15 +62,14 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
     }
 
     /**
-     * @param tiltaksdeltakelser Tiltaksdeltakelsene vedtaket forlenges for, hver med sin egen til og med-dato.
-     * @param antallDagerPerMeldeperiode Kan periodiseres, men periodene må dekke hele forlengelsen uten hull eller overlapp.
+     * @param innvilgelsesperioder Periodene for tiltaksdeltakelsene vedtaket forlenges for, som ved en innvilgelse.
+     * Må starte dagen etter vedtaket som forlenges, og kan ikke ha hull.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
      */
     data class Forlengelse(
         override val fritekstTilVedtaksbrev: String?,
         override val begrunnelseVilkårsvurdering: String?,
-        val tiltaksdeltakelser: List<ForlengetTiltaksdeltakelseDTO>,
-        val antallDagerPerMeldeperiode: List<AntallDagerPerMeldeperiodeDTO>,
+        val innvilgelsesperioder: InnvilgelsesperioderDTO,
         val barnetillegg: OppdaterBarnetilleggDTO?,
         override val skalSendeVedtaksbrev: Boolean = true,
         override val prioritering: OppdaterPrioriteringDTO? = null,
@@ -91,8 +90,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
                 correlationId = correlationId,
                 begrunnelseVilkårsvurdering = begrunnelseVilkårsvurdering?.toBegrunnelse(),
                 fritekstTilVedtaksbrev = fritekstTilVedtaksbrev?.let { FritekstTilVedtaksbrev.create(it) },
-                tiltaksdeltakelser = tiltaksdeltakelser.tilForlengedeTiltaksdeltakelser(),
-                antallDagerPerMeldeperiode = antallDagerPerMeldeperiode.tilPeriodisering(),
+                innvilgelsesperioder = innvilgelsesperioder.tilKommando(),
                 barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
                 skalSendeVedtaksbrev = skalSendeVedtaksbrev,
                 prioritering = prioritering?.tilDomene(),

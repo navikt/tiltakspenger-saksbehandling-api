@@ -21,8 +21,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SkalJournalføreNotat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskForlengelse.AutomatiskForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskForlengelse.utledAutomatiskForlengelse
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengedeTiltaksdeltakelser
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengetTiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.utledForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.gjenoppta.GjenopptaRammebehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.gjenoppta.gjenoppta
@@ -209,16 +207,12 @@ class DelautomatiskForlengelseService(
             correlationId = correlationId,
             begrunnelseVilkårsvurdering = automatiskForlengelse.begrunnelse,
             fritekstTilVedtaksbrev = null,
-            tiltaksdeltakelser = ForlengedeTiltaksdeltakelser(
-                nonEmptyListOf(
-                    ForlengetTiltaksdeltakelse(
-                        tiltaksdeltakerId = automatiskForlengelse.tiltaksdeltakerId,
-                        tilOgMed = automatiskForlengelse.innvilgelsesperiode.tilOgMed,
-                    ),
+            innvilgelsesperioder = SammenhengendePeriodisering(
+                InnvilgelsesperiodeKommando(
+                    periode = automatiskForlengelse.innvilgelsesperiode,
+                    internDeltakelseIder = nonEmptyListOf(automatiskForlengelse.tiltaksdeltakerId),
+                    antallDagerPerMeldeperiode = automatiskForlengelse.antallDagerPerMeldeperiode,
                 ),
-            ),
-            antallDagerPerMeldeperiode = SammenhengendePeriodisering(
-                automatiskForlengelse.antallDagerPerMeldeperiode,
                 automatiskForlengelse.innvilgelsesperiode,
             ),
             barnetillegg = null,
@@ -229,8 +223,7 @@ class DelautomatiskForlengelseService(
 
         val utledetForlengelse = utledForlengelse(
             revurdering = revurdering,
-            tiltaksdeltakelser = kommando.tiltaksdeltakelser,
-            antallDagerPerMeldeperiode = kommando.antallDagerPerMeldeperiode,
+            innvilgelsesperioder = kommando.innvilgelsesperioder,
             barnetillegg = kommando.barnetillegg,
         ).getOrElse {
             log.warn { "Kunne ikke utlede automatisk forlengelse: $it - ${revurdering.loggkontekst(correlationId)}" }

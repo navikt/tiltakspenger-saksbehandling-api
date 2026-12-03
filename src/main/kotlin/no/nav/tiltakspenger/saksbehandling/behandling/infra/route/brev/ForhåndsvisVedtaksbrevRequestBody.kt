@@ -10,15 +10,11 @@ import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev.Companion.toFritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.AntallDagerPerMeldeperiodeDTO
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.ForlengetTiltaksdeltakelseDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.HjemmelForOpphørDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.HjemmelForStansDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelsesperioderDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.ValgtHjemmelForAvslagDTO
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilForlengedeTiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilKommando
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilPeriodisering
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.toAvslagsgrunnlag
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.toDomain
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevForForlengelseKommando
@@ -196,13 +192,12 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
     }
 
     /**
-     * @param antallDagerPerMeldeperiode Kan periodiseres, men periodene må dekke hele forlengelsen uten hull eller overlapp.
+     * @param innvilgelsesperioder Må starte dagen etter vedtaket som forlenges, og kan ikke ha hull.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
      */
     data class Forlengelse(
         val fritekst: String?,
-        val tiltaksdeltakelser: List<ForlengetTiltaksdeltakelseDTO>,
-        val antallDagerPerMeldeperiode: List<AntallDagerPerMeldeperiodeDTO>,
+        val innvilgelsesperioder: InnvilgelsesperioderDTO,
         val barnetillegg: OppdaterBarnetilleggDTO?,
     ) : ForhåndsvisVedtaksbrevRequestBody {
         override fun toDomain(
@@ -217,8 +212,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
                 correlationId = correlationId,
                 saksbehandler = saksbehandler,
                 fritekstTilVedtaksbrev = fritekst?.toFritekstTilVedtaksbrev(),
-                tiltaksdeltakelser = tiltaksdeltakelser.tilForlengedeTiltaksdeltakelser(),
-                antallDagerPerMeldeperiode = antallDagerPerMeldeperiode.tilPeriodisering(),
+                innvilgelsesperioder = innvilgelsesperioder.tilKommando(),
                 barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
             )
         }

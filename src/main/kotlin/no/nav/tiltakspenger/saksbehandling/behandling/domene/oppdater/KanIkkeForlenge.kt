@@ -15,7 +15,14 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
      */
     data object VedtaketKanIkkeLengerForlenges : KanIkkeForlenge
 
-    data class TilOgMedMåVæreEtterVedtaket(val sisteInnvilgedeDag: LocalDate) : KanIkkeForlenge
+    /** Forlengelsen må starte dagen etter vedtaket som forlenges, [forlengesFraOgMed]. */
+    data class MåStarteDagenEtterVedtaket(val forlengesFraOgMed: LocalDate) : KanIkkeForlenge
+
+    /** Det finnes dager i [forlengelsesperiode] uten innvilgelsesperiode. */
+    data class KanIkkeHaHull(val forlengelsesperiode: Periode) : KanIkkeForlenge
+
+    /** Bare tiltaksdeltakelser med gyldig deltakelse kan forlenges. */
+    data object KanIkkeHaReversertOpphør : KanIkkeForlenge
 
     data class OverlapperAndreVedtak(val forlengelsesperiode: Periode) : KanIkkeForlenge
 
@@ -24,9 +31,6 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
 
     /** Tiltaksdeltakelsen i saksopplysningene dekker ikke hele [periode] den forlenges for, eller finnes ikke lenger. */
     data class TiltaksdeltakelsenDekkerIkkeForlengelsen(val periode: Periode) : KanIkkeForlenge
-
-    /** Periodene for antall dager per meldeperiode dekker ikke nøyaktig hele forlengelsen, eller har hull. */
-    data class AntallDagerDekkerIkkeForlengelsen(val forlengelsesperiode: Periode) : KanIkkeForlenge
 
     data class UgyldigBarnetillegg(
         val feil: no.nav.tiltakspenger.saksbehandling.barnetillegg.UgyldigBarnetillegg,

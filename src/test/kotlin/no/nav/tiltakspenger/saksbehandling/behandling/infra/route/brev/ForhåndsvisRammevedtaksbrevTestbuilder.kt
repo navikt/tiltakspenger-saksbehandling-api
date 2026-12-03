@@ -10,13 +10,10 @@ import no.nav.tiltakspenger.libs.ktor.test.common.ForventetBody
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.libs.periode.Periode
-import no.nav.tiltakspenger.libs.periode.toDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.antallDagerForHeleForlengelsen
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.innvilgelsesperioderForForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelsenSomForlenges
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.AntallDagerPerMeldeperiodeDTO
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.ForlengetTiltaksdeltakelseDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.HjemmelForStansDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelsesperioderDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.RammebehandlingResultatTypeDTO
@@ -52,18 +49,17 @@ interface ForhåndsvisRammevedtaksbrevTestbuilder {
         } else {
             null
         },
-        antallDagerPerMeldeperiode: List<AntallDagerPerMeldeperiodeDTO>? = if (resultat == RammebehandlingResultatTypeDTO.FORLENGELSE && tilOgMed != null) {
-            tac.sakContext.sakRepo.hentForSakId(sakId)!!.antallDagerForHeleForlengelsen(behandlingId, tilOgMed)
-                .map { AntallDagerPerMeldeperiodeDTO(periode = it.periode.toDTO(), antallDagerPerMeldeperiode = it.verdi.value) }
+    ): Triple<Sak, Rammebehandling, String> {
+        val perioder = innvilgelsesperioder ?: if (resultat == RammebehandlingResultatTypeDTO.FORLENGELSE && tilOgMed != null) {
+            tac.sakContext.sakRepo.hentForSakId(sakId)!!.innvilgelsesperioderForForlengelse(behandlingId, listOf(internDeltakelseId!! to tilOgMed))
         } else {
             null
-        },
-    ): Triple<Sak, Rammebehandling, String> {
+        }
         if (resultat in listOf(
                 RammebehandlingResultatTypeDTO.INNVILGELSE,
                 RammebehandlingResultatTypeDTO.REVURDERING_INNVILGELSE,
                 RammebehandlingResultatTypeDTO.OMGJØRING,
-            ) && innvilgelsesperioder == null
+            ) && perioder == null
         ) {
             throw IllegalArgumentException("Innvilgelsesperioder er påkrevd")
         }
@@ -78,10 +74,8 @@ interface ForhåndsvisRammevedtaksbrevTestbuilder {
                 "valgteHjemler": ${valgteHjemler?.joinToString(prefix = "[", postfix = "]") { """"$it"""" }},
                 "barnetillegg": ${barnetillegg?.let { serialize(it) }},
                 "resultat": "$resultat",
-                "tiltaksdeltakelser": ${tilOgMed?.let { serialize(listOf(ForlengetTiltaksdeltakelseDTO(internDeltakelseId.toString(), it))) }},
-                "antallDagerPerMeldeperiode": ${antallDagerPerMeldeperiode?.let { serialize(it) }},
                 "avslagsgrunner": ${avslagsgrunner?.joinToString(prefix = "[", postfix = "]") { """"$it"""" }},
-                "innvilgelsesperioder": ${innvilgelsesperioder?.let { serialize(it) }}
+                "innvilgelsesperioder": ${perioder?.let { serialize(it) }}
         }
         """.trimIndent()
         val response = defaultRequestWithAssertions(
