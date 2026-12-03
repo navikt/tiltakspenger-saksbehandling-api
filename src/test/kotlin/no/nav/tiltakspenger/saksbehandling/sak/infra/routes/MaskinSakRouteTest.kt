@@ -14,6 +14,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.Route
 import io.ktor.server.testing.ApplicationTestBuilder
+import no.nav.tiltakspenger.libs.common.RammebehandlingId
+import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.common.Saksbehandlerrolle
 import no.nav.tiltakspenger.libs.common.Saksbehandlerroller
@@ -26,16 +28,20 @@ import no.nav.tiltakspenger.saksbehandling.auth.infra.TexasClientFake
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.AvvistMetadata
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangsvurdering
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangsvurderingAvvistÅrsak
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.SøknadsbehandlingsresultatType
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedInMemoryDb
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.dev.Utviklingsruter
+import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.STANDARD_TESTIDENT
 import no.nav.tiltakspenger.saksbehandling.fixedClock
 import no.nav.tiltakspenger.saksbehandling.infra.setup.AUTOMATISK_SAKSBEHANDLER_ID
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext
 import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
+import no.nav.tiltakspenger.saksbehandling.objectmothers.søknadsbehandlingUnderBeslutning
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.hentSakForSaksnummer
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingKlarTilBehandling
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingUnderAutomatiskBehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.taRammebehandlinger
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.EntraGruppe
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.KanIkkeHenteGrupper
@@ -77,13 +83,13 @@ class MaskinSakRouteTest {
     @Test
     fun `maskin får usladdet sak med kommandoer for testaktøren og rollene fra Entra`() = medMaskinrute { kontekst ->
         val (sak, _, behandling) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
-        val standard = ObjectMother.saksbehandler(navIdent = "Z994144")
-        val flereRoller = ObjectMother.saksbehandler(
+        val standard = ObjectMother.saksbehandler(
             navIdent = "Z994127",
             roller = Saksbehandlerroller(listOf(Saksbehandlerrolle.SAKSBEHANDLER, Saksbehandlerrolle.BESLUTTER)),
         )
+        val saksbehandler = ObjectMother.saksbehandler(navIdent = "Z994144")
         val beslutter = ObjectMother.beslutter(navIdent = "Z994363")
-        checkNotNull(taRammebehandlinger(kontekst, listOf(sak.id to behandling.id), flereRoller))
+        checkNotNull(taRammebehandlinger(kontekst, listOf(sak.id to behandling.id), standard))
 
         fun kommandoer(svar: JSONObject) =
             svar.getJSONArray("rammebehandlinger").getJSONObject(0).getJSONArray("gyldigeKommandoer").toString()
@@ -102,8 +108,8 @@ class MaskinSakRouteTest {
             val standardsvar = sammenlignMedSaksbehandler("", standard)
             standardsvar.getJSONObject("fnr").getString("verdi") shouldBe sak.fnr.verdi
             standardsvar.getJSONObject("fnr").getBoolean("erSladdet") shouldBe false
-            kommandoer(standardsvar) shouldContain "\"OvertaSaksbehandler\""
-            kommandoer(sammenlignMedSaksbehandler("?testident=Z994127", flereRoller)) shouldContain "\"Saksbehandle\""
+            kommandoer(standardsvar) shouldContain "\"Saksbehandle\""
+            kommandoer(sammenlignMedSaksbehandler("?testident=Z994144", saksbehandler)) shouldContain "\"OvertaSaksbehandler\""
             kommandoer(sammenlignMedSaksbehandler("?testident=Z994363", beslutter)) shouldNotContain "\"OvertaSaksbehandler\""
 
             applogg.list.size shouldBe 3
@@ -113,9 +119,9 @@ class MaskinSakRouteTest {
                 it.formattedMessage shouldNotContain sak.fnr.verdi
                 it.formattedMessage shouldNotContain sak.saksnummer.verdi
             }
-            val (standardlogg, kombinasjonslogg, beslutterlogg) = applogg.list.map { it.formattedMessage }
-            standardlogg shouldContain "testident=Z994144, roller=[SAKSBEHANDLER]"
-            kombinasjonslogg shouldContain "testident=Z994127, roller=[SAKSBEHANDLER, BESLUTTER]"
+            val (standardlogg, saksbehandlerlogg, beslutterlogg) = applogg.list.map { it.formattedMessage }
+            standardlogg shouldContain "testident=Z994127, roller=[SAKSBEHANDLER, BESLUTTER]"
+            saksbehandlerlogg shouldContain "testident=Z994144, roller=[SAKSBEHANDLER]"
             beslutterlogg shouldContain "testident=Z994363, roller=[BESLUTTER]"
         } finally {
             logger.detachAppender(applogg)
@@ -154,7 +160,7 @@ class MaskinSakRouteTest {
     @Test
     fun `feil fra entra-proxy gir 500`() = medMaskinrute { kontekst ->
         val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
-        kontekst.entraProxyFakeClient.feilFor("Z994144", KanIkkeHenteGrupper.KallFeilet(ObjectMother.httpKlientUventetStatus()))
+        kontekst.entraProxyFakeClient.feilFor(STANDARD_TESTIDENT, KanIkkeHenteGrupper.KallFeilet(ObjectMother.httpKlientUventetStatus()))
         val respons = client.get("/sak/${sak.saksnummer.verdi}") { bearerAuth("maskin") }
         respons.status shouldBe HttpStatusCode.InternalServerError
         JSONObject(respons.bodyAsText()).getString("kode") shouldBe "kunne_ikke_hente_roller"
@@ -200,9 +206,9 @@ class MaskinSakRouteTest {
     }
 
     @Test
-    fun `maskin oppdaterer simulering som behandlingens saksbehandler og auditeres med klient-ID`() = medMaskinrute { kontekst ->
+    fun `maskin uten testident oppdaterer simulering som den tildelte saksbehandleren og auditeres med klient-ID`() = medMaskinrute { kontekst ->
         val (sak, _, behandling) = opprettSøknadsbehandlingKlarTilBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
-        checkNotNull(taRammebehandlinger(kontekst, listOf(sak.id to behandling.id), ObjectMother.saksbehandler(navIdent = "Z994144")))
+        checkNotNull(taRammebehandlinger(kontekst, listOf(sak.id to behandling.id), ObjectMother.saksbehandler(navIdent = "Z994127")))
         val auditlogger = LoggerFactory.getLogger("audit") as Logger
         val auditlogg = ListAppender<ILoggingEvent>().apply { start() }
         auditlogger.addAppender(auditlogg)
@@ -216,6 +222,37 @@ class MaskinSakRouteTest {
             auditlogger.detachAppender(auditlogg)
             auditlogg.stop()
         }
+    }
+
+    @Test
+    fun `tildelt ident er beslutteren når behandlingen er under beslutning`() = medMaskinrute { kontekst ->
+        val sak = kontekst.søknadsbehandlingUnderBeslutning(
+            fnr = fnrMedMåned("32"),
+            beslutter = ObjectMother.beslutter(navIdent = "Z994363"),
+            resultat = SøknadsbehandlingsresultatType.INNVILGELSE,
+        )
+        val behandling = sak.rammebehandlinger.single()
+        sak.hentAttesterbarBehandling(behandling.id)?.tildeltIdent shouldBe "Z994363"
+    }
+
+    @Test
+    fun `maskin uten testident får 403 når behandlingen er tildelt systemidenten`() = medMaskinrute { kontekst ->
+        val (sak, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(tac = kontekst, fnr = fnrMedMåned("32"))
+        behandling.tildeltIdent shouldBe AUTOMATISK_SAKSBEHANDLER_ID
+        val respons = client.post("/sak/${sak.id}/behandling/${behandling.id}/oppdaterSimulering") {
+            bearerAuth("maskin")
+        }
+        respons.status shouldBe HttpStatusCode.Forbidden
+        JSONObject(respons.bodyAsText()).getString("kode") shouldBe "ingen_tilgang"
+    }
+
+    @Test
+    fun `maskin uten klient-ID får 403 på simulering før saken slås opp`() = medMaskinrute {
+        val respons = client.post("/sak/${SakId.random()}/behandling/${RammebehandlingId.random()}/oppdaterSimulering") {
+            bearerAuth("maskin-uten-klient")
+        }
+        respons.status shouldBe HttpStatusCode.Forbidden
+        JSONObject(respons.bodyAsText()).getString("kode") shouldBe "ingen_tilgang"
     }
 
     @Test

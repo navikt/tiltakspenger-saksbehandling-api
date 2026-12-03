@@ -93,6 +93,12 @@ sealed interface Rammebehandling : AttesterbarBehandling {
     val erKlarTIlBeslutning: Boolean get() = status == KLAR_TIL_BESLUTNING
     val erUnderBeslutning: Boolean get() = status == UNDER_BESLUTNING
     val erUnderBehandlingEllerBeslutning: Boolean get() = erUnderBehandling || erUnderBeslutning
+    override val tildeltIdent: String?
+        get() = when {
+            erUnderBehandling -> saksbehandler
+            erUnderBeslutning -> beslutter
+            else -> null
+        }
     val erUnderAktivBehandling: Boolean get() = erKlarTilBehandling || erUnderBehandling || erKlarTIlBeslutning || erUnderBeslutning || erUnderkjent
 
     override val erAvbrutt: Boolean get() = status == AVBRUTT

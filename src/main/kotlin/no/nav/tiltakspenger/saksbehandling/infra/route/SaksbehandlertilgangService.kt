@@ -3,6 +3,7 @@ package no.nav.tiltakspenger.saksbehandling.infra.route
 import arrow.core.Either
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import no.nav.tiltakspenger.libs.common.BehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
@@ -37,7 +38,7 @@ class SaksbehandlertilgangService(
         return sak.toSakDTO(aktør, clock)
     }
 
-    override suspend fun simuleringsaktør(call: ApplicationCall): Either<Pair<HttpStatusCode, ErrorJson>, Simuleringsaktør> =
+    override suspend fun simuleringsaktør(call: ApplicationCall, sakId: SakId, behandlingId: BehandlingId): Either<Pair<HttpStatusCode, ErrorJson>, Simuleringsaktør> =
         call.saksbehandlerEllerAvvisning().map { Simuleringsaktør(saksbehandler = it, auditident = it.navIdent) }
 
     override suspend fun krevPersontilgangForSimulering(call: ApplicationCall, aktør: Simuleringsaktør, sakId: SakId) {

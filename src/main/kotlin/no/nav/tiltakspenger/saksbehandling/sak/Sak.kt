@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
+import no.nav.tiltakspenger.libs.common.BehandlingId
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -13,6 +14,7 @@ import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
 import no.nav.tiltakspenger.libs.periodisering.Periodisering
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.AttesterbarBehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Behandlinger
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlinger
@@ -128,6 +130,12 @@ data class Sak(
 
     fun hentRammebehandling(rammebehandlingId: RammebehandlingId): Rammebehandling? =
         rammebehandlinger.hentRammebehandling(rammebehandlingId)
+
+    fun hentAttesterbarBehandling(behandlingId: BehandlingId): AttesterbarBehandling? = when (behandlingId) {
+        is RammebehandlingId -> hentRammebehandling(behandlingId)
+        is MeldekortId -> hentMeldekortbehandling(behandlingId)
+        else -> null
+    }
 
     fun hentTilbakekrevingForRammebehandling(id: RammebehandlingId): TilbakekrevingBehandling? {
         return utbetalinger.hentUtbetalingForRammebehandling(id)?.let { utbetaling ->

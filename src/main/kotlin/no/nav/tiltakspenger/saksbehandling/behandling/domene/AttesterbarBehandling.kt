@@ -21,6 +21,9 @@ interface AttesterbarBehandling : Behandling {
     val sendtTilBeslutning: LocalDateTime?
     override val saksbehandler: String?
     val beslutter: String?
+
+    /** Saksbehandleren under behandling og beslutteren under beslutning, ellers null. */
+    val tildeltIdent: String?
     val attesteringer: Attesteringer
     override val iverksattTidspunkt: LocalDateTime?
     override val erAvsluttet: Boolean

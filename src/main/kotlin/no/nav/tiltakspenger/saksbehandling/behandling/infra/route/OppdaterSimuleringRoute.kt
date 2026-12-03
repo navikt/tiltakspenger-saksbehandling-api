@@ -7,6 +7,7 @@ import arrow.core.right
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import no.nav.tiltakspenger.libs.common.BehandlingId
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
@@ -43,30 +44,36 @@ fun Route.oppdaterSimuleringRoute(
 
     post(OPPDATER_SIMULERING_PATH) {
         logger.debug { "Mottatt post-request på $OPPDATER_SIMULERING_PATH - saksbehandler prøver og oppdatere simuleringen på en behandling under behandling" }
-        val aktør = rutetilgangService.simuleringsaktør(call).getOrElse {
-            call.respondJson(statusAndValue = it)
-            return@post
-        }
-        val saksbehandler = aktør.saksbehandler
         call.withSakId { sakId ->
-            // Kommentar jah: Dette kan både være en MeldekortId eller BehandlingId, burde kanskje hatt en fellestype for disse?
-            val behandlingId = UlidBase(call.parameters["behandlingId"]!!)
+            val ulid = UlidBase(call.parameters["behandlingId"]!!)
+            val behandlingId: BehandlingId = if (ulid.erRammebehandlingId()) {
+                RammebehandlingId.fromString(ulid.toString())
+            } else {
+                MeldekortId.fromString(ulid.toString())
+            }
+            val aktør = rutetilgangService.simuleringsaktør(call, sakId, behandlingId).getOrElse {
+                call.respondJson(statusAndValue = it)
+                return@withSakId
+            }
+            val saksbehandler = aktør.saksbehandler
             val correlationId = call.correlationId()
 
             krevSaksbehandlerRolle(saksbehandler)
             rutetilgangService.krevPersontilgangForSimulering(call, aktør, sakId)
-            val resultat = if (behandlingId.erRammebehandlingId()) {
-                oppdaterBeregningOgSimuleringRammebehandlingService.oppdaterSimulering(
+            val resultat = when (behandlingId) {
+                is RammebehandlingId -> oppdaterBeregningOgSimuleringRammebehandlingService.oppdaterSimulering(
                     sakId = sakId,
-                    behandlingId = RammebehandlingId.fromString(behandlingId.toString()),
+                    behandlingId = behandlingId,
                     saksbehandler = saksbehandler,
                 ).map { (sak, behandling) -> sak to behandling.left() }
-            } else {
-                oppdaterBeregningOgSimuleringMeldekortService.oppdaterSimulering(
+
+                is MeldekortId -> oppdaterBeregningOgSimuleringMeldekortService.oppdaterSimulering(
                     sakId = sakId,
-                    meldekortId = MeldekortId.fromString(behandlingId.toString()),
+                    meldekortId = behandlingId,
                     saksbehandler = saksbehandler,
                 ).map { (sak, behandling) -> sak to behandling.right() }
+
+                else -> error("Ukjent behandlingstype for $behandlingId")
             }
 
             resultat.fold(

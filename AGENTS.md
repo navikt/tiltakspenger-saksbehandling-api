@@ -27,7 +27,7 @@ Les disse først.
   Ruteregistreringen for utviklingsimaget ligger i `DevApp.kt`.
   `GET /sak/{saksnummer}` registreres én gang under Azure AD og bruker samme saksbehandlertilgang i alle miljøer.
   Bare utviklingsimaget godtar også maskintoken på ruten, med krav om klient-ID og med usladdet svar.
-  Maskinoppslag opptrer som `STANDARD_TESTIDENT` (`Z994144`) i `dev/sak/infra/route/maskinoppslag/`, eller som Nav-identen kalleren oppgir én gang i `testident`.
+  Maskinoppslag opptrer som `STANDARD_TESTIDENT` (`Z994127`, som er saksbehandler og beslutter og har tilgang til alle personer) i `dev/sak/infra/route/maskinoppslag/`, eller som Nav-identen kalleren oppgir én gang i `testident`.
   Verdier som ikke er en Nav-ident med én stor bokstav og seks sifre, også `tp-sak`, gir 400.
   Identen slås alltid opp i Entra med `EntraProxyClient` før prodkoden kalles, og rollene kommer derfra; en ident uten noen av appens roller gir 403.
   Ved vellykket maskinoppslag skriver appen operasjonen, klient-ID, testident og roller på INFO-nivå i vanlig applogg, uten saks- eller personopplysninger.

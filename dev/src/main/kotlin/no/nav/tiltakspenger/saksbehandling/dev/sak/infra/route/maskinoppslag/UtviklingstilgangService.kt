@@ -1,11 +1,13 @@
 package no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag
 
 import arrow.core.Either
+import arrow.core.left
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import no.nav.tiltakspenger.libs.common.BehandlingId
 import no.nav.tiltakspenger.libs.common.GenerellSystembrukerrolle
 import no.nav.tiltakspenger.libs.common.GenerellSystembrukerroller
 import no.nav.tiltakspenger.libs.common.SakId
@@ -17,6 +19,7 @@ import no.nav.tiltakspenger.saksbehandling.auditlog.AuditLogEvent
 import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
 import no.nav.tiltakspenger.saksbehandling.auth.infra.autoriserteBrukerroller
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.Simuleringsaktør
+import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.infra.route.RutetilgangService
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
@@ -27,10 +30,11 @@ import no.nav.tiltakspenger.saksbehandling.saksbehandler.KanIkkeHenteGrupper
 import java.time.Clock
 
 /**
- * Testbrukeren et maskinkall opptrer som når kallet ikke oppgir `testident`.
+ * Testbrukeren et maskinkall opptrer som når kallet verken oppgir `testident` eller gjelder en tildelt behandling.
  * Teamet har kontroll på rollene til denne testbrukeren i Entra.
+ * Den er saksbehandler og beslutter og har tilgang til skjermede personer og til fortrolig og strengt fortrolig adresse, så den kan åpne alle saker i dev.
  */
-const val STANDARD_TESTIDENT = "Z994144"
+const val STANDARD_TESTIDENT = "Z994127"
 
 private val navIdentformat = Regex("[A-Z][0-9]{6}")
 
@@ -51,11 +55,12 @@ class UtviklingstilgangService(
     private val auditService: AuditService,
     private val clock: Clock,
     private val entraProxyClient: EntraProxyClient,
+    private val sakService: SakService,
 ) : RutetilgangService {
 
     override suspend fun saksoppslagsaktør(call: ApplicationCall): Either<Pair<HttpStatusCode, ErrorJson>, Saksbehandler> {
         if (!call.erVerifisertMaskin()) return saksbehandlertilgang.saksoppslagsaktør(call)
-        return call.testaktør()
+        return call.testaktør(tildeltIdent = null)
     }
 
     override suspend fun saksoppslag(call: ApplicationCall, aktør: Saksbehandler, sak: Sak): SakDTO {
@@ -72,9 +77,19 @@ class UtviklingstilgangService(
         return svar
     }
 
-    override suspend fun simuleringsaktør(call: ApplicationCall): Either<Pair<HttpStatusCode, ErrorJson>, Simuleringsaktør> {
-        if (!call.erVerifisertMaskin()) return saksbehandlertilgang.simuleringsaktør(call)
-        return call.testaktør().map { Simuleringsaktør(saksbehandler = it, auditident = it.klientId) }
+    override suspend fun simuleringsaktør(
+        call: ApplicationCall,
+        sakId: SakId,
+        behandlingId: BehandlingId,
+    ): Either<Pair<HttpStatusCode, ErrorJson>, Simuleringsaktør> {
+        if (!call.erVerifisertMaskin()) return saksbehandlertilgang.simuleringsaktør(call, sakId, behandlingId)
+        call.maskinensKlientId().onLeft { return it.left() }
+        val tildeltIdent = if (call.request.queryParameters.contains("testident")) {
+            null
+        } else {
+            sakService.hentForSakId(sakId).hentAttesterbarBehandling(behandlingId)?.tildeltIdent
+        }
+        return call.testaktør(tildeltIdent).map { Simuleringsaktør(saksbehandler = it, auditident = it.klientId) }
     }
 
     override suspend fun krevPersontilgangForSimulering(call: ApplicationCall, aktør: Simuleringsaktør, sakId: SakId) {
@@ -83,18 +98,33 @@ class UtviklingstilgangService(
 
     /**
      * Saksbehandleren et maskinkall opptrer som, med rollene testbrukeren har i Entra.
-     * Kalleren kan oppgi en Nav-ident som `testident`, ellers brukes [STANDARD_TESTIDENT].
+     * Kalleren kan oppgi en Nav-ident som `testident`.
+     * Ellers brukes [tildeltIdent], altså saksbehandleren eller beslutteren som har behandlingen.
+     * Hvis behandlingen ikke er tildelt, brukes [STANDARD_TESTIDENT].
      * Identen slås alltid opp i Entra før prodkoden kalles, og systemidenten `tp-sak` stoppes av identformatet.
      */
-    private suspend fun ApplicationCall.testaktør(): Either<Pair<HttpStatusCode, ErrorJson>, Saksbehandler> = either {
+    private suspend fun ApplicationCall.testaktør(tildeltIdent: String?): Either<Pair<HttpStatusCode, ErrorJson>, Saksbehandler> = either {
         val klientId = maskinensKlientId().bind()
 
-        val testident = (request.queryParameters.getAll("testident") ?: listOf(STANDARD_TESTIDENT)).singleOrNull()
-        ensure(testident != null && navIdentformat.matches(testident)) {
-            HttpStatusCode.BadRequest to ErrorJson(
-                melding = "Oppgi høyst én testident, som en Nav-ident med én stor bokstav og seks sifre.",
-                kode = "ugyldig_testident",
-            )
+        val oppgitteTestidenter = request.queryParameters.getAll("testident")
+        val testident = if (oppgitteTestidenter != null) {
+            val testident = oppgitteTestidenter.singleOrNull()
+            ensure(testident != null && navIdentformat.matches(testident)) {
+                HttpStatusCode.BadRequest to ErrorJson(
+                    melding = "Oppgi høyst én testident, som en Nav-ident med én stor bokstav og seks sifre.",
+                    kode = "ugyldig_testident",
+                )
+            }
+            testident
+        } else {
+            val testident = tildeltIdent ?: STANDARD_TESTIDENT
+            ensure(navIdentformat.matches(testident)) {
+                HttpStatusCode.Forbidden to ErrorJson(
+                    melding = "Behandlingen er tildelt en systemident, og maskinkall kan ikke opptre som den.",
+                    kode = "ingen_tilgang",
+                )
+            }
+            testident
         }
 
         val grupper = entraProxyClient.hentGrupper(testident).mapLeft { feil ->

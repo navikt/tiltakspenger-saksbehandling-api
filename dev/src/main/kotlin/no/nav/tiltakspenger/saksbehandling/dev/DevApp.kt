@@ -33,6 +33,7 @@ fun main() {
                 auditService = kontekst.personContext.auditService,
                 clock = clock,
                 entraProxyClient = kontekst.personContext.entraProxyClient,
+                sakService = kontekst.sakContext.sakService,
             ),
             tilleggsruter = Utviklingsruter(
                 sakService = kontekst.sakContext.sakService,

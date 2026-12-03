@@ -111,6 +111,7 @@ fun withTestApplicationContext(
                             auditService = tac.personContext.auditService,
                             clock = tac.clock,
                             entraProxyClient = tac.personContext.entraProxyClient,
+                            sakService = tac.sakContext.sakService,
                         )
                     } else {
                         tac.saksbehandlertilgangService

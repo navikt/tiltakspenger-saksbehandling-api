@@ -120,6 +120,13 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
 
     val erUnderAktivBehandling: Boolean get() = this.status == MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING || this.status == MeldekortbehandlingStatus.UNDER_BEHANDLING || this.status == MeldekortbehandlingStatus.KLAR_TIL_BESLUTNING || this.status == MeldekortbehandlingStatus.UNDER_BESLUTNING || erUnderkjent
 
+    override val tildeltIdent: String?
+        get() = when (status) {
+            MeldekortbehandlingStatus.UNDER_BEHANDLING -> saksbehandler
+            MeldekortbehandlingStatus.UNDER_BESLUTNING -> beslutter
+            else -> null
+        }
+
     fun erÅpen(): Boolean = !erAvsluttet
 
     /**
