@@ -107,6 +107,11 @@ fun KanIkkeOppdatereBehandling.tilStatusOgErrorJson(): Pair<HttpStatusCode, Erro
         "tiltaksdeltakelsen_dekker_ikke_forlengelsen",
     )
 
+    is KanIkkeForlenge.AntallDagerDekkerIkkeForlengelsen -> HttpStatusCode.BadRequest to ErrorJson(
+        "Antall dager per meldeperiode må dekke hele forlengelsen ${this.forlengelsesperiode}",
+        "antall_dager_dekker_ikke_forlengelsen",
+    )
+
     is KanIkkeForlenge.UgyldigBarnetillegg -> HttpStatusCode.BadRequest to Standardfeil.ugyldigBarnetillegg(this.feil.melding)
 
     KanIkkeOppdatereBehandling.UgyldigeMeldeperioderHelg -> HttpStatusCode.Conflict to ErrorJson(

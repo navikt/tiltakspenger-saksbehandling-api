@@ -67,6 +67,29 @@ data class AntallDagerPerMeldeperiodeDTO(
 )
 
 /**
+ * Tilstøtende perioder med likt antall dager slås sammen, og periodiseringen kan ha hull.
+ * Kaster dersom det ikke finnes noen perioder, eller dersom periodene overlapper.
+ */
+fun List<AntallDagerPerMeldeperiodeDTO>.tilPeriodisering(): IkkeTomPeriodisering<AntallDagerForMeldeperiode> {
+    require(this.isNotEmpty()) { "Må ha minst én periode for antall dager per meldeperiode" }
+
+    val antallDager = this
+        .map {
+            PeriodeMedVerdi(
+                verdi = AntallDagerForMeldeperiode(it.antallDagerPerMeldeperiode),
+                periode = it.periode.toDomain(),
+            )
+        }
+        .sortedBy { it.periode.fraOgMed }
+
+    require(!antallDager.map { it.periode }.inneholderOverlapp()) {
+        "Periodene for antall dager per meldeperiode kan ikke overlappe"
+    }
+
+    return antallDager.tilIkkeTomPeriodisering()
+}
+
+/**
  * Valgt tiltaksdeltakelse passer ikke med innvilgelsesperioden i saksopplysningene, se [UgyldigInnvilgelsesperiode].
  * @param deltakelsesperiode Settes bare for [Type.DEKKER_IKKE_PERIODEN].
  */

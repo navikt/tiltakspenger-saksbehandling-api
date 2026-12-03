@@ -15,6 +15,7 @@ import no.nav.tiltakspenger.libs.dato.juni
 import no.nav.tiltakspenger.libs.dato.mai
 import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
+import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
@@ -197,22 +198,30 @@ class ForlengelseRouteTest {
     }
 
     @Test
-    fun `forlenger med antall dager per meldeperiode valgt av saksbehandler`() {
+    fun `forlenger med antall dager per meldeperiode periodisert av saksbehandler`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, vedtak) = iverksettVedtakSomKanForlenges(tac)
             val (_, startet) = startForlengelse(tac, sak.id, vedtak.id)!!
+            val antallDager = listOf(
+                PeriodeMedVerdi(AntallDagerForMeldeperiode(6), 1.april(2025) til 30.april(2025)),
+                PeriodeMedVerdi(AntallDagerForMeldeperiode(4), 1.mai(2025) til 31.mai(2025)),
+            )
 
             val (_, oppdatert) = oppdaterForlengelse(
                 tac = tac,
                 sakId = sak.id,
                 behandlingId = startet.id,
                 tilOgMed = 31.mai(2025),
-                antallDagerPerMeldeperiode = AntallDagerForMeldeperiode(6),
+                antallDagerPerMeldeperiode = antallDager,
             )
 
             vedtak.antallDagerPerMeldeperiode.shouldNotBeNull().verdier.distinct() shouldBe listOf(AntallDagerForMeldeperiode.default)
-            oppdatert.antallDagerPerMeldeperiode.shouldNotBeNull().perioderMedVerdi.toList() shouldBe
-                listOf(PeriodeMedVerdi(AntallDagerForMeldeperiode(6), 1.april(2025) til 31.mai(2025)))
+            oppdatert.antallDagerPerMeldeperiode.shouldNotBeNull().perioderMedVerdi.toList() shouldBe antallDager
+            oppdatert.innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (1.april(2025) til 31.mai(2025))
+
+            sendTilBeslutningOgTa(tac, sak.id, oppdatert)
+            val (_, forlengelsesvedtak) = iverksettForBehandlingId(tac, sak.id, startet.id)!!
+            forlengelsesvedtak.antallDagerPerMeldeperiode.shouldNotBeNull().perioderMedVerdi.toList() shouldBe antallDager
         }
     }
 
@@ -415,7 +424,7 @@ class ForlengelseRouteTest {
     }
 
     @Test
-    fun `ugyldig til og med-dato, tiltaksdeltakelse eller barnetillegg avvises`() {
+    fun `ugyldig til og med-dato, tiltaksdeltakelse, barnetillegg eller antall dager avvises`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, vedtak) = iverksettVedtakSomKanForlenges(tac)
             val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
@@ -429,6 +438,20 @@ class ForlengelseRouteTest {
                 .third.skalHaFeilkode("tiltaksdeltakelsen_kan_ikke_forlenges")
             oppdater(30.april(2025), barnetillegg(periode = 1.april(2025) til 31.mai(2025)))
                 .skalHaFeilkode("ugyldig_barnetillegg")
+
+            suspend fun oppdaterMedAntallDager(vararg perioder: Periode) =
+                oppdaterForlengelse(
+                    tac = tac,
+                    sakId = sak.id,
+                    behandlingId = forlengelse.id,
+                    tilOgMed = 31.mai(2025),
+                    antallDagerPerMeldeperiode = perioder.mapIndexed { index, periode -> PeriodeMedVerdi(AntallDagerForMeldeperiode(index + 4), periode) },
+                    forventet = feil(400),
+                ).third
+
+            oppdaterMedAntallDager(1.april(2025) til 30.mai(2025)).skalHaFeilkode("antall_dager_dekker_ikke_forlengelsen")
+            oppdaterMedAntallDager(2.april(2025) til 31.mai(2025)).skalHaFeilkode("antall_dager_dekker_ikke_forlengelsen")
+            oppdaterMedAntallDager(1.april(2025) til 30.april(2025), 2.mai(2025) til 31.mai(2025)).skalHaFeilkode("antall_dager_dekker_ikke_forlengelsen")
         }
     }
 

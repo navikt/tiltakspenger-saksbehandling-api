@@ -101,6 +101,7 @@ sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
      * Saksbehandler velger bare ny til og med-dato, hvilken tiltaksdeltakelse vedtaket forlenges for og antall dager per meldeperiode.
      * Resten utledes fra vedtaket som forlenges, se [no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.utledForlengelse].
      *
+     * @param antallDagerPerMeldeperiode Kan periodiseres, men må dekke hele forlengelsen.
      * @param barnetillegg Null betyr at barnetillegget utledes på nytt fra vedtaket som forlenges.
      */
     data class Forlengelse(
@@ -112,7 +113,7 @@ sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
         override val fritekstTilVedtaksbrev: FritekstTilVedtaksbrev?,
         val tilOgMed: LocalDate,
         val tiltaksdeltakerId: TiltaksdeltakerId,
-        val antallDagerPerMeldeperiode: AntallDagerForMeldeperiode,
+        val antallDagerPerMeldeperiode: IkkeTomPeriodisering<AntallDagerForMeldeperiode>,
         val barnetillegg: ValgtBarnetillegg?,
         override val skalSendeVedtaksbrev: Boolean,
         override val prioritering: Prioritering?,

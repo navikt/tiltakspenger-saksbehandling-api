@@ -8,7 +8,6 @@ import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterOmgjøringKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterRevurderingKommando
@@ -64,6 +63,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
     }
 
     /**
+     * @param antallDagerPerMeldeperiode Kan periodiseres, men periodene må dekke hele forlengelsen uten hull eller overlapp.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
      */
     data class Forlengelse(
@@ -71,7 +71,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
         override val begrunnelseVilkårsvurdering: String?,
         val tilOgMed: LocalDate,
         val internDeltakelseId: String,
-        val antallDagerPerMeldeperiode: Int,
+        val antallDagerPerMeldeperiode: List<AntallDagerPerMeldeperiodeDTO>,
         val barnetillegg: OppdaterBarnetilleggDTO?,
         override val skalSendeVedtaksbrev: Boolean = true,
         override val prioritering: OppdaterPrioriteringDTO? = null,
@@ -94,7 +94,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
                 fritekstTilVedtaksbrev = fritekstTilVedtaksbrev?.let { FritekstTilVedtaksbrev.create(it) },
                 tilOgMed = tilOgMed,
                 tiltaksdeltakerId = TiltaksdeltakerId.fromString(internDeltakelseId),
-                antallDagerPerMeldeperiode = AntallDagerForMeldeperiode(antallDagerPerMeldeperiode),
+                antallDagerPerMeldeperiode = antallDagerPerMeldeperiode.tilPeriodisering(),
                 barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
                 skalSendeVedtaksbrev = skalSendeVedtaksbrev,
                 prioritering = prioritering?.tilDomene(),

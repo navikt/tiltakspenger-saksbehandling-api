@@ -10,6 +10,7 @@ import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.toDTO
+import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.Barnetillegg
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Avslagsgrunnlag
@@ -18,9 +19,10 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.HjemmelForStans
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SkalJournalføreNotat
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.antallDagerIVedtaketSomForlenges
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.antallDagerForHeleForlengelsen
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelsenSomForlenges
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.tilOppdaterBarnetilleggDTO
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.AntallDagerPerMeldeperiodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelsesperioderDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilHjemmelForOpphørDTO
@@ -304,7 +306,7 @@ interface OppdaterRammebehandlingBuilder {
     /**
      * @param tiltaksdeltakerId Null betyr tiltaksdeltakelsen på siste innvilgede dag i vedtaket som forlenges.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
-     * @param antallDagerPerMeldeperiode Null betyr antall dager på siste innvilgede dag i vedtaket som forlenges.
+     * @param antallDagerPerMeldeperiode Null betyr antall dager på siste innvilgede dag i vedtaket som forlenges, for hele forlengelsen.
      */
     suspend fun ApplicationTestBuilder.oppdaterForlengelse(
         tac: TestApplicationContext,
@@ -313,12 +315,15 @@ interface OppdaterRammebehandlingBuilder {
         tilOgMed: LocalDate,
         tiltaksdeltakerId: TiltaksdeltakerId? = null,
         barnetillegg: Barnetillegg? = null,
-        antallDagerPerMeldeperiode: AntallDagerForMeldeperiode? = null,
+        antallDagerPerMeldeperiode: List<PeriodeMedVerdi<AntallDagerForMeldeperiode>>? = null,
         begrunnelseVilkårsvurdering: String? = null,
         fritekstTilVedtaksbrev: String? = null,
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
     ): Triple<Sak, Rammebehandling, String> {
+        val antallDager = (antallDagerPerMeldeperiode ?: tac.sakContext.sakRepo.hentForSakId(sakId)!!.antallDagerForHeleForlengelsen(behandlingId, tilOgMed))
+            .map { AntallDagerPerMeldeperiodeDTO(periode = it.periode.toDTO(), antallDagerPerMeldeperiode = it.verdi.value) }
+
         @Language("JSON")
         val body = """
             {
@@ -327,7 +332,7 @@ interface OppdaterRammebehandlingBuilder {
               "fritekstTilVedtaksbrev": ${fritekstTilVedtaksbrev?.medQuotes()},
               "tilOgMed": "$tilOgMed",
               "internDeltakelseId": "${tiltaksdeltakerId ?: tac.sakContext.sakRepo.hentForSakId(sakId)!!.tiltaksdeltakelsenSomForlenges(behandlingId)}",
-              "antallDagerPerMeldeperiode": ${(antallDagerPerMeldeperiode ?: tac.sakContext.sakRepo.hentForSakId(sakId)!!.antallDagerIVedtaketSomForlenges(behandlingId)).value},
+              "antallDagerPerMeldeperiode": ${serialize(antallDager)},
               "barnetillegg": ${barnetillegg?.let { serialize(it.tilOppdaterBarnetilleggDTO()) }},
               "skalSendeVedtaksbrev": true,
               "skalJournalføreNotat": ${serialize(SkalJournalføreNotat.INGEN.tilDTO())}

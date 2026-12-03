@@ -13,6 +13,7 @@ import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
+import no.nav.tiltakspenger.libs.periodisering.SammenhengendePeriodisering
 import no.nav.tiltakspenger.libs.periodisering.tilIkkeTomPeriodisering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.InnvilgelsesperiodeKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.ManueltBehandlesGrunn
@@ -208,7 +209,10 @@ class DelautomatiskForlengelseService(
             fritekstTilVedtaksbrev = null,
             tilOgMed = automatiskForlengelse.innvilgelsesperiode.tilOgMed,
             tiltaksdeltakerId = automatiskForlengelse.tiltaksdeltakerId,
-            antallDagerPerMeldeperiode = automatiskForlengelse.antallDagerPerMeldeperiode,
+            antallDagerPerMeldeperiode = SammenhengendePeriodisering(
+                automatiskForlengelse.antallDagerPerMeldeperiode,
+                automatiskForlengelse.innvilgelsesperiode,
+            ),
             barnetillegg = null,
             skalSendeVedtaksbrev = true,
             prioritering = revurdering.prioritering,

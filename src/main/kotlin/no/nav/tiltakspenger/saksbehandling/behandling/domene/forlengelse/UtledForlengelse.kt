@@ -40,8 +40,9 @@ data class UtledetForlengelse(
  * Innvilgelsesperioden går fra dagen etter vedtaket som forlenges, til og med [tilOgMed].
  * Tiltaksdeltakelsen må være en av [tiltaksdeltakelserSomKanForlenges].
  * Forlengelsen kan ikke overlappe andre vedtak, og tiltaksdeltakelsen i saksopplysningene må dekke hele forlengelsen.
+ * Innvilgelsesperioden deles opp der antall dager per meldeperiode endrer seg.
  *
- * @param antallDagerPerMeldeperiode Velges av saksbehandler.
+ * @param antallDagerPerMeldeperiode Velges av saksbehandler, og må dekke hele forlengelsen uten hull.
  * Antall dager i vedtaket som forlenges kan være felles for flere tiltaksdeltakelser, og sier da ikke hvor mange av dagene som gjaldt deltakelsen som forlenges.
  * @param barnetillegg Barnetillegget saksbehandler har valgt.
  * Er det null, utledes det fra vedtaket som forlenges, se [utledBarnetilleggForForlengelse].
@@ -51,7 +52,7 @@ fun Sak.utledForlengelse(
     revurdering: Revurdering,
     tilOgMed: LocalDate,
     tiltaksdeltakerId: TiltaksdeltakerId,
-    antallDagerPerMeldeperiode: AntallDagerForMeldeperiode,
+    antallDagerPerMeldeperiode: IkkeTomPeriodisering<AntallDagerForMeldeperiode>,
     barnetillegg: ValgtBarnetillegg?,
 ): Either<KanIkkeForlenge, UtledetForlengelse> {
     val resultat = revurdering.resultat
@@ -82,6 +83,10 @@ fun Sak.utledForlengelse(
         return KanIkkeForlenge.TiltaksdeltakelsenDekkerIkkeForlengelsen(forlengelsesperiode).left()
     }
 
+    if (antallDagerPerMeldeperiode !is SammenhengendePeriodisering || antallDagerPerMeldeperiode.totalPeriode != forlengelsesperiode) {
+        return KanIkkeForlenge.AntallDagerDekkerIkkeForlengelsen(forlengelsesperiode).left()
+    }
+
     val valgtBarnetillegg = barnetillegg?.let {
         it.tilBarnetillegg(nonEmptyListOf(forlengelsesperiode)).getOrElse { feil -> return KanIkkeForlenge.UgyldigBarnetillegg(feil).left() }
     }
@@ -93,14 +98,13 @@ fun Sak.utledForlengelse(
     )
 
     return UtledetForlengelse(
-        innvilgelsesperioder = SammenhengendePeriodisering(
+        innvilgelsesperioder = antallDagerPerMeldeperiode.map { antallDager, periode ->
             InnvilgelsesperiodeKommando(
-                periode = forlengelsesperiode,
+                periode = periode,
                 internDeltakelseIder = nonEmptyListOf(tiltaksdeltakerId),
-                antallDagerPerMeldeperiode = antallDagerPerMeldeperiode,
-            ),
-            forlengelsesperiode,
-        ),
+                antallDagerPerMeldeperiode = antallDager,
+            )
+        },
         barnetillegg = valgtBarnetillegg ?: utledetBarnetillegg.getOrElse {
             val antallBarnIVedtaket = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(forlenger.sisteInnvilgedeDag) ?: AntallBarn.ZERO
             val antallBarn = SammenhengendePeriodisering(antallBarnIVedtaket, forlengelsesperiode)

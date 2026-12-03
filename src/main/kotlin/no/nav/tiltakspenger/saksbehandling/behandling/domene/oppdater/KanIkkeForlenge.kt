@@ -25,6 +25,9 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
     /** Tiltaksdeltakelsen i saksopplysningene dekker ikke hele forlengelsen, eller finnes ikke lenger. */
     data class TiltaksdeltakelsenDekkerIkkeForlengelsen(val forlengelsesperiode: Periode) : KanIkkeForlenge
 
+    /** Periodene for antall dager per meldeperiode dekker ikke nøyaktig hele forlengelsen, eller har hull. */
+    data class AntallDagerDekkerIkkeForlengelsen(val forlengelsesperiode: Periode) : KanIkkeForlenge
+
     data class UgyldigBarnetillegg(
         val feil: no.nav.tiltakspenger.saksbehandling.barnetillegg.UgyldigBarnetillegg,
     ) : KanIkkeForlenge

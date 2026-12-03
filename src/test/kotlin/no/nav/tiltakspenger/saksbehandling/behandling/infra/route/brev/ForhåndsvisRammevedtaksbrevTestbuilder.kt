@@ -10,10 +10,12 @@ import no.nav.tiltakspenger.libs.ktor.test.common.ForventetBody
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.libs.periode.toDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.antallDagerIVedtaketSomForlenges
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.antallDagerForHeleForlengelsen
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelsenSomForlenges
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
+import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.AntallDagerPerMeldeperiodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.HjemmelForStansDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelsesperioderDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.RammebehandlingResultatTypeDTO
@@ -49,8 +51,9 @@ interface ForhåndsvisRammevedtaksbrevTestbuilder {
         } else {
             null
         },
-        antallDagerPerMeldeperiode: Int? = if (resultat == RammebehandlingResultatTypeDTO.FORLENGELSE) {
-            tac.sakContext.sakRepo.hentForSakId(sakId)!!.antallDagerIVedtaketSomForlenges(behandlingId).value
+        antallDagerPerMeldeperiode: List<AntallDagerPerMeldeperiodeDTO>? = if (resultat == RammebehandlingResultatTypeDTO.FORLENGELSE && tilOgMed != null) {
+            tac.sakContext.sakRepo.hentForSakId(sakId)!!.antallDagerForHeleForlengelsen(behandlingId, tilOgMed)
+                .map { AntallDagerPerMeldeperiodeDTO(periode = it.periode.toDTO(), antallDagerPerMeldeperiode = it.verdi.value) }
         } else {
             null
         },
@@ -76,7 +79,7 @@ interface ForhåndsvisRammevedtaksbrevTestbuilder {
                 "resultat": "$resultat",
                 "tilOgMed": ${tilOgMed?.let { "\"$it\"" }},
                 "internDeltakelseId": ${internDeltakelseId?.let { "\"$it\"" }},
-                "antallDagerPerMeldeperiode": $antallDagerPerMeldeperiode,
+                "antallDagerPerMeldeperiode": ${antallDagerPerMeldeperiode?.let { serialize(it) }},
                 "avslagsgrunner": ${avslagsgrunner?.joinToString(prefix = "[", postfix = "]") { """"$it"""" }},
                 "innvilgelsesperioder": ${innvilgelsesperioder?.let { serialize(it) }}
         }
