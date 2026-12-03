@@ -6,7 +6,6 @@ import io.ktor.server.routing.Route
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Readiness
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.healthRoutes
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.Simuleringstilgang
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.hentBarnFraFolkeregisterRoute
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.rammebehandlingRoutes
 import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.hentBenkRoute
@@ -16,7 +15,6 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.meldekortRoutes
 import no.nav.tiltakspenger.saksbehandling.person.infra.route.hentPersonRoute
 import no.nav.tiltakspenger.saksbehandling.person.infra.route.hentPersonopplysningerBarnRoute
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.sakRoutes
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.Saksoppslagstilgang
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.route.meRoute
 import no.nav.tiltakspenger.saksbehandling.søknad.infra.route.søknadRoutes
 import no.nav.tiltakspenger.saksbehandling.tilbakekreving.infra.route.tilbakekrevingRoutes
@@ -25,11 +23,10 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.route.hentTil
 fun Route.routes(
     applicationContext: ApplicationContext,
     readiness: Readiness,
-    saksoppslagstilgang: Saksoppslagstilgang,
-    simuleringstilgang: Simuleringstilgang,
-    tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
+    rutetilgangService: RutetilgangService,
+    tilleggsruter: Tilleggsruter? = null,
 ) {
-    tilleggsruter(applicationContext)
+    tilleggsruter?.registrer(this)
     healthRoutes { readiness.erKlar() }
     authenticate(IdentityProvider.AZUREAD.value) {
         meRoute()
@@ -57,7 +54,7 @@ fun Route.routes(
             oppdaterBeregningOgSimuleringRammebehandlingService = applicationContext.behandlingContext.oppdaterBeregningOgSimuleringRammebehandlingService,
             oppdaterBeregningOgSimuleringMeldekortService = applicationContext.meldekortContext.oppdaterBeregningOgSimuleringMeldekortService,
             tilgangskontrollService = applicationContext.tilgangskontrollService,
-            simuleringstilgang = simuleringstilgang,
+            rutetilgangService = rutetilgangService,
             clock = applicationContext.clock,
         )
         klagebehandlingRoutes(
@@ -101,7 +98,7 @@ fun Route.routes(
         )
         sakRoutes(
             sakService = applicationContext.sakContext.sakService,
-            saksoppslagstilgang = saksoppslagstilgang,
+            rutetilgangService = rutetilgangService,
             auditService = applicationContext.personContext.auditService,
             avbrytSøknadOgBehandlingService = applicationContext.avbrytSøknadOgBehandlingContext.avsluttSøknadOgBehandlingService,
             clock = applicationContext.clock,

@@ -422,8 +422,6 @@ val bootstrapUtenforDekningskravet =
 
 val rutepakkerMedDekningskrav = listOf(
     "no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.*",
-    "no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.saksoppslag.*",
-    "no.nav.tiltakspenger.saksbehandling.dev.behandling.infra.route.simulering.*",
     "no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.oppdragstilstand.*",
     "no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.*",
     "no.nav.tiltakspenger.saksbehandling.dev.utbetaling.infra.route.*",

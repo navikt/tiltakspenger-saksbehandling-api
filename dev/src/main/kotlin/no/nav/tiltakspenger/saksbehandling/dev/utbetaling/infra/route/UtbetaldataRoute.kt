@@ -33,7 +33,10 @@ private val logger = KotlinLogging.logger {}
 fun Route.utbetaldataRoute(service: UtbetaldataService, clock: Clock) {
     authenticate(IdentityProvider.AZUREAD.value) {
         get("$SAK_PATH/{saksnummer}/utbetaldata") {
-            val aktør = call.utbetaldataaktør() ?: return@get
+            val aktør = call.utbetaldataaktør().getOrElse {
+                call.respondJson(statusAndValue = it)
+                return@get
+            }
             call.withSaksnummer { saksnummer ->
                 val correlationId = call.correlationId()
                 val fraOgMed = call.dato("fraOgMed")

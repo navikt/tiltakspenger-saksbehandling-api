@@ -20,7 +20,6 @@ import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.AvvistMetadata
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangsvurdering
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangsvurderingAvvistÅrsak
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
-import no.nav.tiltakspenger.saksbehandling.dev.registrerUtviklingsruter
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.oppdragstilstand.hentOppdragstilstandRoute
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.hentOppdragstilstandForSaksnummer
@@ -35,7 +34,7 @@ class HentOppdragstilstandRouteTest {
 
     @Test
     fun `henter oppdragstilstand for sak på oppdragsversjon 2`() {
-        withTestApplicationContext(tilleggsruter = registrerUtviklingsruter) { tac ->
+        withTestApplicationContext(tilleggsruter = { utviklingsruter(it) }) { tac ->
             val (sak) = opprettSakOgSøknad(tac = tac, fnr = fnrMedMåned("32"))
 
             val oppdragstilstandJson = hentOppdragstilstandForSaksnummer(
@@ -54,7 +53,7 @@ class HentOppdragstilstandRouteTest {
 
     @Test
     fun `henter oppdragstilstand for sak som er migrert til oppdragsversjon 3`() {
-        withTestApplicationContext(tilleggsruter = registrerUtviklingsruter) { tac ->
+        withTestApplicationContext(tilleggsruter = { utviklingsruter(it) }) { tac ->
             val (sak) = opprettSakOgSøknad(tac = tac, fnr = fnrMedMåned("32"))
             migrerTilOppdragsversjon3(tac = tac, sakId = sak.id)
 
@@ -74,7 +73,7 @@ class HentOppdragstilstandRouteTest {
 
     @Test
     fun `ukjent saksnummer gir 404`() {
-        withTestApplicationContext(tilleggsruter = registrerUtviklingsruter) { tac ->
+        withTestApplicationContext(tilleggsruter = { utviklingsruter(it) }) { tac ->
             val ukjentSaksnummer = Saksnummer.genererSaknummer(clock = tac.clock, løpenr = "9999")
 
             hentOppdragstilstandForSaksnummer(
@@ -87,7 +86,7 @@ class HentOppdragstilstandRouteTest {
 
     @Test
     fun `nektet persontilgang gir 403`() {
-        withTestApplicationContext(tilleggsruter = registrerUtviklingsruter) { tac ->
+        withTestApplicationContext(tilleggsruter = { utviklingsruter(it) }) { tac ->
             val (sak) = opprettSakOgSøknad(tac = tac, fnr = fnrMedMåned("32"))
             tac.tilgangsmaskinFakeClient.leggTil(
                 sak.fnr,
@@ -108,21 +107,18 @@ class HentOppdragstilstandRouteTest {
 
     @Test
     fun `kall uten token gir 401`() {
-        withTestApplicationContext(tilleggsruter = registrerUtviklingsruter) {
+        withTestApplicationContext(tilleggsruter = { utviklingsruter(it) }) {
             client.get("/sak/202501011001/oppdragstilstand").status shouldBe HttpStatusCode.Unauthorized
         }
     }
 
     @Test
-    fun `dev krever verifisert maskintoken med klient-ID og gyldige parametre`() = medMaskinrute { kontekst ->
+    fun `dev krever verifisert maskintoken med klient-ID`() = medMaskinrute { kontekst ->
         val saksnummer = Saksnummer.genererSaknummer(clock = kontekst.clock, løpenr = "9999")
         val sti = "/sak/$saksnummer/oppdragstilstand"
         client.get(sti) { bearerAuth("ugyldig-token") }.status shouldBe HttpStatusCode.Unauthorized
         listOf("maskin-uten-klient", "maskin-med-blank-klient").forEach { token ->
             client.get(sti) { bearerAuth(token) }.status shouldBe HttpStatusCode.Forbidden
-        }
-        listOf("testident=ugyldig", "rolle=", "rolle=ugyldig").forEach { parametre ->
-            client.get("$sti?$parametre") { bearerAuth("maskin") }.status shouldBe HttpStatusCode.BadRequest
         }
         client.get("/sak/ugyldig/oppdragstilstand") { bearerAuth("maskin") }.status shouldBe HttpStatusCode.BadRequest
         val ukjentSak = client.get(sti) { bearerAuth("maskin") }
@@ -154,16 +150,15 @@ class HentOppdragstilstandRouteTest {
                     metadata = AvvistMetadata(type = "test", avvisningskode = "test", navIdent = saksbehandler.navIdent, brukerIdent = sak.fnr),
                 ),
             )
-            listOf("", "?testident=TEST-BESLUTTER&rolle=BESLUTTER").forEach { parametre ->
+            listOf("", "?testident=ignoreres").forEach { parametre ->
                 val svar = client.get("$sti$parametre") { bearerAuth("maskin") }
                 svar.status shouldBe HttpStatusCode.OK
                 svar.bodyAsText() shouldBe forventetSvar
             }
             applogg.list.map { it.level } shouldBe listOf(Level.INFO, Level.INFO)
-            val (standardlogg, overstyrtLogg) = applogg.list.map { it.formattedMessage }
-            standardlogg shouldContain "operasjon=oppdragstilstand, klientId=maskin-id, testident=TEST-SAKSBEHANDLER, roller=[SAKSBEHANDLER]"
-            overstyrtLogg shouldContain "operasjon=oppdragstilstand, klientId=maskin-id, testident=TEST-BESLUTTER, roller=[BESLUTTER]"
             applogg.list.forEach {
+                it.formattedMessage shouldContain "operasjon=oppdragstilstand, klientId=maskin-id"
+                it.formattedMessage shouldNotContain "testident"
                 it.formattedMessage shouldNotContain sak.fnr.verdi
                 it.formattedMessage shouldNotContain sak.saksnummer.verdi
                 it.formattedMessage shouldNotContain sak.id.toString()

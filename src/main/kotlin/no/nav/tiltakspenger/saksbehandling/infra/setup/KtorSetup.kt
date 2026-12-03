@@ -14,7 +14,6 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.path
 import io.ktor.server.response.respondText
-import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
@@ -23,11 +22,9 @@ import no.nav.tiltakspenger.libs.ktor.common.oppstart.Readiness
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
 import no.nav.tiltakspenger.libs.texas.TexasAuthenticationProvider
 import no.nav.tiltakspenger.libs.texas.client.TexasClient
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.OpprettSimuleringstilgang
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.saksbehandlertilgangForSimulering
+import no.nav.tiltakspenger.saksbehandling.infra.route.RutetilgangService
+import no.nav.tiltakspenger.saksbehandling.infra.route.Tilleggsruter
 import no.nav.tiltakspenger.saksbehandling.infra.route.routes
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.OpprettSaksoppslagstilgang
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.saksbehandlertilgangForSaksoppslag
 import java.util.UUID
 
 const val CALL_ID_MDC_KEY = "call-id"
@@ -36,9 +33,8 @@ private const val NAV_CALL_ID_HEADER = "Nav-Call-Id"
 fun Application.ktorSetup(
     applicationContext: ApplicationContext,
     readiness: Readiness,
-    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
-    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::saksbehandlertilgangForSimulering,
-    tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
+    rutetilgangService: RutetilgangService = applicationContext.saksbehandlertilgangService,
+    tilleggsruter: Tilleggsruter? = null,
 ) {
     // Gjenbruker Nav-Call-Id fra kalleren, slik at én forespørsel har samme call-id i loggene og i kallene videre.
     install(CallId) {
@@ -64,14 +60,7 @@ fun Application.ktorSetup(
         routes(
             applicationContext = applicationContext,
             readiness = readiness,
-            saksoppslagstilgang = opprettSaksoppslagstilgang(
-                applicationContext.tilgangskontrollService,
-                applicationContext.personContext.auditService,
-                applicationContext.clock,
-            ),
-            simuleringstilgang = opprettSimuleringstilgang(
-                applicationContext.tilgangskontrollService,
-            ),
+            rutetilgangService = rutetilgangService,
             tilleggsruter = tilleggsruter,
         )
     }

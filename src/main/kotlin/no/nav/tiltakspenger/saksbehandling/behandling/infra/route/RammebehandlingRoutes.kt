@@ -26,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.StartRe
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.TaRammebehandlingService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisRammevedtaksbrevService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.overta.OvertaRammebehandlingService
+import no.nav.tiltakspenger.saksbehandling.infra.route.RutetilgangService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.OppdaterBeregningOgSimuleringMeldekortService
 import java.time.Clock
 
@@ -53,7 +54,7 @@ fun Route.rammebehandlingRoutes(
     oppdaterBeregningOgSimuleringRammebehandlingService: OppdaterBeregningOgSimuleringRammebehandlingService,
     oppdaterBeregningOgSimuleringMeldekortService: OppdaterBeregningOgSimuleringMeldekortService,
     tilgangskontrollService: TilgangskontrollService,
-    simuleringstilgang: Simuleringstilgang,
+    rutetilgangService: RutetilgangService,
     clock: Clock,
 ) {
     behandleSøknadPåNyttRoute(behandleSøknadPåNyttService, auditService, tilgangskontrollService)
@@ -79,7 +80,7 @@ fun Route.rammebehandlingRoutes(
         oppdaterBeregningOgSimuleringRammebehandlingService,
         oppdaterBeregningOgSimuleringMeldekortService,
         auditService,
-        simuleringstilgang,
+        rutetilgangService,
         clock,
     )
 }

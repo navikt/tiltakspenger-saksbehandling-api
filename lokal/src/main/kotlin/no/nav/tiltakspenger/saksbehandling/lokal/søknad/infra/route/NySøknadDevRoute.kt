@@ -9,8 +9,8 @@ import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.libs.soknad.BarnetilleggDTO
 import no.nav.tiltakspenger.saksbehandling.infra.repo.dto.PeriodeDbJson
-import no.nav.tiltakspenger.saksbehandling.lokal.LocalApplicationContext
 import no.nav.tiltakspenger.saksbehandling.lokal.infra.route.DEV_ROUTE
+import no.nav.tiltakspenger.saksbehandling.lokal.søknad.service.LokalSøknadService
 import no.nav.tiltakspenger.saksbehandling.søknad.infra.route.SøknadDTOMapper.tilDomenePdl
 
 private const val PATH = "$DEV_ROUTE/soknad/ny"
@@ -21,7 +21,7 @@ private data class NySøknadBody(
     val barnetillegg: List<BarnetilleggDTO>,
 )
 
-fun Route.nySøknadDevRoute(applicationContext: LocalApplicationContext) {
+fun Route.nySøknadDevRoute(lokalSøknadService: LokalSøknadService) {
     val faker = faker {
         fakerConfig {
             randomSeed = Fnr.random().verdi.toLong()
@@ -47,24 +47,19 @@ fun Route.nySøknadDevRoute(applicationContext: LocalApplicationContext) {
                 )
             }.map { it.tilDomenePdl() }
 
-            if (fnr == null) {
-                val saksnummer = nySakMedNySøknad(
+            val saksnummer = if (fnr == null) {
+                lokalSøknadService.nySakMedNySøknad(
                     deltakelsesperiode = body.deltakelsesperiode?.toDomain(),
-                    applicationContext = applicationContext,
                     barnetillegg = barnetillegg,
-                    tiltaksdeltakerRepo = applicationContext.tiltakContext.tiltaksdeltakerRepo,
                 )
-                call.respondText(saksnummer.verdi)
             } else {
-                val saksnummer = nySøknadForFnr(
+                lokalSøknadService.nySøknadForFnr(
                     fnr = fnr,
-                    applicationContext = applicationContext,
                     deltakelsesperiode = body.deltakelsesperiode?.toDomain(),
                     barnetillegg = barnetillegg,
-                    tiltaksdeltakerRepo = applicationContext.tiltakContext.tiltaksdeltakerRepo,
                 )
-                call.respondText(saksnummer.verdi)
             }
+            call.respondText(saksnummer.verdi)
         }
     }
 }

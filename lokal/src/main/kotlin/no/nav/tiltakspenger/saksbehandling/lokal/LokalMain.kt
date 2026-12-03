@@ -1,10 +1,9 @@
 package no.nav.tiltakspenger.saksbehandling.lokal
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import io.ktor.server.routing.Route
 import no.nav.tiltakspenger.libs.tid.zoneIdOslo
 import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
-import no.nav.tiltakspenger.saksbehandling.lokal.infra.route.localDevRoutes
+import no.nav.tiltakspenger.saksbehandling.lokal.infra.route.LokaleRuter
 import no.nav.tiltakspenger.saksbehandling.start
 import java.time.Clock
 
@@ -33,6 +32,6 @@ fun main() {
         isNais = false,
         clock = clock,
         applicationContext = localApplicationContext,
-        tilleggsruter = Route::localDevRoutes,
+        tilleggsruter = LokaleRuter(localApplicationContext),
     )
 }

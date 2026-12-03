@@ -61,7 +61,7 @@ class UtbetaldataRouteTest {
             sak.fnr,
             listOf(registrertUtbetaling(utbetaltTil = Aktør.Person(sak.fnr), posteringsdato = dato, melding = "Rå melding")),
         )
-        val betalingssvaret = client.get("$utbetaldata&testident=ubrukt&rolle=ubrukt") { bearerAuth(MASKINTOKEN) }
+        val betalingssvaret = client.get("$utbetaldata&testident=ubrukt") { bearerAuth(MASKINTOKEN) }
         betalingssvaret.status shouldBe HttpStatusCode.OK
         val betalingssvaretJson = lesTre(betalingssvaret.bodyAsText())
         val hentetTidspunkt = Instant.parse(betalingssvaretJson.get("hentetTidspunkt").asString())
@@ -112,7 +112,7 @@ class UtbetaldataRouteTest {
             feil.get("melding").asString() shouldBe kreverKlientId
             feil.get("kode").asString() shouldBe "ingen_tilgang"
         }
-        listOf(sti, "$sti?fraOgMed=$dato&tilOgMed=$dato&testident=TEST-SAKSBEHANDLER&rolle=SAKSBEHANDLER").forEach { forespørsel ->
+        listOf(sti, "$sti?fraOgMed=$dato&tilOgMed=$dato&testident=Z994144").forEach { forespørsel ->
             val svar = client.get(forespørsel) { bearerAuth("maskin") }
             svar.status shouldBe HttpStatusCode.Forbidden
             val feil = lesTre(svar.bodyAsText())

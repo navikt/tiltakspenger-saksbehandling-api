@@ -2,32 +2,26 @@ package no.nav.tiltakspenger.saksbehandling
 
 import io.github.oshai.kotlinlogging.KLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
-import io.ktor.server.routing.Route
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Bakgrunnsprosessoppsett
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Jobboppsett
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.prometheusMeterRegistry
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.startApp
 import no.nav.tiltakspenger.libs.tid.zoneIdOslo
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.OpprettSimuleringstilgang
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.saksbehandlertilgangForSimulering
+import no.nav.tiltakspenger.saksbehandling.infra.route.RutetilgangService
+import no.nav.tiltakspenger.saksbehandling.infra.route.Tilleggsruter
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext
 import no.nav.tiltakspenger.saksbehandling.infra.setup.CALL_ID_MDC_KEY
 import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ktorSetup
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.OpprettSaksoppslagstilgang
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.saksbehandlertilgangForSaksoppslag
 import java.time.Clock
 
 fun main() {
-    startIMiljø()
+    val log = forberedMiljø()
+    start(log = log, clock = Clock.system(zoneIdOslo))
 }
 
-/** Oppstarten på Nais, der [tilleggsruter] lar et annet inngangspunkt legge til egne ruter. */
-fun startIMiljø(
-    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
-    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::saksbehandlertilgangForSimulering,
-    tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
-) {
+/** Setter opp logging og feilhåndtering for oppstarten på Nais, og gir loggeren tilbake. */
+fun forberedMiljø(): KLogger {
     System.setProperty("logback.configurationFile", Configuration.logbackConfigurationFile)
     System.setProperty("org.apache.avro.SERIALIZABLE_PACKAGES", Configuration.avroSerializablePackages)
 
@@ -38,14 +32,18 @@ fun startIMiljø(
     }
 
     log.info { "starting server" }
-    start(
-        log = log,
-        clock = Clock.system(zoneIdOslo),
-        opprettSaksoppslagstilgang = opprettSaksoppslagstilgang,
-        opprettSimuleringstilgang = opprettSimuleringstilgang,
-        tilleggsruter = tilleggsruter,
-    )
+    return log
 }
+
+/** Konteksten appen bruker på Nais. */
+fun miljøkontekst(clock: Clock): ApplicationContext = ApplicationContext(
+    gitHash = Configuration.gitHash(),
+    clock = clock,
+    meterRegistry = prometheusMeterRegistry(),
+    utbetalingerFølgesOppFra = Configuration.utbetalingerFølgesOppFra,
+    tilbakekrevingshendelsePolicy = Configuration.tilbakekrevingshendelsePolicy,
+    erProd = Configuration.isProd(),
+)
 
 /**
  * Komposisjonsroten.
@@ -60,17 +58,9 @@ fun start(
     host: String = "0.0.0.0",
     isNais: Boolean = Configuration.isNais(),
     clock: Clock,
-    applicationContext: ApplicationContext = ApplicationContext(
-        gitHash = Configuration.gitHash(),
-        clock = clock,
-        meterRegistry = prometheusMeterRegistry(),
-        utbetalingerFølgesOppFra = Configuration.utbetalingerFølgesOppFra,
-        tilbakekrevingshendelsePolicy = Configuration.tilbakekrevingshendelsePolicy,
-        erProd = Configuration.isProd(),
-    ),
-    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
-    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::saksbehandlertilgangForSimulering,
-    tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
+    applicationContext: ApplicationContext = miljøkontekst(clock),
+    rutetilgangService: RutetilgangService = applicationContext.saksbehandlertilgangService,
+    tilleggsruter: Tilleggsruter? = null,
 ) {
     log.info { "App context initialized" }
 
@@ -84,8 +74,7 @@ fun start(
         ktorSetup(
             applicationContext = applicationContext,
             readiness = readiness,
-            opprettSaksoppslagstilgang = opprettSaksoppslagstilgang,
-            opprettSimuleringstilgang = opprettSimuleringstilgang,
+            rutetilgangService = rutetilgangService,
             tilleggsruter = tilleggsruter,
         )
     }

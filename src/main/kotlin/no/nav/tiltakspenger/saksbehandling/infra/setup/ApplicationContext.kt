@@ -26,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.infra.setup.BenkContext
 import no.nav.tiltakspenger.saksbehandling.datadeling.infra.setup.DatadelingContext
 import no.nav.tiltakspenger.saksbehandling.dokument.infra.setup.DokumentContext
 import no.nav.tiltakspenger.saksbehandling.infra.repo.DataSourceSetup
+import no.nav.tiltakspenger.saksbehandling.infra.route.SaksbehandlertilgangService
 import no.nav.tiltakspenger.saksbehandling.journalnotat.infra.setup.JournalnotatContext
 import no.nav.tiltakspenger.saksbehandling.journalpost.HentJournalpostDokumentService
 import no.nav.tiltakspenger.saksbehandling.journalpost.infra.SafJournalpostClient
@@ -136,6 +137,10 @@ open class ApplicationContext(
             log = KotlinLogging.logger(TilgangskontrollService::class.java.name),
             sikkerlogg = Sikkerlogg,
         )
+    }
+
+    open val saksbehandlertilgangService: SaksbehandlertilgangService by lazy {
+        SaksbehandlertilgangService(tilgangskontrollService, personContext.auditService, clock)
     }
 
     open val oppfølgingskontorKlient: OppfølgingskontorKlient by lazy {

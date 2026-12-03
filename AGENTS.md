@@ -27,27 +27,26 @@ Les disse først.
   Ruteregistreringen for utviklingsimaget ligger i `DevApp.kt`.
   `GET /sak/{saksnummer}` registreres én gang under Azure AD og bruker samme saksbehandlertilgang i alle miljøer.
   Bare utviklingsimaget godtar også maskintoken på ruten, med krav om klient-ID og med usladdet svar.
-  Maskinoppslag bruker `TEST-SAKSBEHANDLER` og rollen `SAKSBEHANDLER` som standard.
-  Bruk `testident` én gang for å velge `TEST-SAKSBEHANDLER` eller `TEST-BESLUTTER`, og gjenta `rolle` for hver ønsket `Saksbehandlerrolle`.
-  `testident` godtar i tillegg en Nav-ident med én stor bokstav og seks sifre, for eksempel identen som eier en behandling.
-  Parametrene kan overstyres uavhengig av hverandre.
-  Tomme eller ugyldige verdier gir 400.
+  Maskinoppslag opptrer som `STANDARD_TESTIDENT` (`Z994144`) i `dev/sak/infra/route/maskinoppslag/`, eller som Nav-identen kalleren oppgir én gang i `testident`.
+  Verdier som ikke er en Nav-ident med én stor bokstav og seks sifre, også `tp-sak`, gir 400.
+  Identen slås alltid opp i Entra med `EntraProxyClient` før prodkoden kalles, og rollene kommer derfra; en ident uten noen av appens roller gir 403.
   Ved vellykket maskinoppslag skriver appen operasjonen, klient-ID, testident og roller på INFO-nivå i vanlig applogg, uten saks- eller personopplysninger.
-  Saksoppslagets felles rute ligger i `sak/infra/routes/saksoppslag/`, og utviklingstilgangen ligger i `dev/sak/infra/route/saksoppslag/`.
-  Ved oppstart henter `ktorSetup` `TilgangskontrollService`, `AuditService` og `Clock` fra `ApplicationContext` og gir dem som eksplisitte avhengigheter til `opprettSaksoppslagstilgang`.
-  Produksjon og lokal kjøring bruker `saksbehandlertilgangForSaksoppslag`.
-  `POST /sak/{sakId}/behandling/{behandlingId}/oppdaterSimulering` godtar maskintoken bare i utviklingsimaget, via `utviklingstilgangForSimulering` i `dev/behandling/infra/route/simulering/`.
-  Strategien leverer bare aktør, auditident og persontilgangssjekk; rollesjekken står i ruten og gjelder også maskinkall.
+  Saksoppslagets felles rute ligger i `sak/infra/routes/saksoppslag/`.
+  Rutenes tilgang kommer fra en `RutetilgangService` som gis til `start` og `ktorSetup`.
+  Produksjon og lokal kjøring bruker `SaksbehandlertilgangService`, og utviklingsimaget bruker `UtviklingstilgangService` i `dev/sak/infra/route/maskinoppslag/`, som sender alt annet enn maskinkall videre til saksbehandlertilgangen.
+  Ekstra ruter for et image gis til `start` som en `Tilleggsruter`-klasse: `Utviklingsruter` i `DevApp.kt` og `LokaleRuter` i `lokal/infra/route/`.
+  Tjenester, klienter og repoer gis aldri til frie funksjoner, datatyper eller lambdaer, bare til tjenesteklasser, ruter, repoer, klienter og jobber.
+  `POST /sak/{sakId}/behandling/{behandlingId}/oppdaterSimulering` godtar maskintoken bare i utviklingsimaget, via `UtviklingstilgangService`.
+  Tilgangstjenesten leverer bare aktør, auditident og persontilgangssjekk; rollesjekken står i ruten og gjelder også maskinkall.
   Maskinkallet bruker testaktøren som saksbehandler uten OBO-tilgangskontroll og skriver klient-ID i auditloggen ved suksess, uten egen INFO-linje i appens logg, mens domenet selv avviser en testident som ikke eier behandlingen.
-  `ktorSetup` gir `TilgangskontrollService` til `opprettSimuleringstilgang`, og produksjon og lokal kjøring bruker `saksbehandlertilgangForSimulering`.
   Oppdragstilstandsruten ligger i `dev/sak/infra/route/oppdragstilstand/`.
-  Oppdragstilstandsruten registreres i dev og lokalt, men bare `registrerUtviklingsruter` aktiverer maskintilgang.
-  Saksbehandleroppslag krever Texas-rolle og persontilgang, mens maskinoppslag bruker verifisert systemidentitet og klient-ID uten å slå opp saksbehandlerens persontilgang.
+  Oppdragstilstandsruten registreres i dev og lokalt, men bare `Utviklingsruter` i `DevApp.kt` aktiverer maskintilgang.
+  Saksbehandleroppslag krever Texas-rolle og persontilgang, mens maskinoppslag bare bruker verifisert systemidentitet og klient-ID, uten testident og persontilgang.
   Begge rutene bruker klient-ID i auditloggen for maskinoppslag og deler maskintilgangen i `dev/sak/infra/route/maskinoppslag/`.
   Dev godtar nye fødselsnumre bare når månedsfeltet er minst 32, og kontrollerer dem der de lagres første gang: ved opprettelse av sak, for barn i søknad og barnetillegg, og for nytt fødselsnummer i en identhendelse.
   Regelen gjelder ikke lesing av saker som allerede er lagret, og heller ikke identer som hentes fra PDL eller andre kilder under oppslag.
   Prod og lokal kjøring har ingen slik begrensning.
-  Utbetaldataruten `GET /sak/{saksnummer}/utbetaldata` ligger i `dev/utbetaling/infra/route/`, og bare `registrerUtviklingsruter` registrerer den.
+  Utbetaldataruten `GET /sak/{saksnummer}/utbetaldata` ligger i `dev/utbetaling/infra/route/`, og bare `Utviklingsruter` registrerer den.
   Maskintoken på utbetaldataruten krever klient-ID og applikasjonsrollen `hent_utbetaldata`, som bare `azure-token-generator` får i dev, og uten rollen avvises kallet i stedet for å falle tilbake på testident eller saksbehandlertilgang.
   Saksbehandler på utbetaldataruten krever en rolle i `ROLLER_MED_PERSONINNSYN` og persontilgang.
   Persontilgangen kontrolleres og oppslaget auditeres på sakens fnr før identene hentes fra PDL, og feil fra PDL eller Utbetaldata gir 500.

@@ -9,6 +9,7 @@ import io.ktor.server.request.receiveText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.post
+import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.json.deserialize
 import no.nav.tiltakspenger.libs.ktor.common.respond500InternalServerError
@@ -26,6 +27,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortKolonne
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMineSortering
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkPaginering
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkResponsMedTilgang
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkResponsUtenTilgang
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkRevurderingerFiltrering
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkRevurderingerKolonne
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkSøknaderFiltrering
@@ -75,199 +77,168 @@ private val logger = KotlinLogging.logger {}
 fun Route.hentBenkRoute(
     benkService: BenkService,
 ) {
-    post(PATH) { søknader(benkService) }
-    post("$PATH/soknader") { søknader(benkService) }
-    post("$PATH/revurderinger") { revurderinger(benkService) }
-    post("$PATH/meldekort") { meldekort(benkService) }
-    post("$PATH/klage") { klage(benkService) }
-    post("$PATH/tilbakekreving") { tilbakekreving(benkService) }
-    post("$PATH/mine") { mine(benkService) }
+    val tomRespons = benkService.tomRespons()
+
+    suspend fun RoutingContext.svarMedSøknader(body: HentSøknaderBody, error: String?, saksbehandler: Saksbehandler, token: String) {
+        val respons = benkService.hentSøknader(body.tilKommando(saksbehandler, call.correlationId()), token)
+        svarMedBenk(respons, BenkFane.SØKNADER, saksbehandler, error)
+    }
+
+    listOf(PATH, "$PATH/soknader").forEach { sti ->
+        post(sti) {
+            logger.debug { "Mottatt post-request på $PATH/soknader" }
+            val (saksbehandler, token) = autentiserMedBenktilgang(tomRespons) ?: return@post
+            val (body, error) = call.parseBodyEllerDefault(HentSøknaderBody())
+            svarMedSøknader(body, error, saksbehandler, token)
+        }
+    }
+    post("$PATH/revurderinger") {
+        logger.debug { "Mottatt post-request på $PATH/revurderinger" }
+        val (saksbehandler, token) = autentiserMedBenktilgang(tomRespons) ?: return@post
+        val (body, error) = call.parseBodyEllerDefault(HentRevurderingerBody())
+        val respons = benkService.hentRevurderinger(body.tilKommando(saksbehandler, call.correlationId()), token)
+        svarMedBenk(respons, BenkFane.REVURDERINGER, saksbehandler, error)
+    }
+    post("$PATH/meldekort") {
+        logger.debug { "Mottatt post-request på $PATH/meldekort" }
+        val (saksbehandler, token) = autentiserMedBenktilgang(tomRespons) ?: return@post
+        val (body, error) = call.parseBodyEllerDefault(HentMeldekortBody())
+        val respons = benkService.hentMeldekort(body.tilKommando(saksbehandler, call.correlationId()), token)
+        svarMedBenk(respons, BenkFane.MELDEKORT, saksbehandler, error)
+    }
+    post("$PATH/klage") {
+        logger.debug { "Mottatt post-request på $PATH/klage" }
+        val (saksbehandler, token) = autentiserMedBenktilgang(tomRespons) ?: return@post
+        val (body, error) = call.parseBodyEllerDefault(HentKlageBody())
+        val respons = benkService.hentKlager(body.tilKommando(saksbehandler, call.correlationId()), token)
+        svarMedBenk(respons, BenkFane.KLAGE, saksbehandler, error)
+    }
+    post("$PATH/tilbakekreving") {
+        logger.debug { "Mottatt post-request på $PATH/tilbakekreving" }
+        val (saksbehandler, token) = autentiserMedBenktilgang(tomRespons) ?: return@post
+        val (body, error) = call.parseBodyEllerDefault(HentTilbakekrevingBody())
+        val respons = benkService.hentTilbakekrevinger(body.tilKommando(saksbehandler, call.correlationId()), token)
+        svarMedBenk(respons, BenkFane.TILBAKEKREVING, saksbehandler, error)
+    }
+    post("$PATH/mine") {
+        logger.debug { "Mottatt post-request på $PATH/mine" }
+        val (saksbehandler, token) = autentiserMedBenktilgang(tomRespons) ?: return@post
+        val (body, bodyError) = call.parseBodyEllerDefault(HentMineBody())
+        val (kommando, error) = body.tilKommando(saksbehandler, call.correlationId(), bodyError)
+        benkService.hentMine(kommando, token).fold(
+            ifLeft = { svarMedFeil(it, BenkFane.MINE) },
+            ifRight = { call.respondJson(value = it.toDTO(saksbehandler, error)) },
+        )
+    }
 
     // Catch-all for feilskrevne faner i url-en — svarer med søknadsfanen og error satt.
-    post("$PATH/{...}") { feilskrevetFane(benkService) }
+    post("$PATH/{...}") {
+        val (saksbehandler, token) = autentiserMedBenktilgang(tomRespons) ?: return@post
+        svarMedSøknader(HentSøknaderBody(), FEIL_UKJENT_FANE, saksbehandler, token)
+    }
 }
 
-private suspend fun RoutingContext.søknader(benkService: BenkService) {
-    logger.debug { "Mottatt post-request på $PATH/soknader" }
-    val (saksbehandler, token) = autentiserMedBenktilgang(benkService) ?: return
-    val (body, error) = call.parseBodyEllerDefault(HentSøknaderBody())
-    svarMedSøknader(benkService, saksbehandler, token, body, error)
-}
+private fun HentSøknaderBody.tilKommando(saksbehandler: Saksbehandler, correlationId: CorrelationId) = HentBenkKommando(
+    filtrering = BenkSøknaderFiltrering(
+        status = filters.status?.tilDomene(),
+        søknadstype = filters.søknadstype?.tilDomene(),
+        resultat = filters.resultat?.tilDomene(),
+        saksbehandler = filters.saksbehandler,
+        skjulPåVent = filters.skjulPåVent,
+        skjulVenterPåAnnenSaksbehandler = filters.skjulEgneTilBeslutning,
+        kunAdressebeskyttetEllerSkjermet = filters.beskyttelse != null,
+    ),
+    sortering = sortering.tilSøknaderSortering(),
+    paginering = BenkPaginering.fra(side),
+    saksbehandler = saksbehandler,
+    correlationId = correlationId,
+)
 
-private suspend fun RoutingContext.feilskrevetFane(benkService: BenkService) {
-    val (saksbehandler, token) = autentiserMedBenktilgang(benkService) ?: return
-    svarMedSøknader(benkService, saksbehandler, token, HentSøknaderBody(), FEIL_UKJENT_FANE)
-}
+private fun HentRevurderingerBody.tilKommando(saksbehandler: Saksbehandler, correlationId: CorrelationId) = HentBenkKommando(
+    filtrering = BenkRevurderingerFiltrering(
+        status = filters.status?.tilDomene(),
+        resultat = filters.resultat?.tilDomene(),
+        saksbehandler = filters.saksbehandler,
+        skjulPåVent = filters.skjulPåVent,
+        skjulVenterPåAnnenSaksbehandler = filters.skjulEgneTilBeslutning,
+        kunAdressebeskyttetEllerSkjermet = filters.beskyttelse != null,
+    ),
+    sortering = sortering.tilRevurderingerSortering(),
+    paginering = BenkPaginering.fra(side),
+    saksbehandler = saksbehandler,
+    correlationId = correlationId,
+)
 
-private suspend fun RoutingContext.svarMedSøknader(
-    benkService: BenkService,
-    saksbehandler: Saksbehandler,
-    token: String,
-    body: HentSøknaderBody,
-    error: String?,
-) {
-    val respons = benkService.hentSøknader(
-        kommando = HentBenkKommando(
-            filtrering = BenkSøknaderFiltrering(
-                status = body.filters.status?.tilDomene(),
-                søknadstype = body.filters.søknadstype?.tilDomene(),
-                resultat = body.filters.resultat?.tilDomene(),
-                saksbehandler = body.filters.saksbehandler,
-                skjulPåVent = body.filters.skjulPåVent,
-                skjulVenterPåAnnenSaksbehandler = body.filters.skjulEgneTilBeslutning,
-                kunAdressebeskyttetEllerSkjermet = body.filters.beskyttelse != null,
-            ),
-            sortering = body.sortering.tilSøknaderSortering(),
-            paginering = BenkPaginering.fra(body.side),
-            saksbehandler = saksbehandler,
-            correlationId = call.correlationId(),
-        ),
-        saksbehandlerToken = token,
-    )
+private fun HentMeldekortBody.tilKommando(saksbehandler: Saksbehandler, correlationId: CorrelationId) = HentBenkKommando(
+    filtrering = BenkMeldekortFiltrering(
+        status = filters.status?.tilDomene(),
+        type = filters.type?.tilDomene(),
+        saksbehandler = filters.saksbehandler,
+        skjulPåVent = filters.skjulPåVent,
+        skjulVenterPåAnnenSaksbehandler = filters.skjulEgneTilBeslutning,
+        kunAdressebeskyttetEllerSkjermet = filters.beskyttelse != null,
+    ),
+    sortering = sortering.tilMeldekortSortering(),
+    paginering = BenkPaginering.fra(side),
+    saksbehandler = saksbehandler,
+    correlationId = correlationId,
+)
 
-    svarMedBenk(respons, BenkFane.SØKNADER, saksbehandler, error)
-}
+private fun HentKlageBody.tilKommando(saksbehandler: Saksbehandler, correlationId: CorrelationId) = HentBenkKommando(
+    filtrering = BenkKlageFiltrering(
+        status = filters.status?.tilDomene(),
+        resultat = filters.resultat?.tilDomene(),
+        saksbehandler = filters.saksbehandler,
+        skjulPåVent = filters.skjulPåVent,
+        kunAdressebeskyttetEllerSkjermet = filters.beskyttelse != null,
+    ),
+    sortering = sortering.tilKlageSortering(),
+    paginering = BenkPaginering.fra(side),
+    saksbehandler = saksbehandler,
+    correlationId = correlationId,
+)
 
-private suspend fun RoutingContext.revurderinger(benkService: BenkService) {
-    logger.debug { "Mottatt post-request på $PATH/revurderinger" }
-    val (saksbehandler, token) = autentiserMedBenktilgang(benkService) ?: return
-    val (body, error) = call.parseBodyEllerDefault(HentRevurderingerBody())
-
-    val respons = benkService.hentRevurderinger(
-        kommando = HentBenkKommando(
-            filtrering = BenkRevurderingerFiltrering(
-                status = body.filters.status?.tilDomene(),
-                resultat = body.filters.resultat?.tilDomene(),
-                saksbehandler = body.filters.saksbehandler,
-                skjulPåVent = body.filters.skjulPåVent,
-                skjulVenterPåAnnenSaksbehandler = body.filters.skjulEgneTilBeslutning,
-                kunAdressebeskyttetEllerSkjermet = body.filters.beskyttelse != null,
-            ),
-            sortering = body.sortering.tilRevurderingerSortering(),
-            paginering = BenkPaginering.fra(body.side),
-            saksbehandler = saksbehandler,
-            correlationId = call.correlationId(),
-        ),
-        saksbehandlerToken = token,
-    )
-
-    svarMedBenk(respons, BenkFane.REVURDERINGER, saksbehandler, error)
-}
-
-private suspend fun RoutingContext.meldekort(benkService: BenkService) {
-    logger.debug { "Mottatt post-request på $PATH/meldekort" }
-    val (saksbehandler, token) = autentiserMedBenktilgang(benkService) ?: return
-    val (body, error) = call.parseBodyEllerDefault(HentMeldekortBody())
-
-    val respons = benkService.hentMeldekort(
-        kommando = HentBenkKommando(
-            filtrering = BenkMeldekortFiltrering(
-                status = body.filters.status?.tilDomene(),
-                type = body.filters.type?.tilDomene(),
-                saksbehandler = body.filters.saksbehandler,
-                skjulPåVent = body.filters.skjulPåVent,
-                skjulVenterPåAnnenSaksbehandler = body.filters.skjulEgneTilBeslutning,
-                kunAdressebeskyttetEllerSkjermet = body.filters.beskyttelse != null,
-            ),
-            sortering = body.sortering.tilMeldekortSortering(),
-            paginering = BenkPaginering.fra(body.side),
-            saksbehandler = saksbehandler,
-            correlationId = call.correlationId(),
-        ),
-        saksbehandlerToken = token,
-    )
-
-    svarMedBenk(respons, BenkFane.MELDEKORT, saksbehandler, error)
-}
-
-private suspend fun RoutingContext.klage(benkService: BenkService) {
-    logger.debug { "Mottatt post-request på $PATH/klage" }
-    val (saksbehandler, token) = autentiserMedBenktilgang(benkService) ?: return
-    val (body, error) = call.parseBodyEllerDefault(HentKlageBody())
-
-    val respons = benkService.hentKlager(
-        kommando = HentBenkKommando(
-            filtrering = BenkKlageFiltrering(
-                status = body.filters.status?.tilDomene(),
-                resultat = body.filters.resultat?.tilDomene(),
-                saksbehandler = body.filters.saksbehandler,
-                skjulPåVent = body.filters.skjulPåVent,
-                kunAdressebeskyttetEllerSkjermet = body.filters.beskyttelse != null,
-            ),
-            sortering = body.sortering.tilKlageSortering(),
-            paginering = BenkPaginering.fra(body.side),
-            saksbehandler = saksbehandler,
-            correlationId = call.correlationId(),
-        ),
-        saksbehandlerToken = token,
-    )
-
-    svarMedBenk(respons, BenkFane.KLAGE, saksbehandler, error)
-}
-
-private suspend fun RoutingContext.tilbakekreving(benkService: BenkService) {
-    logger.debug { "Mottatt post-request på $PATH/tilbakekreving" }
-    val (saksbehandler, token) = autentiserMedBenktilgang(benkService) ?: return
-    val (body, error) = call.parseBodyEllerDefault(HentTilbakekrevingBody())
-
-    val respons = benkService.hentTilbakekrevinger(
-        kommando = HentBenkKommando(
-            filtrering = BenkTilbakekrevingFiltrering(
-                status = body.filters.status?.tilDomene(),
-                kilde = body.filters.kilde?.tilDomene(),
-                saksbehandler = body.filters.saksbehandler,
-                minstebeløp = body.filters.minstebeløp(),
-                skjulPåVent = body.filters.skjulPåVent,
-                skjulVenterPåAnnenSaksbehandler = body.filters.skjulEgneTilBeslutning,
-                kunAdressebeskyttetEllerSkjermet = body.filters.beskyttelse != null,
-            ),
-            sortering = body.sortering.tilTilbakekrevingSortering(),
-            paginering = BenkPaginering.fra(body.side),
-            saksbehandler = saksbehandler,
-            correlationId = call.correlationId(),
-        ),
-        saksbehandlerToken = token,
-    )
-
-    svarMedBenk(respons, BenkFane.TILBAKEKREVING, saksbehandler, error)
-}
+private fun HentTilbakekrevingBody.tilKommando(saksbehandler: Saksbehandler, correlationId: CorrelationId) = HentBenkKommando(
+    filtrering = BenkTilbakekrevingFiltrering(
+        status = filters.status?.tilDomene(),
+        kilde = filters.kilde?.tilDomene(),
+        saksbehandler = filters.saksbehandler,
+        minstebeløp = filters.minstebeløp(),
+        skjulPåVent = filters.skjulPåVent,
+        skjulVenterPåAnnenSaksbehandler = filters.skjulEgneTilBeslutning,
+        kunAdressebeskyttetEllerSkjermet = filters.beskyttelse != null,
+    ),
+    sortering = sortering.tilTilbakekrevingSortering(),
+    paginering = BenkPaginering.fra(side),
+    saksbehandler = saksbehandler,
+    correlationId = correlationId,
+)
 
 /**
  * Mine-fanen svarer med én seksjon per fane i stedet for én oversikt, så den har sitt eget svar.
  * Sorteringen er per seksjon, fordi hver seksjon er en tabell med fanens egne kolonner.
+ * Paret sier hvilken kommando som skal kjøres, og feilmeldingen som skal vises i frontenden.
  */
-private suspend fun RoutingContext.mine(benkService: BenkService) {
-    logger.debug { "Mottatt post-request på $PATH/mine" }
-    val (saksbehandler, token) = autentiserMedBenktilgang(benkService) ?: return
-    val (body, bodyError) = call.parseBodyEllerDefault(HentMineBody())
-
+private fun HentMineBody.tilKommando(saksbehandler: Saksbehandler, correlationId: CorrelationId, bodyError: String?): Pair<HentMineKommando, String?> {
     // Mine-fanen kan ikke være en seksjon i seg selv, og behandles som en ugyldig filterverdi.
-    val seksjon = body.filters.seksjon?.tilDomene()?.takeIf { it != BenkFane.MINE }
-    val error = bodyError ?: FEIL_UGYLDIGE_FILTERVERDIER.takeIf { body.filters.seksjon != null && seksjon == null }
-
-    val respons = benkService.hentMine(
-        kommando = HentMineKommando(
-            fane = seksjon,
-            skjulPåVent = body.filters.skjulPåVent,
-            skjulVenterPåAnnenSaksbehandler = body.filters.skjulEgneTilBeslutning,
-            kunAdressebeskyttetEllerSkjermet = body.filters.beskyttelse != null,
-            sortering = BenkMineSortering(
-                søknader = body.sortering[BenkFaneDTO.SØKNADER].tilSøknaderSortering(),
-                revurderinger = body.sortering[BenkFaneDTO.REVURDERINGER].tilRevurderingerSortering(),
-                meldekort = body.sortering[BenkFaneDTO.MELDEKORT].tilMeldekortSortering(),
-                klage = body.sortering[BenkFaneDTO.KLAGE].tilKlageSortering(),
-                tilbakekreving = body.sortering[BenkFaneDTO.TILBAKEKREVING].tilTilbakekrevingSortering(),
-            ),
-            saksbehandler = saksbehandler,
-            correlationId = call.correlationId(),
+    val seksjon = filters.seksjon?.tilDomene()?.takeIf { it != BenkFane.MINE }
+    val error = bodyError ?: FEIL_UGYLDIGE_FILTERVERDIER.takeIf { filters.seksjon != null && seksjon == null }
+    val kommando = HentMineKommando(
+        fane = seksjon,
+        skjulPåVent = filters.skjulPåVent,
+        skjulVenterPåAnnenSaksbehandler = filters.skjulEgneTilBeslutning,
+        kunAdressebeskyttetEllerSkjermet = filters.beskyttelse != null,
+        sortering = BenkMineSortering(
+            søknader = sortering[BenkFaneDTO.SØKNADER].tilSøknaderSortering(),
+            revurderinger = sortering[BenkFaneDTO.REVURDERINGER].tilRevurderingerSortering(),
+            meldekort = sortering[BenkFaneDTO.MELDEKORT].tilMeldekortSortering(),
+            klage = sortering[BenkFaneDTO.KLAGE].tilKlageSortering(),
+            tilbakekreving = sortering[BenkFaneDTO.TILBAKEKREVING].tilTilbakekrevingSortering(),
         ),
-        saksbehandlerToken = token,
+        saksbehandler = saksbehandler,
+        correlationId = correlationId,
     )
-
-    respons.fold(
-        ifLeft = { svarMedFeil(it, BenkFane.MINE) },
-        ifRight = { call.respondJson(value = it.toDTO(saksbehandler, error)) },
-    )
+    return kommando to error
 }
 
 private fun String?.tilSøknaderSortering() = tilSortering(BenkSøknaderKolonne.entries, BenkSøknaderKolonne.STANDARD)
@@ -316,10 +287,10 @@ private suspend fun RoutingContext.svarMedFeil(feil: KunneIkkeHenteBenk, fane: B
  * Brukere uten en rolle i `ROLLER_SOM_KAN_SE_BENK` får det tomme svaret, og null her avkorter håndteringen.
  * Sjekken ligger før body-parsing og servicekall, så slike kall ikke utløser databaseoppslag eller tilgangskall.
  */
-private suspend fun RoutingContext.autentiserMedBenktilgang(benkService: BenkService): Pair<Saksbehandler, String>? {
+private suspend fun RoutingContext.autentiserMedBenktilgang(tomRespons: BenkResponsUtenTilgang): Pair<Saksbehandler, String>? {
     val (saksbehandler, token) = autentiser() ?: return null
     if (!kanSeBenken(saksbehandler)) {
-        call.respondJson(value = benkService.tomRespons().toDTO())
+        call.respondJson(value = tomRespons.toDTO())
         return null
     }
     return saksbehandler to token

@@ -13,15 +13,13 @@ import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
 import no.nav.tiltakspenger.libs.texas.client.TexasClient
 import no.nav.tiltakspenger.saksbehandling.auth.infra.TexasClientFake
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.infra.TilgangsmaskinFakeTestClient
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.OpprettSimuleringstilgang
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.saksbehandlertilgangForSimulering
+import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.UtviklingstilgangService
 import no.nav.tiltakspenger.saksbehandling.fixedClockAt
 import no.nav.tiltakspenger.saksbehandling.infra.repo.TestDatabaseManager
+import no.nav.tiltakspenger.saksbehandling.infra.route.Tilleggsruter
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ktorSetup
 import no.nav.tiltakspenger.saksbehandling.sak.IdGenerators
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.OpprettSaksoppslagstilgang
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.saksoppslag.saksbehandlertilgangForSaksoppslag
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import java.time.Clock
 
@@ -89,8 +87,7 @@ fun withTestApplicationContext(
     sessionFactory: TestSessionFactory = TestSessionFactory(),
     tilgangsmaskinFakeClient: TilgangsmaskinFakeTestClient = TilgangsmaskinFakeTestClient(),
     readiness: Readiness = Readiness(),
-    opprettSaksoppslagstilgang: OpprettSaksoppslagstilgang = ::saksbehandlertilgangForSaksoppslag,
-    opprettSimuleringstilgang: OpprettSimuleringstilgang = ::saksbehandlertilgangForSimulering,
+    utviklingstilgang: Boolean = false,
     tilleggsruter: Route.(applicationContext: ApplicationContext) -> Unit = {},
     testBlock: suspend ApplicationTestBuilder.(TestApplicationContextMedInMemoryDb) -> Unit,
 ) {
@@ -108,9 +105,19 @@ fun withTestApplicationContext(
                 ktorSetup(
                     applicationContext = tac,
                     readiness = readiness,
-                    opprettSaksoppslagstilgang = opprettSaksoppslagstilgang,
-                    opprettSimuleringstilgang = opprettSimuleringstilgang,
-                    tilleggsruter = tilleggsruter,
+                    rutetilgangService = if (utviklingstilgang) {
+                        UtviklingstilgangService(
+                            saksbehandlertilgang = tac.saksbehandlertilgangService,
+                            auditService = tac.personContext.auditService,
+                            clock = tac.clock,
+                            entraProxyClient = tac.personContext.entraProxyClient,
+                        )
+                    } else {
+                        tac.saksbehandlertilgangService
+                    },
+                    tilleggsruter = object : Tilleggsruter {
+                        override fun registrer(route: Route) = route.tilleggsruter(tac)
+                    },
                 )
                 additionalConfig()
             }

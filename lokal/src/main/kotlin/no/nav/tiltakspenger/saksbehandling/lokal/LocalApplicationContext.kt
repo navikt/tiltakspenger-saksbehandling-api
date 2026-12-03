@@ -51,6 +51,7 @@ import no.nav.tiltakspenger.saksbehandling.lokal.journalføring.JournalpostIdGen
 import no.nav.tiltakspenger.saksbehandling.lokal.klage.infra.kafka.LokalKabalHendelseService
 import no.nav.tiltakspenger.saksbehandling.lokal.saksbehandler.infra.EntraProxyFakeLokalClient
 import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.repo.hentSøknadForSøknadId
+import no.nav.tiltakspenger.saksbehandling.lokal.søknad.service.LokalSøknadService
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.LokalTiltaksdeltakelseService
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.http.TiltaksdeltakelseFakeLokalKlient
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.GenererVedtaksbrevForMeldekortKlient
@@ -431,6 +432,13 @@ class LocalApplicationContext(
         ) {
             override val kabalClient: KabalClient = KabalClientFake(clock)
         }
+    }
+    val lokalSøknadService by lazy {
+        LokalSøknadService(
+            sakService = sakContext.sakService,
+            søknadService = søknadContext.søknadService,
+            tiltaksdeltakerRepo = tiltakContext.tiltaksdeltakerRepo,
+        )
     }
     val lokalKabalHendelseService = LokalKabalHendelseService(
         klagePostgresRepo = klagebehandlingContext.klagebehandlingRepo,

@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.oppdragstilstand
 
+import arrow.core.getOrElse
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.authenticate
@@ -8,17 +9,16 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
-import no.nav.tiltakspenger.libs.texas.saksbehandler
 import no.nav.tiltakspenger.saksbehandling.auditlog.AuditLogEvent
 import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
-import no.nav.tiltakspenger.saksbehandling.auth.infra.autoriserteBrukerroller
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.erVerifisertMaskin
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.loggMaskinoppslag
-import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.testaktør
+import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.maskinensKlientId
 import no.nav.tiltakspenger.saksbehandling.felles.exceptions.IkkeFunnetException
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
+import no.nav.tiltakspenger.saksbehandling.infra.route.saksbehandlerEllerAvvisning
 import no.nav.tiltakspenger.saksbehandling.infra.route.verifisertAzurePrincipal
 import no.nav.tiltakspenger.saksbehandling.infra.route.withSaksnummer
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.SAK_PATH
@@ -49,12 +49,19 @@ fun Route.hentOppdragstilstandRoute(
     authenticate(IdentityProvider.AZUREAD.value) {
         get(HENT_OPPDRAGSTILSTAND_PATH) {
             logger.debug { "Mottatt get-request på $HENT_OPPDRAGSTILSTAND_PATH" }
-            val testaktør = if (tillatMaskintoken && call.erVerifisertMaskin()) {
-                call.testaktør() ?: return@get
+            // Maskinkall har ingen saksbehandler, så klient-ID-en står i auditloggen.
+            val (saksbehandler, auditident) = if (tillatMaskintoken && call.erVerifisertMaskin()) {
+                null to call.maskinensKlientId().getOrElse {
+                    call.respondJson(statusAndValue = it)
+                    return@get
+                }
             } else {
-                null
+                val saksbehandler = call.saksbehandlerEllerAvvisning().getOrElse {
+                    call.respondJson(statusAndValue = it)
+                    return@get
+                }
+                saksbehandler to saksbehandler.navIdent
             }
-            val aktør = testaktør ?: call.saksbehandler(autoriserteBrukerroller()) ?: return@get
 
             call.withSaksnummer { saksnummer ->
                 val sak = try {
@@ -65,12 +72,12 @@ fun Route.hentOppdragstilstandRoute(
                     return@withSaksnummer
                 }
 
-                if (testaktør == null) {
-                    tilgangskontrollService.harTilgangTilPerson(sak.fnr, call.verifisertAzurePrincipal().token, aktør)
+                if (saksbehandler != null) {
+                    tilgangskontrollService.harTilgangTilPerson(sak.fnr, call.verifisertAzurePrincipal().token, saksbehandler)
                 }
                 auditService.logMedSaksnummer(
                     saksnummer = saksnummer,
-                    navIdent = if (testaktør == null) aktør.navIdent else aktør.klientId,
+                    navIdent = auditident,
                     action = AuditLogEvent.Action.ACCESS,
                     contextMessage = "Henter oppdragstilstand for saken",
                     correlationId = call.correlationId(),
@@ -86,7 +93,9 @@ fun Route.hentOppdragstilstandRoute(
                         migrertHosHelVedTidspunkt = oppdragstilstand.migrertHosHelVedTidspunkt?.toString(),
                     ),
                 )
-                testaktør?.loggMaskinoppslag("oppdragstilstand")
+                if (saksbehandler == null) {
+                    loggMaskinoppslag(operasjon = "oppdragstilstand", klientId = auditident)
+                }
             }
         }
     }
