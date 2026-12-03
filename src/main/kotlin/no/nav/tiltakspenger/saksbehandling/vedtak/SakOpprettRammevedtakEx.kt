@@ -61,7 +61,7 @@ sealed interface OpprettRammevedtakFeil {
     }
 
     /**
-     * Et annet vedtak er iverksatt etter at forlengelsen ble opprettet, slik at vedtaket ikke lenger kan forlenges fra samme dag, eller vedtaket overlapper forlengelsen.
+     * Et annet vedtak er iverksatt etter at forlengelsen ble opprettet, slik at vedtaket ikke lenger kan forlenges fra samme dag, eller forlengelsen omgjør noe annet enn da den ble lagret.
      * Dette er en forventet tilstand og ikke en systemfeil.
      */
     data class ForlengelsesgrunnlagetErEndret(

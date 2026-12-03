@@ -329,7 +329,7 @@ class RammebehandlingDTOTest {
                 tidslinjeFørOgEtter = null,
                 tiltakshistorikk = TiltakshistorikkForBehandling(innslag = emptyList(), utløsendeInnslag = null, harEndringEtterSistEndret = false),
                 barnetilleggKandidater = emptyList(),
-                tiltaksdeltakelserSomKanForlenges = emptyList(),
+                tiltaksdeltakelserIForlengetVedtak = emptyList(),
                 perioderForReversertOpphør = emptyList(),
             ),
         )
@@ -395,7 +395,7 @@ class RammebehandlingDTOTest {
                 tidslinjeFørOgEtter = null,
                 tiltakshistorikk = TiltakshistorikkForBehandling(innslag = emptyList(), utløsendeInnslag = null, harEndringEtterSistEndret = false),
                 barnetilleggKandidater = emptyList(),
-                tiltaksdeltakelserSomKanForlenges = emptyList(),
+                tiltaksdeltakelserIForlengetVedtak = emptyList(),
                 perioderForReversertOpphør = emptyList(),
             ),
         )
@@ -508,7 +508,7 @@ class RammebehandlingDTOTest {
                 tidslinjeFørOgEtter = null,
                 tiltakshistorikk = TiltakshistorikkForBehandling(innslag = emptyList(), utløsendeInnslag = null, harEndringEtterSistEndret = false),
                 barnetilleggKandidater = emptyList(),
-                tiltaksdeltakelserSomKanForlenges = emptyList(),
+                tiltaksdeltakelserIForlengetVedtak = emptyList(),
                 perioderForReversertOpphør = emptyList(),
             ),
         )

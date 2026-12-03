@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.behandling.infra.route.forlengelse
 
 import arrow.core.nonEmptyListOf
+import io.kotest.assertions.json.shouldEqualJson
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -226,8 +227,8 @@ class ForlengelseRouteTest {
 
             val (_, oppdatert, oppdatertJson) = oppdaterForlengelse(tac, sak.id, startet.id, tilOgMed = 31.mai(2025))
             JSONObject(oppdatertJson).getBoolean("harEndretBarnetillegg") shouldBe false
-            JSONObject(oppdatertJson).getJSONArray("tiltaksdeltakelserSomKanForlenges").toString() shouldBe
-                """["${vedtak.valgteTiltaksdeltakelser!!.verdier.single().single().internDeltakelseId}"]"""
+            JSONObject(oppdatertJson).getJSONArray("tiltaksdeltakelserIVedtaket").toString() shouldEqualJson
+                """[{"internDeltakelseId":"${vedtak.valgteTiltaksdeltakelser!!.verdier.single().single().internDeltakelseId}","innvilgetIVedtaket":[{"fraOgMed":"2025-01-01","tilOgMed":"2025-03-31"}],"forlengesFraOgMed":"2025-04-01","kanForlenges":true}]"""
             oppdatert.innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (1.april(2025) til 31.mai(2025))
             oppdatert.barnetilleggsperioder() shouldBe listOf(PeriodeMedVerdi(AntallBarn.ZERO, 1.april(2025) til 31.mai(2025)))
 
@@ -376,6 +377,96 @@ class ForlengelseRouteTest {
     }
 
     @Test
+    fun `tiltaksdeltakelse som sluttet tidligere i vedtaket, forlenges fra dagen etter, og resten av vedtaket videreføres`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val deltakelseA = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+            val deltakelseB = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+            val ettBarn = listOf(barnetilleggMedIdent(fødselsdato = 1.januar(2015)))
+            val (sak) = iverksettSøknadsbehandling(
+                tac = tac,
+                tiltaksdeltakelse = deltakelseA,
+                innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseA),
+                barnetillegg = barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)),
+                barnFraSøknad = ettBarn,
+            )
+            iverksettSøknadsbehandling(
+                tac = tac,
+                sakId = sak.id,
+                fnr = sak.fnr,
+                tiltaksdeltakelse = deltakelseB,
+                innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseB),
+                barnetillegg = barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)),
+                barnFraSøknad = ettBarn,
+            )
+            val (_, vedtak) = iverksettRevurderingInnvilgelse(
+                tac = tac,
+                sakId = sak.id,
+                innvilgelsesperioder = innvilgelsesperioder(
+                    innvilgelsesperiode(1.januar(2025) til 28.februar(2025), nonEmptyListOf(deltakelseA, deltakelseB)),
+                    innvilgelsesperiode(1.mars(2025) til 31.mars(2025), deltakelseA),
+                ),
+                barnetilleggRevurdering = barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)),
+            )
+            val a = deltakelseA.internDeltakelseId
+            val b = deltakelseB.internDeltakelseId
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            suspend fun oppdater(vararg tiltak: Pair<TiltaksdeltakerId, Periode>, forventet: ForventetRespons? = null) =
+                oppdaterForlengelse(
+                    tac = tac,
+                    sakId = sak.id,
+                    behandlingId = forlengelse.id,
+                    innvilgelsesperioder = forlengelsesperioder(
+                        tiltak = tiltak.map { (id, periode) -> id to listOf(periode) },
+                        antallDager = listOf((tiltak.minOf { it.second.fraOgMed } til tiltak.maxOf { it.second.tilOgMed }) to 10),
+                    ),
+                    forventet = forventet ?: ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
+                )
+
+            oppdater(a to (1.april(2025) til 31.mai(2025)), b to (1.mars(2025) til 31.mai(2025)), forventet = feil(400))
+                .third.skalHaFeilkode("forlengelse_må_videreføre_vedtaket")
+            oppdater(a to (1.mars(2025) til 31.mai(2025)), b to (2.mars(2025) til 31.mai(2025)), forventet = feil(400))
+                .third.skalHaFeilkode("forlengelse_må_starte_første_dag_som_forlenges")
+            oppdater(a to (1.februar(2025) til 31.mai(2025)), b to (1.mars(2025) til 31.mai(2025)), forventet = feil(400))
+                .third.skalHaFeilkode("forlengelse_må_starte_første_dag_som_forlenges")
+
+            // Frontend sender den videreførte og den forlengede delen av et tiltak som to tilstøtende perioder.
+            oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(
+                        a to listOf(1.mars(2025) til 31.mars(2025), 1.april(2025) til 31.mai(2025)),
+                        b to listOf(1.mars(2025) til 31.mai(2025)),
+                    ),
+                    antallDager = listOf((1.mars(2025) til 31.mai(2025)) to 10),
+                ),
+            ).second.tiltakOgAntallDager() shouldBe listOf(Triple(1.mars(2025) til 31.mai(2025), setOf(a, b), 10))
+
+            val (_, oppdatert, json) = oppdater(a to (1.mars(2025) til 31.mai(2025)), b to (1.mars(2025) til 31.mai(2025)))
+            JSONObject(json).getJSONArray("tiltaksdeltakelserIVedtaket").toString() shouldEqualJson
+                """
+                [
+                  {"internDeltakelseId":"$a","innvilgetIVedtaket":[{"fraOgMed":"2025-01-01","tilOgMed":"2025-03-31"}],"forlengesFraOgMed":"2025-04-01","kanForlenges":true},
+                  {"internDeltakelseId":"$b","innvilgetIVedtaket":[{"fraOgMed":"2025-01-01","tilOgMed":"2025-02-28"}],"forlengesFraOgMed":"2025-03-01","kanForlenges":true}
+                ]
+                """
+            JSONObject(json).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe false
+            val forventet = listOf(Triple(1.mars(2025) til 31.mai(2025), setOf(a, b), 10))
+            oppdatert.tiltakOgAntallDager() shouldBe forventet
+            oppdatert.barnetilleggsperioder() shouldBe listOf(PeriodeMedVerdi(AntallBarn(1), 1.mars(2025) til 31.mai(2025)))
+
+            sendTilBeslutningOgTa(tac, sak.id, oppdatert)
+            val (_, forlengelsesvedtak) = iverksettForBehandlingId(tac, sak.id, forlengelse.id)!!
+            forlengelsesvedtak.periode shouldBe (1.mars(2025) til 31.mai(2025))
+            forlengelsesvedtak.rammebehandling.tiltakOgAntallDager() shouldBe forventet
+            forlengelsesvedtak.omgjørRammevedtak.rammevedtakIDer shouldBe listOf(vedtak.id)
+            forlengelsesvedtak.omgjørRammevedtak.perioder shouldBe listOf(1.mars(2025) til 31.mars(2025))
+        }
+    }
+
+    @Test
     @IsolatedDatabaseTest
     fun `barnetillegget videreføres fra vedtaket og faller bort for barn som fyller 16 år, som forklares i brevet`() {
         withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
@@ -485,7 +576,7 @@ class ForlengelseRouteTest {
                 tilOgMed = 31.mai(2025),
                 tiltaksdeltakerId = deltakelseMedToBarn.internDeltakelseId,
             )
-            JSONObject(json).getJSONArray("tiltaksdeltakelserSomKanForlenges").let { ider -> (0 until ider.length()).map { ider.getString(it) } }.toSet() shouldBe
+            JSONObject(json).getJSONArray("tiltaksdeltakelserIVedtaket").let { ider -> (0 until ider.length()).map { ider.getJSONObject(it).getString("internDeltakelseId") } }.toSet() shouldBe
                 setOf(deltakelseMedToBarn.internDeltakelseId.toString(), deltakelseMedEttBarn.internDeltakelseId.toString())
             medToBarn.barnetilleggsperioder() shouldBe listOf(
                 PeriodeMedVerdi(AntallBarn(2), 1.april(2025) til 30.april(2025)),
@@ -608,8 +699,8 @@ class ForlengelseRouteTest {
                     forventet = feil(400),
                 ).third
 
-            oppdaterMedPerioder(31.mars(2025) til 31.mai(2025)).skalHaFeilkode("forlengelse_må_starte_dagen_etter_vedtaket")
-            oppdaterMedPerioder(2.april(2025) til 31.mai(2025)).skalHaFeilkode("forlengelse_må_starte_dagen_etter_vedtaket")
+            oppdaterMedPerioder(31.mars(2025) til 31.mai(2025)).skalHaFeilkode("forlengelse_må_starte_første_dag_som_forlenges")
+            oppdaterMedPerioder(2.april(2025) til 31.mai(2025)).skalHaFeilkode("forlengelse_må_starte_første_dag_som_forlenges")
             oppdaterMedPerioder(1.april(2025) til 30.april(2025), 2.mai(2025) til 31.mai(2025)).skalHaFeilkode("forlengelse_kan_ikke_ha_hull")
             oppdaterMedPerioder(1.april(2025) til 31.mai(2025), erReversertOpphør = true).skalHaFeilkode("forlengelse_kan_ikke_ha_reversert_opphør")
             oppdater(1.juli(2025)).skalHaFeilkode("tiltaksdeltakelsen_dekker_ikke_forlengelsen")

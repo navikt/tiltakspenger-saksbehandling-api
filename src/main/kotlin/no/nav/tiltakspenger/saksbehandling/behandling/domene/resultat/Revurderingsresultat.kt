@@ -103,18 +103,20 @@ sealed interface Revurderingsresultat : Rammebehandlingsresultat {
     }
 
     /**
-     * Forlenger et gjeldende, innvilget rammevedtak fra dagen etter at det slutter.
-     * Saksbehandler velger bare ny til og med-dato, og kan eventuelt endre barnetillegget.
-     * Tiltaksdeltakelsen og antall dager per meldeperiode videreføres fra siste dag i vedtaket som forlenges.
+     * Forlenger et gjeldende, innvilget rammevedtak.
+     * Saksbehandler velger periodene for hver tiltaksdeltakelse og antall dager per meldeperiode, og kan eventuelt endre barnetillegget.
      *
-     * Vedtaksperioden og innvilgelsesperioden vil være 1-1, og starter alltid på [ForlengerRammevedtak.forlengesFraOgMed].
-     * Forlengelsen kan ikke overlappe andre vedtak, så den omgjør aldri andre vedtak.
-     * Når man oppretter forlengelsen, har man ikke tatt stilling til til og med-datoen ennå, og [innvilgelsesperioder] og [barnetillegg] er null.
+     * Vedtaksperioden og innvilgelsesperioden vil være 1-1.
+     * Hver tiltaksdeltakelse kan forlenges fra dagen etter at den sist var innvilget i vedtaket, så forlengelsen kan starte før [ForlengerRammevedtak.forlengesFraOgMed].
+     * Da omgjør den slutten av vedtaket som forlenges, og ingen andre vedtak.
+     * Når man oppretter forlengelsen, har man ikke tatt stilling til periodene ennå, og [innvilgelsesperioder] og [barnetillegg] er null.
      *
      * @param harEndretBarnetillegg Om saksbehandler har valgt barnetillegget selv.
      * Er det false, er barnetillegget utledet fra vedtaket som forlenges, og utledes på nytt ved neste oppdatering.
      * @param kanIkkeUtledeBarnetillegg Om barnetillegget ikke kunne utledes fra vedtaket som forlenges ved siste oppdatering.
      * Da er antall barn i vedtaket videreført uendret, og saksbehandler må vurdere barnetillegget selv, så [harEndretBarnetillegg] er alltid true.
+     * @param omgjørRammevedtak Delen av vedtaket som forlenges, som forlengelsen overlapper.
+     * Er tom når forlengelsen starter dagen etter vedtaket.
      */
     data class Forlengelse(
         val forlenger: ForlengerRammevedtak,
@@ -122,19 +124,24 @@ sealed interface Revurderingsresultat : Rammebehandlingsresultat {
         override val barnetillegg: Barnetillegg?,
         val harEndretBarnetillegg: Boolean,
         val kanIkkeUtledeBarnetillegg: Boolean,
+        override val omgjørRammevedtak: OmgjørRammevedtak,
     ) : Rammebehandlingsresultat.Innvilgelse,
         Revurderingsresultat {
         override val vedtaksperiode = innvilgelsesperioder?.totalPeriode
         override val valgteTiltaksdeltakelser = innvilgelsesperioder?.valgteTiltaksdeltagelser
         override val antallDagerPerMeldeperiode = innvilgelsesperioder?.antallDagerPerMeldeperiode
-        override val omgjørRammevedtak = OmgjørRammevedtak.empty
 
         init {
             if (innvilgelsesperioder != null) {
                 require(!innvilgelsesperioder.harReversertOpphør) { "Reversert opphør kan bare innvilges ved omgjøring" }
-                require(innvilgelsesperioder.fraOgMed == forlenger.forlengesFraOgMed) {
-                    "Forlengelsen må starte ${forlenger.forlengesFraOgMed}, men starter ${innvilgelsesperioder.fraOgMed}"
+                require(innvilgelsesperioder.fraOgMed <= forlenger.forlengesFraOgMed) {
+                    "Forlengelsen må starte senest ${forlenger.forlengesFraOgMed}, men starter ${innvilgelsesperioder.fraOgMed}"
                 }
+            } else {
+                require(omgjørRammevedtak.isEmpty()) { "Forlengelsen kan ikke omgjøre vedtak før den har innvilgelsesperioder" }
+            }
+            require(omgjørRammevedtak.rammevedtakIDer.all { it == forlenger.rammevedtakId }) {
+                "Forlengelsen kan bare omgjøre vedtaket den forlenger, ${forlenger.rammevedtakId}, men omgjør ${omgjørRammevedtak.rammevedtakIDer}"
             }
             if (harEndretBarnetillegg) {
                 require(barnetillegg != null) { "Forlengelsen har valgt barnetillegg, men mangler barnetillegg" }
@@ -170,6 +177,7 @@ sealed interface Revurderingsresultat : Rammebehandlingsresultat {
                 barnetillegg = null,
                 harEndretBarnetillegg = false,
                 kanIkkeUtledeBarnetillegg = false,
+                omgjørRammevedtak = OmgjørRammevedtak.empty,
             )
         }
     }

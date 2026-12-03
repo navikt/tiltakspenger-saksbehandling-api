@@ -15,8 +15,23 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
      */
     data object VedtaketKanIkkeLengerForlenges : KanIkkeForlenge
 
-    /** Forlengelsen må starte dagen etter vedtaket som forlenges, [forlengesFraOgMed]. */
-    data class MåStarteDagenEtterVedtaket(val forlengesFraOgMed: LocalDate) : KanIkkeForlenge
+    /**
+     * Forlengelsen må starte [fraOgMed], som er den første dagen en tiltaksdeltakelse forlenges.
+     * Forlenges ingen tiltaksdeltakelser før vedtaket slutter, er det dagen etter vedtaket.
+     */
+    data class MåStarte(val fraOgMed: LocalDate) : KanIkkeForlenge
+
+    /** Tiltaksdeltakelsen kan bare forlenges fra og med [forlengesFraOgMed], som er dagen etter at den sist var innvilget i vedtaket. */
+    data class KanIkkeForlengesFør(
+        val tiltaksdeltakerId: TiltaksdeltakerId,
+        val forlengesFraOgMed: LocalDate,
+    ) : KanIkkeForlenge
+
+    /** Forlengelsen overlapper vedtaket, men innvilger ikke tiltaksdeltakelsen i hele [periode], der den er innvilget i vedtaket. */
+    data class MåVidereføreVedtaket(
+        val tiltaksdeltakerId: TiltaksdeltakerId,
+        val periode: Periode,
+    ) : KanIkkeForlenge
 
     /** Det finnes dager i [forlengelsesperiode] uten innvilgelsesperiode. */
     data class KanIkkeHaHull(val forlengelsesperiode: Periode) : KanIkkeForlenge

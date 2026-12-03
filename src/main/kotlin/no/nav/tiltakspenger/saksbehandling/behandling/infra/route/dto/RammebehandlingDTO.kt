@@ -13,7 +13,8 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.finnGyldigeKommandoer
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelserSomKanForlenges
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.TiltaksdeltakelseIForlengetVedtak
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelserIForlengetVedtak
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.innvilgbarePerioder
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Omgjøringsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
@@ -37,7 +38,6 @@ import no.nav.tiltakspenger.saksbehandling.saksbehandler.tilDTO
 import no.nav.tiltakspenger.saksbehandling.søknad.infra.route.SøknadDTO
 import no.nav.tiltakspenger.saksbehandling.søknad.infra.route.toSøknadDTO
 import no.nav.tiltakspenger.saksbehandling.tilbakekreving.domene.TilbakekrevingId
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkForBehandling
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.forBehandling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsstatus
@@ -231,9 +231,8 @@ fun Sak.tilRammebehandlingDTO(
             tidslinjeFørOgEtter = tidslinjeFørOgEtter,
             tiltakshistorikk = tiltakshistorikk,
             barnetilleggKandidater = kandidater,
-            tiltaksdeltakelserSomKanForlenges = (behandling.resultat as? Revurderingsresultat.Forlengelse)?.let { resultat ->
-                tiltaksdeltakelserSomKanForlenges(resultat.forlenger, behandling.saksopplysninger)
-                    .map { it.internDeltakelseId }
+            tiltaksdeltakelserIForlengetVedtak = (behandling.resultat as? Revurderingsresultat.Forlengelse)?.let { resultat ->
+                tiltaksdeltakelserIForlengetVedtak(resultat.forlenger, behandling.saksopplysninger)
             } ?: emptyList(),
             perioderForReversertOpphør = if (behandling.resultat is Omgjøringsresultat) {
                 rammevedtaksliste.perioderForReversertOpphør().tilPerioderForReversertOpphørDTO()
@@ -318,7 +317,7 @@ fun Revurdering.tilRevurderingDTO(
     tidslinjeFørOgEtter: TidslinjeFørOgEtter?,
     tiltakshistorikk: TiltakshistorikkForBehandling,
     barnetilleggKandidater: List<BarnetilleggKandidat>,
-    tiltaksdeltakelserSomKanForlenges: List<TiltaksdeltakerId>,
+    tiltaksdeltakelserIForlengetVedtak: List<TiltaksdeltakelseIForlengetVedtak>,
     perioderForReversertOpphør: List<PeriodeForReversertOpphørDTO>,
 ): RevurderingDTO {
     return RevurderingDTO(
@@ -342,7 +341,7 @@ fun Revurdering.tilRevurderingDTO(
         venterTil = venterTilNårPåVent(),
         utbetaling = utbetaling?.tilDTO(utbetalingsstatus, beregninger, tilbakekrevingId),
         utbetalingskontroll = utbetalingskontroll?.tilUtbetalingskontrollDTO(utbetaling, beregninger),
-        resultatDTO = this.resultat.tilRevurderingResultatDTO(saksopplysninger.tiltaksdeltakelser, tiltaksdeltakelserSomKanForlenges),
+        resultatDTO = this.resultat.tilRevurderingResultatDTO(saksopplysninger.tiltaksdeltakelser, tiltaksdeltakelserIForlengetVedtak),
         klagebehandlingId = this.klagebehandling?.id?.toString(),
         tilbakekrevingId = tilbakekrevingId?.toString(),
         automatiskOpprettedeGrunner = this.automatiskOpprettedeGrunner?.grunner?.map { it.toDTO(sistEndret) } ?: emptyList(),

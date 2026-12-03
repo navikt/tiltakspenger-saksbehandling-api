@@ -7,11 +7,12 @@ import no.nav.tiltakspenger.saksbehandling.barnetillegg.Barnetillegg
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengerRammevedtak
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
+import no.nav.tiltakspenger.saksbehandling.omgjøring.OmgjørRammevedtak
 import java.time.LocalDate
 
 /**
  * Lagres i `forlengelse`-kolonnen på `behandling`.
- * Innvilgelsesperiodene og barnetillegget lagres i de samme kolonnene som for andre innvilgelser.
+ * Innvilgelsesperiodene, barnetillegget og vedtaket som omgjøres lagres i de samme kolonnene som for andre innvilgelser.
  */
 private data class ForlengelseDbJson(
     val rammevedtakId: String,
@@ -32,6 +33,7 @@ fun Revurderingsresultat.Forlengelse.tilForlengelseDbJson(): String = serialize(
 fun String.tilForlengelse(
     innvilgelsesperioder: Innvilgelsesperioder?,
     barnetillegg: Barnetillegg?,
+    omgjørRammevedtak: OmgjørRammevedtak,
 ): Revurderingsresultat.Forlengelse {
     val json = deserialize<ForlengelseDbJson>(this)
     return Revurderingsresultat.Forlengelse(
@@ -43,5 +45,6 @@ fun String.tilForlengelse(
         barnetillegg = barnetillegg,
         harEndretBarnetillegg = json.harEndretBarnetillegg,
         kanIkkeUtledeBarnetillegg = json.kanIkkeUtledeBarnetillegg,
+        omgjørRammevedtak = omgjørRammevedtak,
     )
 }

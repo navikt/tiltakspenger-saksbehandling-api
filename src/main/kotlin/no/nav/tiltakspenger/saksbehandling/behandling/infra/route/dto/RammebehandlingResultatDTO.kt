@@ -3,6 +3,7 @@ package no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto
 import arrow.core.NonEmptySet
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import no.nav.tiltakspenger.libs.periode.toDTO
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.TiltaksdeltakelseIForlengetVedtak
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Omgjøringsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Søknadsbehandlingsresultat
@@ -15,7 +16,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.Revurderin
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.RevurderingResultatDTO.OmgjøringOpphør
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.RevurderingResultatDTO.Stans
 import no.nav.tiltakspenger.saksbehandling.omgjøring.OmgjørRammevedtak
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.vedtak.infra.route.OmgjøringsgradDTO
 import no.nav.tiltakspenger.saksbehandling.vedtak.infra.route.OmgjøringsgradDTO.Companion.tilDTO
 import java.time.LocalDate
@@ -61,7 +61,7 @@ sealed interface RevurderingResultatDTO : RammebehandlingResultatDTO {
      * Til og med-datoen saksbehandler har valgt, er slutten på vedtaksperioden.
      * @param harEndretBarnetillegg Om saksbehandler har valgt barnetillegget selv, i stedet for at det er utledet fra vedtaket som forlenges.
      * @param kanIkkeUtledeBarnetillegg Om barnetillegget ikke kunne utledes fra vedtaket som forlenges, slik at saksbehandler må vurdere det selv.
-     * @param tiltaksdeltakelserSomKanForlenges Intern-id til tiltaksdeltakelsene saksbehandler kan forlenge vedtaket for.
+     * @param tiltaksdeltakelserIVedtaket Tiltaksdeltakelsene i vedtaket som forlenges, og fra når hver av dem kan forlenges.
      * Deltakelsen fra slutten av vedtaket kommer først.
      */
     data class Forlengelse(
@@ -69,13 +69,21 @@ sealed interface RevurderingResultatDTO : RammebehandlingResultatDTO {
         val forlengesFraOgMed: LocalDate,
         val harEndretBarnetillegg: Boolean,
         val kanIkkeUtledeBarnetillegg: Boolean,
-        val tiltaksdeltakelserSomKanForlenges: List<String>,
+        val tiltaksdeltakelserIVedtaket: List<TiltaksdeltakelseIForlengetVedtakDTO>,
         override val innvilgelsesperioder: InnvilgelsesperioderDTO?,
         override val barnetillegg: BarnetilleggDTO?,
     ) : RevurderingResultatDTO,
         RammebehandlingInnvilgelseResultatDTO {
         override val resultat = RammebehandlingResultatTypeDTO.FORLENGELSE
     }
+
+    /** Se [TiltaksdeltakelseIForlengetVedtak]. */
+    data class TiltaksdeltakelseIForlengetVedtakDTO(
+        val internDeltakelseId: String,
+        val innvilgetIVedtaket: List<PeriodeDTO>,
+        val forlengesFraOgMed: LocalDate,
+        val kanForlenges: Boolean,
+    )
 
     data class Stans(
         val valgtHjemmelHarIkkeRettighet: List<HjemmelForStansDTO>,
@@ -160,11 +168,11 @@ fun Søknadsbehandlingsresultat.tilSøknadsbehandlingResultatDTO(
 
 /**
  * @param tiltaksdeltakelser Tiltaksdeltakelsene fra saksopplysningene som innvilgelsesperiodene valideres mot.
- * @param tiltaksdeltakelserSomKanForlenges Brukes bare for [Revurderingsresultat.Forlengelse].
+ * @param tiltaksdeltakelserIForlengetVedtak Brukes bare for [Revurderingsresultat.Forlengelse].
  */
 fun Revurderingsresultat.tilRevurderingResultatDTO(
     tiltaksdeltakelser: Tiltaksdeltakelser,
-    tiltaksdeltakelserSomKanForlenges: List<TiltaksdeltakerId>,
+    tiltaksdeltakelserIForlengetVedtak: List<TiltaksdeltakelseIForlengetVedtak>,
 ): RevurderingResultatDTO {
     return when (this) {
         is Revurderingsresultat.Innvilgelse -> Innvilgelse(
@@ -177,7 +185,14 @@ fun Revurderingsresultat.tilRevurderingResultatDTO(
             forlengesFraOgMed = forlenger.forlengesFraOgMed,
             harEndretBarnetillegg = harEndretBarnetillegg,
             kanIkkeUtledeBarnetillegg = kanIkkeUtledeBarnetillegg,
-            tiltaksdeltakelserSomKanForlenges = tiltaksdeltakelserSomKanForlenges.map { it.toString() },
+            tiltaksdeltakelserIVedtaket = tiltaksdeltakelserIForlengetVedtak.map {
+                RevurderingResultatDTO.TiltaksdeltakelseIForlengetVedtakDTO(
+                    internDeltakelseId = it.internDeltakelseId.toString(),
+                    innvilgetIVedtaket = it.innvilgetIVedtaket.map { periode -> periode.toDTO() },
+                    forlengesFraOgMed = it.forlengesFraOgMed,
+                    kanForlenges = it.kanForlenges,
+                )
+            },
             innvilgelsesperioder = innvilgelsesperioder?.tilDTO(tiltaksdeltakelser),
             barnetillegg = barnetillegg?.toBarnetilleggDTO(innvilgelsesperioder?.perioder),
         )

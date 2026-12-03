@@ -48,6 +48,7 @@ import no.nav.tiltakspenger.saksbehandling.journalnotat.Journalnotat
 import no.nav.tiltakspenger.saksbehandling.klage.domene.brev.Brevtekster
 import no.nav.tiltakspenger.saksbehandling.klage.domene.brev.TittelOgTekst
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
+import no.nav.tiltakspenger.saksbehandling.omgjøring.OmgjørRammevedtak
 import no.nav.tiltakspenger.saksbehandling.person.Navn
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
 import org.json.JSONObject
@@ -137,6 +138,7 @@ class PdfgenrsHttpClientTest {
                 barnetillegg = revurdering.barnetillegg,
                 harEndretBarnetillegg = false,
                 kanIkkeUtledeBarnetillegg = false,
+                omgjørRammevedtak = OmgjørRammevedtak.empty,
             ),
         )
         return ObjectMother.nyttRammevedtak(
