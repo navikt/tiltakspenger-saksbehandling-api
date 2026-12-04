@@ -198,12 +198,15 @@ class LocalApplicationContext(
 
     override val navkontorService: NavkontorService by lazy { NavkontorService(oppfølgingskontorKlient) }
 
+    // Navnene til de lokale brukerne legges inn sammen med brukerne, se init.
+    private val fakeNavIdentClient = FakeNavIdentClient()
+
     override val personContext =
         object : PersonContext(sessionFactory, texasClient, clock) {
             override val brukHttpsMotGraph = false
             override val personKlient = personFakeKlient
             override val fellesSkjermingsklient = fellesFakeSkjermingsklient
-            override val navIdentClient = if (usePdfgenrs) FakeNavIdentClient() else super.navIdentClient
+            override val navIdentClient = if (usePdfgenrs) fakeNavIdentClient else super.navIdentClient
             override val entraProxyClient = EntraProxyFakeLokalClient()
         }
 
@@ -471,34 +474,22 @@ class LocalApplicationContext(
             fnr = fnr,
             person = ObjectMother.personopplysningKjedeligFyr(fnr = fnr),
         )
-        texasClient.also {
-            it.leggTilBruker(
-                TexasClientFake.LOKAL_FRONTEND_TOKEN_BRUKER_1,
-                saksbehandlerOgBeslutter(
-                    navIdent = "A123456",
-                    brukernavn = "Sak McBeslutterface",
-                ),
-            )
-            it.leggTilBruker(
-                TexasClientFake.LOKAL_FRONTEND_TOKEN_BRUKER_2,
-                saksbehandlerOgBeslutter(
-                    navIdent = "B123456",
-                    brukernavn = "Beslutter McSakface",
-                ),
-            )
-            it.leggTilBruker(
-                TexasClientFake.LOKAL_FRONTEND_TOKEN_VEILEDER,
-                veileder(),
-            )
-            it.leggTilBruker(
-                TexasClientFake.LOKAL_FRONTEND_TOKEN_UTVIKLER,
-                utvikler(),
-            )
-            it.leggTilBruker(
-                TexasClientFake.LOKAL_SYSTEMBRUKER_TOKEN,
-                systembrukerAlleRoller(),
-            )
+        listOf(
+            TexasClientFake.LOKAL_FRONTEND_TOKEN_BRUKER_1 to saksbehandlerOgBeslutter(
+                navIdent = "A123456",
+                brukernavn = "Sak McBeslutterface",
+            ),
+            TexasClientFake.LOKAL_FRONTEND_TOKEN_BRUKER_2 to saksbehandlerOgBeslutter(
+                navIdent = "B123456",
+                brukernavn = "Beslutter McSakface",
+            ),
+            TexasClientFake.LOKAL_FRONTEND_TOKEN_VEILEDER to veileder(),
+            TexasClientFake.LOKAL_FRONTEND_TOKEN_UTVIKLER to utvikler(),
+        ).forEach { (token, bruker) ->
+            texasClient.leggTilBruker(token, bruker)
+            fakeNavIdentClient.leggTilNavn(bruker.navIdent, bruker.brukernavn)
         }
+        texasClient.leggTilBruker(TexasClientFake.LOKAL_SYSTEMBRUKER_TOKEN, systembrukerAlleRoller())
     }
 
     @Suppress("MemberVisibilityCanBePrivate")

@@ -18,6 +18,7 @@ import no.nav.tiltakspenger.libs.httpklient.infra.kall.Statusregel
 import no.nav.tiltakspenger.libs.httpklient.infra.transport.HttpTransport
 import no.nav.tiltakspenger.libs.httpklient.infra.transport.JavaHttpTransport
 import no.nav.tiltakspenger.saksbehandling.infra.setup.AUTOMATISK_SAKSBEHANDLER_ID
+import no.nav.tiltakspenger.saksbehandling.infra.setup.AUTOMATISK_SAKSBEHANDLER_NAVN
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.KanIkkeHenteNavnForNavIdent
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.NavIdentClient
 import java.net.URI
@@ -62,7 +63,7 @@ class MicrosoftGraphApiClient(
 
     override suspend fun hentNavnForNavIdent(navIdent: String): Either<KanIkkeHenteNavnForNavIdent, String> {
         if (navIdent == AUTOMATISK_SAKSBEHANDLER_ID) {
-            return "Automatisk saksbehandlet".right()
+            return AUTOMATISK_SAKSBEHANDLER_NAVN.right()
         }
         return httpKlient.getJson<ListOfMicrosoftGraphResponse>(
             uri = uri(navIdent),

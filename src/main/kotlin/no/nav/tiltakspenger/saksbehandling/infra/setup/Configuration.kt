@@ -8,6 +8,9 @@ const val KAFKA_CONSUMER_GROUP_ID = "tiltakspenger-saksbehandling-api-consumer"
 
 const val AUTOMATISK_SAKSBEHANDLER_ID = "tp-sak"
 
+/** Navnet som vises for [AUTOMATISK_SAKSBEHANDLER_ID], blant annet i signaturen i vedtaksbrevene. */
+const val AUTOMATISK_SAKSBEHANDLER_NAVN = "Automatisk saksbehandlet"
+
 /**
  * Velger konfigurasjon ut fra Nais-clusteret.
  * `prod-gcp` bruker [ProdConfig] uten å lete etter providere.
