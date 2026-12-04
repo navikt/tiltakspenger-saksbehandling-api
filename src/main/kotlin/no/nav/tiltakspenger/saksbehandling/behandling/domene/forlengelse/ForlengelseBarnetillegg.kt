@@ -26,15 +26,16 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import java.time.LocalDate
 
 /**
- * Utleder barnetillegget i forlengelsen [innvilgelsesperiode] fra det gjeldende barnetillegget på [sisteInnvilgedeDag].
+ * Utleder barnetillegget i forlengelsen [innvilgelsesperiode] fra det gjeldende barnetillegget i vedtaket som forlenges.
  *
- * Er det gjeldende barnetillegget [BarnetilleggV2], videreføres barna som har barnetillegg på [sisteInnvilgedeDag], for hele forlengelsen.
- * Barnetillegget avkortes automatisk for barn som fyller 16 år i forlengelsen, og barn som allerede har fylt 16 år, tas ikke med.
+ * Er det gjeldende barnetillegget [BarnetilleggV2], videreføres barna som har barnetillegg i delen av vedtaket som videreføres, for hele forlengelsen.
+ * Delen som videreføres, er fra og med første dag i forlengelsen til og med [sisteInnvilgedeDag], eller bare [sisteInnvilgedeDag] når forlengelsen starter dagen etter vedtaket.
+ * Barnetillegget avkortes automatisk for barn som fyller 16 år, likt som i vedtaket, og barn som allerede har fylt 16 år, tas ikke med.
  * Barn saksbehandler har lagt til selv, videreføres også, siden vi vet hvilke barn som er innvilget.
  * Blir et barn i søknaden født i forlengelsen uten å være valgt, overlates forlengelsen til saksbehandler, siden et nytt barn må vurderes.
  *
  * Er det [BarnetilleggV1], vet vi bare antallet, og det utledes fra søknaden som før, se [utledAntallBarn].
- * Uten barnetillegg på [sisteInnvilgedeDag] får heller ikke forlengelsen barnetillegg.
+ * Uten barnetillegg på [sisteInnvilgedeDag] får da heller ikke forlengelsen barnetillegg.
  *
  * Begrunnelsen lages med [lagBegrunnelseBarnetillegg].
  */
@@ -43,13 +44,16 @@ fun Sak.utledBarnetilleggForForlengelse(
     sisteInnvilgedeDag: LocalDate,
     innvilgelsesperiode: Periode,
 ): Either<ManueltBehandlesGrunn, Barnetillegg> {
-    val antallBarnIVedtaket = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(sisteInnvilgedeDag) ?: AntallBarn.ZERO
-    if (antallBarnIVedtaket == AntallBarn.ZERO) {
-        return BarnetilleggV2.utenBarnetillegg().right()
-    }
-
     val gjeldendeBarnetillegg = rammevedtaksliste.innvilgetTidslinje.hentVerdiForDag(sisteInnvilgedeDag)?.barnetillegg
     if (gjeldendeBarnetillegg is BarnetilleggV2) {
+        val videreførtFraVedtaket = minOf(innvilgelsesperiode.fraOgMed, sisteInnvilgedeDag) til sisteInnvilgedeDag
+        val barnMedBarnetillegg = gjeldendeBarnetillegg.barn.filter { barn ->
+            gjeldendeBarnetillegg.perioderMedBarnetillegg(barn, nonEmptyListOf(videreførtFraVedtaket)).isNotEmpty()
+        }
+        if (barnMedBarnetillegg.isEmpty()) {
+            return BarnetilleggV2.utenBarnetillegg().right()
+        }
+
         val søknaden = søknadenSomErInnvilget(tiltaksdeltakerIder)
         val ikkeValgteBarnFraSøknaden = søknaden?.barnetillegg.orEmpty()
             .filter { barn -> gjeldendeBarnetillegg.barn.none { it.erSammeBarn(barn.tilBarnMedBarnetillegg(søknaden!!.id)) } }
@@ -57,19 +61,23 @@ fun Sak.utledBarnetilleggForForlengelse(
             return ManueltBehandlesGrunn.FORLENGELSE_KAN_IKKE_UTLEDE_BARNETILLEGG.left()
         }
 
-        val barn = gjeldendeBarnetillegg.barn
-            .filter { barn ->
-                gjeldendeBarnetillegg.perioderMedBarnetillegg(barn, nonEmptyListOf(sisteInnvilgedeDag til sisteInnvilgedeDag)).isNotEmpty()
-            }
-            .filter { it.periodeMedRett.overlapperMed(innvilgelsesperiode) }
-            .map { it.copy(perioder = null) }
-        val barnetillegg = BarnetilleggV2(barn = barn, begrunnelse = null)
+        val barnetillegg = BarnetilleggV2(
+            barn = barnMedBarnetillegg
+                .filter { it.periodeMedRett.overlapperMed(innvilgelsesperiode) }
+                .map { it.copy(perioder = null) },
+            begrunnelse = null,
+        )
         return barnetillegg.copy(
             begrunnelse = lagBegrunnelseBarnetillegg(
-                antallBarnIVedtaket = antallBarnIVedtaket,
+                antallBarnIVedtaket = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(videreførtFraVedtaket.fraOgMed) ?: AntallBarn.ZERO,
                 antallBarn = barnetillegg.periodisering(nonEmptyListOf(innvilgelsesperiode)) as SammenhengendePeriodisering,
             ),
         ).right()
+    }
+
+    val antallBarnIVedtaket = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(sisteInnvilgedeDag) ?: AntallBarn.ZERO
+    if (antallBarnIVedtaket == AntallBarn.ZERO) {
+        return BarnetilleggV2.utenBarnetillegg().right()
     }
 
     return utledAntallBarn(

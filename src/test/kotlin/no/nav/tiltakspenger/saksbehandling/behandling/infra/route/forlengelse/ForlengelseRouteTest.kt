@@ -823,7 +823,7 @@ class ForlengelseRouteTest {
     }
 
     @Test
-    fun `barn som fyller 16 år i delen av vedtaket som videreføres, gjør at saksbehandler må vurdere barnetillegget, som ikke kan endres der`() {
+    fun `barn som fyller 16 år i delen av vedtaket som videreføres, videreføres med barnetillegget avkortet likt som i vedtaket, som ikke kan endres der`() {
         withTestApplicationContextAndPostgres { tac ->
             // Det eldste barnet fyller 16 år 15. mars 2025, i delen av vedtaket som videreføres.
             val (sak, vedtak, deltakelser) = iverksettVedtakDerBSlutterIFebruar(
@@ -839,9 +839,9 @@ class ForlengelseRouteTest {
                 antallDager = listOf((1.mars(2025) til 31.mars(2025)) to 8, (1.april(2025) til 31.mai(2025)) to 10),
             )
 
-            // Barna med barnetillegg på siste dag i vedtaket gir ikke barnetillegget i vedtaket før 15. mars, så det videreføres uendret.
+            // Vedtaket har allerede avkortet barnetillegget for barnet som fyller 16 år, så begge barna videreføres og avkortes likt.
             val (_, utledet, utledetJson) = oppdaterForlengelse(tac, sak.id, forlengelse.id, innvilgelsesperioder = innvilgelsesperioder)
-            JSONObject(utledetJson).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe true
+            JSONObject(utledetJson).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe false
             utledet.barnetilleggsperioder() shouldBe listOf(
                 PeriodeMedVerdi(AntallBarn(2), 1.mars(2025) til 14.mars(2025)),
                 PeriodeMedVerdi(AntallBarn(1), 15.mars(2025) til 31.mai(2025)),
@@ -875,6 +875,37 @@ class ForlengelseRouteTest {
             valgt.tiltakOgAntallDager() shouldBe listOf(
                 Triple(1.mars(2025) til 31.mars(2025), setOf(a, b), 8),
                 Triple(1.april(2025) til 31.mai(2025), setOf(b), 10),
+            )
+        }
+    }
+
+    @Test
+    fun `barnetillegget videreføres når eneste barn fyller 16 år i delen av vedtaket som videreføres`() {
+        withTestApplicationContextAndPostgres { tac ->
+            // Barnet fyller 16 år 15. mars 2025, så vedtaket har ikke barnetillegg på siste dag.
+            val (sak, vedtak, deltakelser) = iverksettVedtakDerBSlutterIFebruar(
+                tac = tac,
+                barnFraSøknad = listOf(barnetilleggMedIdent(fødselsdato = 15.mars(2009))),
+                barnetillegg = barnetilleggForBarnISøknaden(nonEmptyListOf(vedtaksperiode)),
+            )
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            val (_, utledet, utledetJson) = oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(
+                        deltakelser.first.internDeltakelseId to listOf(1.mars(2025) til 31.mars(2025)),
+                        deltakelser.second.internDeltakelseId to listOf(1.mars(2025) til 31.mai(2025)),
+                    ),
+                    antallDager = listOf((1.mars(2025) til 31.mai(2025)) to 10),
+                ),
+            )
+            JSONObject(utledetJson).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe false
+            utledet.barnetilleggsperioder() shouldBe listOf(
+                PeriodeMedVerdi(AntallBarn(1), 1.mars(2025) til 14.mars(2025)),
+                PeriodeMedVerdi(AntallBarn.ZERO, 15.mars(2025) til 31.mai(2025)),
             )
         }
     }
