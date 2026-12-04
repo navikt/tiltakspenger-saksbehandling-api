@@ -21,8 +21,11 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
      */
     data class MåStarte(val fraOgMed: LocalDate) : KanIkkeForlenge
 
-    /** Tiltaksdeltakelsen kan bare forlenges fra og med [forlengesFraOgMed], som er dagen etter at den sist var innvilget i vedtaket. */
-    data class KanIkkeForlengesFør(
+    /**
+     * Tiltaksdeltakelsen må forlenges sammenhengende fra og med [forlengesFraOgMed], som er dagen etter at den sist var innvilget i vedtaket.
+     * Den kan verken forlenges fra en annen dag eller ha hull i forlengelsen.
+     */
+    data class MåForlengesSammenhengendeFra(
         val tiltaksdeltakerId: TiltaksdeltakerId,
         val forlengesFraOgMed: LocalDate,
     ) : KanIkkeForlenge

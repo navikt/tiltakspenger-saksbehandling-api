@@ -8,6 +8,7 @@ import arrow.core.nonEmptyListOf
 import arrow.core.right
 import arrow.core.toNonEmptyListOrThrow
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.libs.periode.leggSammen
 import no.nav.tiltakspenger.libs.periodisering.IkkeTomPeriodisering
 import no.nav.tiltakspenger.libs.periodisering.SammenhengendePeriodisering
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
@@ -43,7 +44,8 @@ data class UtledetForlengelse(
  * Utleder barnetillegget til forlengelsen [revurdering] og validerer [innvilgelsesperioder] saksbehandler har valgt.
  *
  * Saksbehandler velger periodene for hver tiltaksdeltakelse og antall dager per meldeperiode, på samme måte som ved en innvilgelse.
- * Tiltaksdeltakelsene må være blant [tiltaksdeltakelserIForlengetVedtak], og hver av dem kan forlenges fra dagen etter at den sist var innvilget i vedtaket.
+ * Tiltaksdeltakelsene må være blant [tiltaksdeltakelserIForlengetVedtak].
+ * Hver av dem forlenges sammenhengende fra dagen etter at den sist var innvilget i vedtaket, og kan bare deles opp for å endre antall dager.
  * Forlengelsen starter på den første dagen som forlenges, eller dagen etter vedtaket om ingen tiltaksdeltakelser forlenges tidligere, og kan ikke ha hull.
  * Starter den inne i vedtaket, omgjør den slutten av vedtaket, og tiltaksdeltakelsene som er innvilget der, må videreføres.
  * Hver tiltaksdeltakelse i saksopplysningene må dekke periodene den innvilges for i forlengelsen.
@@ -80,8 +82,8 @@ fun Sak.utledForlengelse(
     }
 
     val tiltaksdeltakelserIVedtaket = tiltaksdeltakelserIForlengetVedtak(forlenger, revurdering.saksopplysninger)
-    val nyePerioder: List<Periode> = innvilgelsesperioder.perioderMedVerdi.toList().flatMap { (innvilgelsesperiode, periode) ->
-        innvilgelsesperiode.internDeltakelseIder.toList().flatMap { tiltaksdeltakerId ->
+    val nyePerioderPerTiltaksdeltakelse = innvilgelsesperioder.perioderMedVerdi.toList().flatMap { (innvilgelsesperiode, periode) ->
+        innvilgelsesperiode.internDeltakelseIder.toList().map { tiltaksdeltakerId ->
             val tiltaksdeltakelse = tiltaksdeltakelserIVedtaket.find { it.internDeltakelseId == tiltaksdeltakerId }
                 ?: return KanIkkeForlenge.TiltaksdeltakelsenKanIkkeForlenges(tiltaksdeltakerId).left()
 
@@ -94,16 +96,21 @@ fun Sak.utledForlengelse(
                 return KanIkkeForlenge.TiltaksdeltakelsenKanIkkeForlenges(tiltaksdeltakerId).left()
             }
 
-            periode.trekkFra(tiltaksdeltakelse.innvilgetIVedtaket).onEach { nyPeriode ->
-                if (!tiltaksdeltakelse.kanForlenges) {
-                    return KanIkkeForlenge.TiltaksdeltakelsenKanIkkeForlenges(tiltaksdeltakerId).left()
-                }
-                if (nyPeriode.fraOgMed < tiltaksdeltakelse.forlengesFraOgMed) {
-                    return KanIkkeForlenge.KanIkkeForlengesFør(tiltaksdeltakerId, tiltaksdeltakelse.forlengesFraOgMed).left()
-                }
+            val nyePerioder = periode.trekkFra(tiltaksdeltakelse.innvilgetIVedtaket)
+            if (nyePerioder.isNotEmpty() && !tiltaksdeltakelse.kanForlenges) {
+                return KanIkkeForlenge.TiltaksdeltakelsenKanIkkeForlenges(tiltaksdeltakerId).left()
             }
+            tiltaksdeltakelse to nyePerioder
+        }
+    }.groupBy({ it.first }, { it.second }).mapValues { (_, perioder) -> perioder.flatten().leggSammen() }
+
+    // Hver tiltaksdeltakelse forlenges sammenhengende fra dagen etter at den sist var innvilget i vedtaket.
+    nyePerioderPerTiltaksdeltakelse.forEach { (tiltaksdeltakelse, nyePerioder) ->
+        if (nyePerioder.isNotEmpty() && (nyePerioder.size > 1 || nyePerioder.first().fraOgMed != tiltaksdeltakelse.forlengesFraOgMed)) {
+            return KanIkkeForlenge.MåForlengesSammenhengendeFra(tiltaksdeltakelse.internDeltakelseId, tiltaksdeltakelse.forlengesFraOgMed).left()
         }
     }
+    val nyePerioder = nyePerioderPerTiltaksdeltakelse.values.flatten()
 
     val førsteDagSomForlenges = minOf(nyePerioder.minOfOrNull { it.fraOgMed } ?: forlenger.forlengesFraOgMed, forlenger.forlengesFraOgMed)
     if (forlengelsesperiode.fraOgMed != førsteDagSomForlenges) {
