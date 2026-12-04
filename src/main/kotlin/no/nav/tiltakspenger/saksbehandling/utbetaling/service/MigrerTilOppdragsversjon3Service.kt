@@ -17,7 +17,6 @@ import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KanIkkeMigrereTilOppdragsversjon3
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KanIkkeOppheveUtbetalingssperre
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.MigrertTilOppdragsversjon3
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsmigrering
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simulering
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingRepo
@@ -28,11 +27,11 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.logg
 import java.time.Clock
 
 /**
- * Migrerer en sak fra [Oppdragsversjon.V2] til [Oppdragsversjon.V3] hos oss og hos Hel Ved i tre trinn, med en [Oppdragsmigrering] for hvert:
- * 1. [migrer] sperrer utbetalingene og simuleringene i saken ([Oppdragsmigrering.SPERRET]).
- * 2. [migrer] ber Hel Ved migrere kjedene, og bytter deretter saken til [Oppdragsversjon.V3] ([Oppdragsmigrering.MIGRERT_HOS_HEL_VED]).
- * 3. [opphevUtbetalingssperre] kalles av `OpphevUtbetalingssperrerJobb` og opphever sperren når en ny simulering av siste sendte utbetaling ikke viser endring ([Oppdragsmigrering.FERDIG]).
- * Når `opphevSperrenStraks` er true, settes saken til [Oppdragsmigrering.FERDIG] etter OK fra Hel Ved uten kontrollsimulering.
+ * Migrerer en sak fra [Oppdragsversjon.V2] til [Oppdragsversjon.V3] hos oss og hos Hel Ved i tre trinn, med en [no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsmigrering] for hvert:
+ * 1. [migrer] sperrer utbetalingene og simuleringene i saken ([no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsmigrering.SPERRET]).
+ * 2. [migrer] ber Hel Ved migrere kjedene, og bytter deretter saken til [Oppdragsversjon.V3] ([no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsmigrering.MIGRERT_HOS_HEL_VED]).
+ * 3. [opphevUtbetalingssperre] kalles av `OpphevUtbetalingssperrerJobb` og opphever sperren når en ny simulering av siste sendte utbetaling ikke viser endring ([no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsmigrering.FERDIG]).
+ * Når `opphevSperrenStraks` er true, settes saken til [no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsmigrering.FERDIG] etter OK fra Hel Ved uten kontrollsimulering.
  *
  * Hel Ved sender de migrerte kjedene videre asynkront, og en [Oppdragsversjon.V3]-utbetaling som kommer før de er tatt opp, kan bli behandlet som en ny kjede.
  * Sperren hindrer det, og fordi Hel Ved ikke sier fra når kjedene er tatt opp, simulerer jobben til simuleringen ikke viser endring.

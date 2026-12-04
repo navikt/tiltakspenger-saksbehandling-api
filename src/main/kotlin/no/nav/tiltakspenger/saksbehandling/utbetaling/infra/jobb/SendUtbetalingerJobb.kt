@@ -21,7 +21,6 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KunneIkkeUtbetale
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.MeldekortvedtakRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ProdusertUtbetaling
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingId
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingProducer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
@@ -116,7 +115,7 @@ class SendUtbetalingerJobb(
 
     /**
      * Et unntak ruller tilbake transaksjonen, og utbetalingen prøves på nytt ved neste kjøring.
-     * Requesten er allerede lagret i en egen transaksjon, så et nytt forsøk bruker samme JSON byte for byte og samme [UtbetalingId] som Kafka-nøkkel.
+     * Requesten er allerede lagret i en egen transaksjon, så et nytt forsøk bruker samme JSON byte for byte og samme [no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingId] som Kafka-nøkkel.
      */
     private fun produserUtbetaling(
         utbetaling: VedtattUtbetaling,

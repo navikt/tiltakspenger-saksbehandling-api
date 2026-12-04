@@ -43,6 +43,7 @@ class TiltaksdeltakerKometConsumer(
             groupId = groupId,
         ),
         log = log,
+        kanLoggeKey = true,
         consume = ::consume,
         clock = clock,
         meterRegistry = meterRegistry,

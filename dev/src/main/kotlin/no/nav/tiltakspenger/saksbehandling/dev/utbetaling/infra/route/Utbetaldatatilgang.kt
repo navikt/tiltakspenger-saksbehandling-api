@@ -6,10 +6,11 @@ import arrow.core.raise.ensure
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.routing.RoutingCall
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
+import no.nav.tiltakspenger.libs.texas.saksbehandlerEllerAvvisning
+import no.nav.tiltakspenger.saksbehandling.auth.infra.autoriserteBrukerroller
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.erVerifisertMaskin
 import no.nav.tiltakspenger.saksbehandling.dev.utbetaling.service.UtbetaldataService
 import no.nav.tiltakspenger.saksbehandling.infra.route.harPersoninnsyn
-import no.nav.tiltakspenger.saksbehandling.infra.route.saksbehandlerEllerAvvisning
 import no.nav.tiltakspenger.saksbehandling.infra.route.verifisertAzurePrincipal
 
 /** Applikasjonsrollen i dev som gir et maskintoken lov til å hente utbetaldata. */
@@ -40,7 +41,7 @@ fun RoutingCall.utbetaldataaktør(): Either<Pair<HttpStatusCode, ErrorJson>, Utb
         }
         return@either UtbetaldataService.Aktør.Applikasjon(klientId)
     }
-    val saksbehandler = saksbehandlerEllerAvvisning().bind()
+    val saksbehandler = saksbehandlerEllerAvvisning(autoriserteBrukerroller()).bind()
     ensure(harPersoninnsyn(saksbehandler)) {
         HttpStatusCode.Forbidden to ErrorJson(melding = "Oppslaget krever en rolle med personinnsyn.", kode = "mangler_personinnsyn")
     }

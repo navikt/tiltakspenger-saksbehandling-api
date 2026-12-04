@@ -5,6 +5,7 @@ import no.nav.tiltakspenger.libs.konsist.EnSetningPerLinje
 import no.nav.tiltakspenger.libs.konsist.IngenAndreHttpKlienter
 import no.nav.tiltakspenger.libs.konsist.IngenClockDefault
 import no.nav.tiltakspenger.libs.konsist.IngenHardkodedeFnr
+import no.nav.tiltakspenger.libs.konsist.IngenImportKunForKDoc
 import no.nav.tiltakspenger.libs.konsist.IngenInternalModifier
 import no.nav.tiltakspenger.libs.konsist.IngenJUnit4
 import no.nav.tiltakspenger.libs.konsist.IngenJackson2
@@ -12,7 +13,6 @@ import no.nav.tiltakspenger.libs.konsist.IngenJupiterAsserts
 import no.nav.tiltakspenger.libs.konsist.IngenLocalDateTimeNow
 import no.nav.tiltakspenger.libs.konsist.IngenLokaleJacksonMappere
 import no.nav.tiltakspenger.libs.konsist.IngenNowUtenClock
-import no.nav.tiltakspenger.libs.konsist.IngenRewriteAudienceTarget
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
@@ -108,14 +108,9 @@ class FellesArkitekturKonsistTest {
         EnSetningPerLinje.assertBrukneSetningerIMarkdown(repoRot())
     }
 
-    /**
-     * `rewriteAudienceTarget` er utgått: `TexasHttpClient` utleder selv om target må skrives om, av formen på scope-verdien.
-     * Feil kombinasjon av flagg og scope-verdi ga `invalid_scope` fra Entra ID og tok ned søknad-api i produksjon to ganger, andre gang fordi wiringen ble flyttet til en ny fil og flagget ble med på flyttelasset.
-     * Regelen kjøres kun på produksjonskoden; test-fakes som implementerer `TexasClient` må beholde parameteret i signaturen så lenge det står i grensesnittet.
-     */
     @Test
-    fun `ingen bruk av det utgåtte rewriteAudienceTarget-flagget`() {
-        IngenRewriteAudienceTarget.assert(Konsist.scopeFromProduction())
+    fun `ingen importer som bare brukes i KDoc eller kommentarer`() {
+        IngenImportKunForKDoc.assert(Konsist.scopeFromProject())
     }
 
     @Test

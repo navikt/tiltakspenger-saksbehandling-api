@@ -3,7 +3,6 @@ package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.periode.LukketEllerÅpenPeriode
 import no.nav.tiltakspenger.libs.periode.Overlapp
 import no.nav.tiltakspenger.libs.periode.Periode
-import no.nav.tiltakspenger.libs.periode.ÅpenPeriode
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
 import no.nav.tiltakspenger.saksbehandling.felles.krevLukketNårBeggeDatoeneErKjent
 import no.nav.tiltakspenger.saksbehandling.felles.lukketPeriode
@@ -19,7 +18,7 @@ import no.nav.tiltakspenger.saksbehandling.felles.overlapperMed
  * Dette er gjennomføringen sin ID, eksempelvis Rema 1000 i Strandveien.
  * En person knyttes til en gjennomføring og det kalles da en deltakelse.
  * Per nå mottar vi ikke denne fra Arena, men kun fra Komet.
- * @param periode en [Periode] når både start- og sluttdato er kjent, ellers en [ÅpenPeriode].
+ * @param periode en [Periode] når både start- og sluttdato er kjent, ellers en [no.nav.tiltakspenger.libs.periode.ÅpenPeriode].
  * Datoene kan mangle, særlig startdatoen når deltaker venter på oppstart.
  * @param internDeltakelseId vår interne id for tiltaksdeltakelsen som finnes i tiltaksdeltaker-tabellen.
  * Siden eksternId kan endres skal man alltid hente eksternId fra tiltaksdeltaker-tabellen for å finne nåværende eksternId.
@@ -50,7 +49,7 @@ data class TiltaksdeltakelseIntern(
     val lukketPeriode: Periode? get() = periode.lukketPeriode
 
     /**
-     * Se [ÅpenPeriode.overlapperMed].
+     * Se [no.nav.tiltakspenger.libs.periode.ÅpenPeriode.overlapperMed].
      */
     fun overlapperMed(periode: Periode): Overlapp = this.periode.overlapperMed(periode)
 

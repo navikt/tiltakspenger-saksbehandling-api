@@ -88,7 +88,7 @@ open class UtbetalingContext(
     open val utbetalingProducer: UtbetalingProducer by lazy {
         UtbetalingKafkaProducer(
             topic = Configuration.utbetalingTopic,
-            kafkaProducer = Producer(producerConfig = KafkaConfig.fraNaisEnv().producerConfig()),
+            kafkaProducer = Producer(producerConfig = KafkaConfig.fraNaisEnv().producerConfig(), kanLoggeKey = true),
         )
     }
 

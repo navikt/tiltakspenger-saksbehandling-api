@@ -2,7 +2,6 @@ package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse
 
 import no.nav.tiltakspenger.libs.periode.LukketEllerÅpenPeriode
 import no.nav.tiltakspenger.libs.periode.Periode
-import no.nav.tiltakspenger.libs.periode.ÅpenPeriode
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
 import no.nav.tiltakspenger.saksbehandling.felles.krevLukketNårBeggeDatoeneErKjent
 import no.nav.tiltakspenger.saksbehandling.felles.lukketPeriode
@@ -20,7 +19,7 @@ import no.nav.tiltakspenger.saksbehandling.felles.lukketPeriode
  * @param tiltakstype null dersom tiltakstypen fratar rett til tiltakspenger (i første omgang lønnstilskudd).
  * Slike deltakelser vises til saksbehandler, men kan ikke velges.
  * @param tiltakskodeFraKilden tiltakskoden slik kilden oppga den, f.eks. Arenas `ARBFORB` eller Komets `ARBEIDSFORBEREDENDE_TRENING`.
- * @param periode en [Periode] når både start- og sluttdato er kjent, ellers en [ÅpenPeriode].
+ * @param periode en [Periode] når både start- og sluttdato er kjent, ellers en [no.nav.tiltakspenger.libs.periode.ÅpenPeriode].
  * Datoene kan mangle, særlig startdatoen når deltaker venter på oppstart.
  */
 data class TiltaksdeltakelseMedArrangørnavn(

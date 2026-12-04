@@ -1,6 +1,5 @@
 package no.nav.tiltakspenger.saksbehandling.common
 
-import no.nav.tiltakspenger.saksbehandling.infra.repo.TestDatabaseManager
 import no.nav.tiltakspenger.saksbehandling.infra.repo.TestDatabaseManager.Companion.ANTALL_ISOLERTE_DATABASER
 import org.junit.jupiter.api.parallel.ResourceAccessMode
 import org.junit.jupiter.api.parallel.ResourceLock
@@ -14,7 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * Gir to garantier:
  * 1. Runneren (JUnit) kjører aldri flere slike tester samtidig enn det finnes isolerte databaser, via [IsolerteDatabaselåser].
- * 2. [TestDatabaseManager] håndhever det samme i koden med en kø av ledige databaser, uavhengig av runner-konfigurasjon.
+ * 2. [no.nav.tiltakspenger.saksbehandling.infra.repo.TestDatabaseManager] håndhever det samme i koden med en kø av ledige databaser, uavhengig av runner-konfigurasjon.
  *
  * Konvensjonen (alle `runIsolated = true`-tester skal ha annotasjonen) håndheves av [IsolatedDatabaseTestKonvensjonTest].
  */
@@ -28,7 +27,7 @@ annotation class IsolatedDatabaseTest
  *
  * Hver test får én av låsene med READ_WRITE, så JUnit kjører maks én test per lås om gangen.
  * Testene fordeles etter tur i rekkefølgen JUnit oppdager dem, slik at låsene får like mange tester hver.
- * Låsen bestemmer ikke hvilken database testen får, det gjør køen i [TestDatabaseManager].
+ * Låsen bestemmer ikke hvilken database testen får, det gjør køen i [no.nav.tiltakspenger.saksbehandling.infra.repo.TestDatabaseManager].
  */
 class IsolerteDatabaselåser : ResourceLocksProvider {
     override fun provideForMethod(

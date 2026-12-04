@@ -38,7 +38,7 @@ open class IdenthendelseContext(
 
     open val identhendelseProducer: IdenthendelseProducer by lazy {
         IdenthendelseKafkaProducer(
-            kafkaProducer = Producer(producerConfig = KafkaConfig.fraNaisEnv().producerConfig()),
+            kafkaProducer = Producer(producerConfig = KafkaConfig.fraNaisEnv().producerConfig(), kanLoggeKey = true),
             topic = Configuration.identhendelseTopic,
         )
     }

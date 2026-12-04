@@ -41,7 +41,7 @@ open class TilbakekrevingContext(
     open val tilbakekrevingProducer: TilbakekrevingProducer by lazy {
         TilbakekrevingKafkaProducer(
             topic = Configuration.tilbakekrevingTopic,
-            kafkaProducer = Producer(producerConfig = KafkaConfig.fraNaisEnv().producerConfig()),
+            kafkaProducer = Producer(producerConfig = KafkaConfig.fraNaisEnv().producerConfig(), kanLoggeKey = true),
         )
     }
 

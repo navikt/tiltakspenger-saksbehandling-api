@@ -14,7 +14,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Oppgavebehov
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.service.delautomatiskbehandling.AUTOMATISK_SAKSBEHANDLER
-import no.nav.tiltakspenger.saksbehandling.behandling.service.delautomatiskbehandling.DelautomatiskBehandlingService
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.journalføring.JournalpostId
@@ -289,7 +288,7 @@ class DelautomatiskSøknadsbehandlingJobbTest {
 }
 
 /**
- * Tiltaksdeltakelse som starter etter klokka i testen, slik at [DelautomatiskBehandlingService] setter behandlingen på vent.
+ * Tiltaksdeltakelse som starter etter klokka i testen, slik at [no.nav.tiltakspenger.saksbehandling.behandling.service.delautomatiskbehandling.DelautomatiskBehandlingService] setter behandlingen på vent.
  */
 private fun TestApplicationContext.tiltaksdeltakelseSomIkkeHarStartet() =
     tiltaksdeltakelse(

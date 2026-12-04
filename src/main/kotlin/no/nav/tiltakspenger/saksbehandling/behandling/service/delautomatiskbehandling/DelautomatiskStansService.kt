@@ -19,7 +19,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SkalJournalføreNotat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskStans.AutomatiskStans
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskStans.AutomatiskStansEllerOpphør
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskStans.MAKS_UTBETALTE_DAGER_FOR_AUTOMATISK_STANS
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskStans.utledAutomatiskStans
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskStans.utledStansFraOgMedEtterSluttdato
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskStans.vurderOpphørIStedenforStans
@@ -65,7 +64,7 @@ class DelautomatiskStansService(
      * Kalleren lagrer med [no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.StartRevurderingService.lagre], i samme transaksjon som egne endringer.
      *
      * Stansen simuleres fra dagen etter sluttdatoen før den opprettes.
-     * Har oppdragssystemet allerede utbetalt flere enn [MAKS_UTBETALTE_DAGER_FOR_AUTOMATISK_STANS] dager etter at deltakelsen ble avbrutt, må tiltakspengene opphøres i stedet, se [vurderOpphørIStedenforStans].
+     * Har oppdragssystemet allerede utbetalt flere enn [no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskStans.MAKS_UTBETALTE_DAGER_FOR_AUTOMATISK_STANS] dager etter at deltakelsen ble avbrutt, må tiltakspengene opphøres i stedet, se [vurderOpphørIStedenforStans].
      * Da opprettes en omgjøring av vedtaket klar til behandling, uten at systemet fyller ut noe i den, og den behandles aldri automatisk.
      * Det vurderes også når stansen ellers måtte behandles manuelt, for eksempel fordi deltakelsen fortsatt har status deltar, så lenge sluttdatoen er passert og deltakelsen er innvilget etter den.
      * Uten passert sluttdato opprettes stansen uten simulering, og saksbehandler velger stansdato.

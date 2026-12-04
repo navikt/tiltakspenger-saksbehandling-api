@@ -1,13 +1,11 @@
 package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response
 
-import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
-
 /**
  * Kjente ytelsestyper fra sokos-utbetaldata som saksbehandlingen ikke henter, skrevet slik tjenesten sender dem.
  * Tjenesten henter teksten fra kolonnen YTELSETYPE i økonomisystemet, og tabellen «Ytelseskoder/typer» i README-en til sokos-utbetaldata lister verdiene (lest 2026-10-19): https://github.com/navikt/sokos-utbetaldata#ytelseskodertyper
  * «Skatt og trekk», «Trekk» og «Skattetrekk» står ikke i tabellen, men tjenesten setter dem på en ytelse som bare har skatt eller trekk (`utledYtelsestype` i `MapResponseV2.kt`).
- * «Refusjon PTS» står i tabellen, men ikke her, fordi [Ytelsetype.REFUSJON_PST] har teksten «Refusjon PST»; kommer den, telles den som ukjent.
- * En type som verken står her eller i [Ytelsetype], telles som ukjent.
+ * «Refusjon PTS» står i tabellen, men ikke her, fordi [no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype.REFUSJON_PST] har teksten «Refusjon PST»; kommer den, telles den som ukjent.
+ * En type som verken står her eller i [no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype], telles som ukjent.
  * Kommentaren over hver type sier hva den er og hvor det står, eller at vi er usikre på hva den dekker.
  */
 val utelatteYtelsestyper: Set<String> = setOf(

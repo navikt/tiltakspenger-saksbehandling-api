@@ -3,7 +3,6 @@ package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.periode.LukketEllerÅpenPeriode
 import no.nav.tiltakspenger.libs.periode.Overlapp
 import no.nav.tiltakspenger.libs.periode.Periode
-import no.nav.tiltakspenger.libs.periode.ÅpenPeriode
 import no.nav.tiltakspenger.saksbehandling.felles.krevLukketNårBeggeDatoeneErKjent
 import no.nav.tiltakspenger.saksbehandling.felles.overlapperMed
 
@@ -15,7 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.felles.overlapperMed
  * @param eksternDeltakelseId Arena (TA1234567) eller Team Tiltak (UUID).
  * @param typeNavn Navn på tiltakstypen, f.eks. "Midlertidig lønnstilskudd".
  * @param tiltakskodeFraKilden Tiltakskoden slik kilden oppgir den, f.eks. "MIDLONTIL".
- * @param periode en [Periode] når både start- og sluttdato er kjent, ellers en [ÅpenPeriode].
+ * @param periode en [Periode] når både start- og sluttdato er kjent, ellers en [no.nav.tiltakspenger.libs.periode.ÅpenPeriode].
  */
 data class TiltaksdeltakelseSomFratarRett(
     val eksternDeltakelseId: String,
@@ -39,7 +38,7 @@ data class TiltaksdeltakelseSomFratarRett(
     val erLønnstilskudd: Boolean get() = true
 
     /**
-     * Se [ÅpenPeriode.overlapperMed].
+     * Se [no.nav.tiltakspenger.libs.periode.ÅpenPeriode.overlapperMed].
      */
     fun overlapperMed(periode: Periode): Overlapp = this.periode.overlapperMed(periode)
 }

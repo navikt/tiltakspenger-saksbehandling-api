@@ -18,7 +18,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.RammebehandlingRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.StartRevurderingKommando
-import no.nav.tiltakspenger.saksbehandling.behandling.infra.jobb.DelautomatiskRevurderingJobb
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.ForberedtRevurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.HentSaksopplysingerService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.StartRevurderingService
@@ -51,7 +50,7 @@ import java.time.LocalDateTime
  * Nå-tilstanden lagres i tiltakshistorikken når den er endret siden forrige innslag for deltakeren, eller når den førte til en revurdering.
  * Den lagres i samme transaksjon som markøren nullstilles.
  * En automatisk revurdering eller en ny grunn i en ubestemt revurdering lagres også i den transaksjonen, slik at revurderingen, tiltakshistorikken og kvitteringen lagres samlet eller ikke i det hele tatt.
- * En automatisk stans, forlengelse eller omgjøring ved avkortet sluttdato opprettes under automatisk behandling og behandles videre av [DelautomatiskRevurderingJobb].
+ * En automatisk stans, forlengelse eller omgjøring ved avkortet sluttdato opprettes under automatisk behandling og behandles videre av [no.nav.tiltakspenger.saksbehandling.behandling.infra.jobb.DelautomatiskRevurderingJobb].
  * Andre omgjøringer og ubestemte revurderinger opprettes klare til behandling, uten saksbehandler.
  */
 class OppdatertTiltaksdeltakelseJobb(
@@ -280,7 +279,7 @@ class OppdatertTiltaksdeltakelseJobb(
     }
 
     /**
-     * En stans, forlengelse eller omgjøring ved avkortet sluttdato opprettes under automatisk behandling og behandles videre av [DelautomatiskRevurderingJobb].
+     * En stans, forlengelse eller omgjøring ved avkortet sluttdato opprettes under automatisk behandling og behandles videre av [no.nav.tiltakspenger.saksbehandling.behandling.infra.jobb.DelautomatiskRevurderingJobb].
      * Andre omgjøringer og ubestemte revurderinger opprettes klare til behandling for en saksbehandler.
      * En stans kan i stedet bli en omgjøring klar til behandling, der saksbehandler fyller ut opphøret, se [DelautomatiskStansService.opprettStansEllerOpphør].
      */

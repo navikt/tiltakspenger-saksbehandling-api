@@ -10,7 +10,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskOmgjørin
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forTiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Rammebehandlingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.reversertOpphør.ReversertOpphør
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIntern
@@ -156,7 +155,7 @@ private data class VedtakForDeltakelse(
  * Periodene deles opp slik at hver periode enten er innvilget for deltakelsen i det gjeldende vedtaket, eller ikke.
  * Gir en tom periodisering dersom deltakelsen aldri har vært innvilget.
  *
- * Perioder som er innvilget som [ReversertOpphør] regnes som ikke innvilget, siden de ikke er innvilget med gyldig tiltaksdeltakelse.
+ * Perioder som er innvilget som [no.nav.tiltakspenger.saksbehandling.behandling.domene.reversertOpphør.ReversertOpphør] regnes som ikke innvilget, siden de ikke er innvilget med gyldig tiltaksdeltakelse.
  * En endring i deltakelsen gir derfor aldri en automatisk revurdering av et reversert opphør.
  */
 private fun Sak.gjeldendeVedtakForDeltakelse(tiltaksdeltakerId: TiltaksdeltakerId): Periodisering<VedtakForDeltakelse> {
@@ -193,7 +192,7 @@ private fun Sak.gjeldendeVedtakForDeltakelse(tiltaksdeltakerId: TiltaksdeltakerI
     }
 }
 
-/** Periodene vedtaket innvilger for tiltaksdeltakelsen med [tiltaksdeltakerId], uten periodene som er innvilget som [ReversertOpphør]. */
+/** Periodene vedtaket innvilger for tiltaksdeltakelsen med [tiltaksdeltakerId], uten periodene som er innvilget som [no.nav.tiltakspenger.saksbehandling.behandling.domene.reversertOpphør.ReversertOpphør]. */
 private fun Rammevedtak.innvilgetMedGyldigTiltaksdeltakelse(tiltaksdeltakerId: TiltaksdeltakerId): Periodisering<TiltaksdeltakelseIntern> =
     innvilgelsesperioder
         ?.periodisering

@@ -8,7 +8,7 @@ import no.nav.tiltakspenger.saksbehandling.tilbakekreving.infra.kafka.dto.Tilbak
 
 class TilbakekrevingKafkaProducer(
     private val topic: String,
-    private val kafkaProducer: Producer<String, String> = Producer(producerConfig = KafkaConfig.fraNaisEnv().producerConfig()),
+    private val kafkaProducer: Producer<String, String> = Producer(producerConfig = KafkaConfig.fraNaisEnv().producerConfig(), kanLoggeKey = true),
 ) : TilbakekrevingProducer {
 
     override fun produserInfoSvar(behovHendelseId: TilbakekrevinghendelseId, infoSvar: TilbakekrevingInfoSvarDTO): String {

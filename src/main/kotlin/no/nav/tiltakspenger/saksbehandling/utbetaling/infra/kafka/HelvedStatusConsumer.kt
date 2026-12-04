@@ -44,6 +44,7 @@ class HelvedStatusConsumer(
             groupId = groupId,
         ),
         log = log,
+        kanLoggeKey = true,
         consumeRecord = { consume(it, clock, utbetalingskvitteringRepo::lagreNy) },
         clock = clock,
         meterRegistry = meterRegistry,

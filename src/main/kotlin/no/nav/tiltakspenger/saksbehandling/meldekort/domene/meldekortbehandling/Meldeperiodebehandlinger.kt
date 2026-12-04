@@ -10,7 +10,6 @@ import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
-import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregning
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.UtfyltMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.MeldeperiodeKjeder
@@ -65,7 +64,7 @@ data class Meldeperiodebehandlinger(
     val ingenDagerGirRett: Boolean by lazy { this.all { it.meldeperiode.ingenDagerGirRett } }
 
     /**
-     * Meldeperiodebehandlingene paret med tilhørende [MeldeperiodeBeregning] (matchet på `kjedeId`).
+     * Meldeperiodebehandlingene paret med tilhørende [no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregning] (matchet på `kjedeId`).
      * Init-blokken garanterer at parringen er entydig.
      *
      * Dersom det ikke er beregnet enda, vil [MeldeperiodebehandlingMedBeregning.meldeperiodeberegning] være `null`.

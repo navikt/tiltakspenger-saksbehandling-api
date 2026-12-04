@@ -4,7 +4,7 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 val kotlinxCoroutinesVersion = "1.11.0"
 val kotestVersion = "6.2.4"
-val felleslibVersion = "0.0.20261127185531"
+val felleslibVersion = "0.0.20261203164834"
 val mockkVersion = "1.14.11"
 val ktorVersion = "3.6.0"
 val testContainersVersion = "2.0.5"
@@ -200,6 +200,8 @@ dependencies {
     // Bruk hjelpefunksjonene fra test-common uten testrammeverkene som biblioteket ellers trekker inn.
     testFixturesImplementation("no.nav.tiltakspenger.libs:test-common:$felleslibVersion") { isTransitive = false }
     testFixturesImplementation(testFixtures("no.nav.tiltakspenger.libs:tiltaksdeltakelse-domene:$felleslibVersion"))
+    // Appens Texas-fake arver den felles faken, så testene og lokalmodulen må se den.
+    testFixturesApi(testFixtures("no.nav.tiltakspenger.libs:texas:$felleslibVersion"))
     testFixturesImplementation("io.github.serpro69:kotlin-faker:1.16.2")
 }
 

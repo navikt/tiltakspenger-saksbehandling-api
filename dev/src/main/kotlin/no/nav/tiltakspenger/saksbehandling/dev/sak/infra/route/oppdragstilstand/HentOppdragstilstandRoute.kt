@@ -9,8 +9,10 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
+import no.nav.tiltakspenger.libs.texas.saksbehandlerEllerAvvisning
 import no.nav.tiltakspenger.saksbehandling.auditlog.AuditLogEvent
 import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
+import no.nav.tiltakspenger.saksbehandling.auth.infra.autoriserteBrukerroller
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.erVerifisertMaskin
@@ -18,7 +20,6 @@ import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.log
 import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.maskinoppslag.maskinensKlientId
 import no.nav.tiltakspenger.saksbehandling.felles.exceptions.IkkeFunnetException
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
-import no.nav.tiltakspenger.saksbehandling.infra.route.saksbehandlerEllerAvvisning
 import no.nav.tiltakspenger.saksbehandling.infra.route.verifisertAzurePrincipal
 import no.nav.tiltakspenger.saksbehandling.infra.route.withSaksnummer
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.SAK_PATH
@@ -56,7 +57,7 @@ fun Route.hentOppdragstilstandRoute(
                     return@get
                 }
             } else {
-                val saksbehandler = call.saksbehandlerEllerAvvisning().getOrElse {
+                val saksbehandler = call.saksbehandlerEllerAvvisning(autoriserteBrukerroller()).getOrElse {
                     call.respondJson(statusAndValue = it)
                     return@get
                 }
