@@ -50,6 +50,7 @@ data class UtledetForlengelse(
  * Forlengelsen kan ikke overlappe andre vedtak, og kan ikke ha reversert opphør.
  *
  * @param barnetillegg Barnetillegget saksbehandler har valgt.
+ * Overlapper forlengelsen vedtaket, må det være likt vedtaket i overlappen, mens antall dager per meldeperiode kan endres der.
  * Er det null, utledes det fra vedtaket som forlenges, se [utledBarnetilleggForForlengelse].
  * Overlapper forlengelsen vedtaket, må det utledede barnetillegget være likt vedtaket i overlappen.
  * Kan det ikke utledes, videreføres antall barn i vedtaket uendret, og saksbehandler må vurdere barnetillegget selv.
@@ -134,18 +135,17 @@ fun Sak.utledForlengelse(
     val valgtBarnetillegg = barnetillegg?.let {
         it.tilBarnetillegg(nonEmptyListOf(forlengelsesperiode)).getOrElse { feil -> return KanIkkeForlenge.UgyldigBarnetillegg(feil).left() }
     }
+    if (valgtBarnetillegg != null && videreførtPeriode != null && !erLiktVedtaket(valgtBarnetillegg.periodisering(innvilgelsesperioder.perioder), videreførtPeriode)) {
+        return KanIkkeForlenge.MåVidereføreBarnetillegget(videreførtPeriode).left()
+    }
 
     val utledetBarnetillegg = utledBarnetilleggForForlengelse(
         tiltaksdeltakerIder = innvilgelsesperioder.verdier.flatMap { it.internDeltakelseIder }.distinct().toNonEmptyListOrThrow(),
         sisteInnvilgedeDag = forlenger.sisteInnvilgedeDag,
         innvilgelsesperiode = forlengelsesperiode,
     ).flatMap { utledet ->
-        val utledetAntallBarn = utledet.periodisering(innvilgelsesperioder.perioder)
-        val erLiktVedtaket = videreførtPeriode?.tilDager().orEmpty().all { dag ->
-            utledetAntallBarn.hentVerdiForDag(dag) == (rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(dag) ?: AntallBarn.ZERO)
-        }
         when {
-            erLiktVedtaket -> utledet.right()
+            videreførtPeriode == null || erLiktVedtaket(utledet.periodisering(innvilgelsesperioder.perioder), videreførtPeriode) -> utledet.right()
             else -> ManueltBehandlesGrunn.FORLENGELSE_KAN_IKKE_UTLEDE_BARNETILLEGG.left()
         }
     }
@@ -158,6 +158,13 @@ fun Sak.utledForlengelse(
         kanIkkeUtledeBarnetillegg = utledetBarnetillegg.isLeft(),
         omgjørRammevedtak = omgjørRammevedtak,
     ).right()
+}
+
+/** Om [antallBarn] er likt barnetillegget i vedtakene på hver dag i [videreførtPeriode], der dager uten barnetillegg regnes som 0 barn. */
+private fun Sak.erLiktVedtaket(antallBarn: IkkeTomPeriodisering<AntallBarn>, videreførtPeriode: Periode): Boolean {
+    return videreførtPeriode.tilDager().all { dag ->
+        (antallBarn.hentVerdiForDag(dag) ?: AntallBarn.ZERO) == (rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(dag) ?: AntallBarn.ZERO)
+    }
 }
 
 /**

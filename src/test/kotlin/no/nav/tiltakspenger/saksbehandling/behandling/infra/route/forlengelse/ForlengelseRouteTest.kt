@@ -20,6 +20,7 @@ import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.periode.toDTO
 import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
+import no.nav.tiltakspenger.libs.periodisering.tilIkkeTomPeriodisering
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.BarnMedBarnetillegg
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.Barnetillegg
@@ -32,6 +33,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.Forleng
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelsenSomForlenges
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.RevurderingsresultatType
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.SøknadsbehandlingsresultatType
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.tilOppdaterBarnetilleggDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.AntallDagerPerMeldeperiodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelseForTiltakDTO
@@ -60,6 +62,7 @@ import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.BarnetilleggFraSøknad
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.Søknad
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIntern
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
 import no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv
@@ -210,6 +213,50 @@ class ForlengelseRouteTest {
         )
         return Triple(sak, vedtak, kortDeltakelse.internDeltakelseId to langDeltakelse.internDeltakelseId)
     }
+
+    /**
+     * To tiltaksdeltakelser som varer til 30. juni 2025, der vedtaket som forlenges, innvilger A i hele vedtaksperioden og B til og med februar.
+     * Begge søknadene har [barnFraSøknad], og [barnetillegg] lager barnetillegget i søknadsbehandlingene og vedtaket fra søknaden.
+     */
+    private suspend fun ApplicationTestBuilder.iverksettVedtakDerBSlutterIFebruar(
+        tac: TestApplicationContext,
+        barnFraSøknad: List<BarnetilleggFraSøknad> = emptyList(),
+        barnetillegg: ((Søknad) -> Barnetillegg)? = null,
+    ): Triple<Sak, Rammevedtak, Pair<TiltaksdeltakelseIntern, TiltaksdeltakelseIntern>> {
+        val deltakelseA = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+        val deltakelseB = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+        val (sak) = iverksettSøknadsbehandling(
+            tac = tac,
+            tiltaksdeltakelse = deltakelseA,
+            innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseA),
+            barnFraSøknad = barnFraSøknad,
+            barnetilleggForSøknad = barnetillegg,
+        )
+        val (_, søknadB) = iverksettSøknadsbehandling(
+            tac = tac,
+            sakId = sak.id,
+            fnr = sak.fnr,
+            tiltaksdeltakelse = deltakelseB,
+            innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseB),
+            barnFraSøknad = barnFraSøknad,
+            barnetilleggForSøknad = barnetillegg,
+        )
+        val (_, vedtak) = iverksettRevurderingInnvilgelse(
+            tac = tac,
+            sakId = sak.id,
+            innvilgelsesperioder = innvilgelsesperioder(
+                innvilgelsesperiode(1.januar(2025) til 28.februar(2025), nonEmptyListOf(deltakelseA, deltakelseB)),
+                innvilgelsesperiode(1.mars(2025) til 31.mars(2025), deltakelseA),
+            ),
+            barnetilleggRevurdering = barnetillegg?.invoke(søknadB) ?: Barnetillegg.utenBarnetillegg(),
+        )
+        return Triple(sak, vedtak, deltakelseA to deltakelseB)
+    }
+
+    /** Barnetillegg valgt av saksbehandler, med antall barn per periode. */
+    private fun antallBarn(vararg perioder: Pair<Periode, Int>): Barnetillegg = barnetillegg(
+        periodiseringAntallBarn = perioder.map { (periode, antall) -> PeriodeMedVerdi(AntallBarn(antall), periode) }.tilIkkeTomPeriodisering(),
+    )
 
     private fun Rammebehandling.tiltakOgAntallDager() = innvilgelsesperioder.shouldNotBeNull().periodisering.perioderMedVerdi.map {
         Triple(it.periode, it.verdi.tiltaksdeltakelser.map { deltakelse -> deltakelse.internDeltakelseId }.toSet(), it.verdi.antallDagerPerMeldeperiode.value)
@@ -380,36 +427,13 @@ class ForlengelseRouteTest {
     @Test
     fun `tiltaksdeltakelse som sluttet tidligere i vedtaket, forlenges fra dagen etter, og resten av vedtaket videreføres`() {
         withTestApplicationContextAndPostgres { tac ->
-            val deltakelseA = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
-            val deltakelseB = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
-            val ettBarn = listOf(barnetilleggMedIdent(fødselsdato = 1.januar(2015)))
-            val (sak) = iverksettSøknadsbehandling(
+            val (sak, vedtak, deltakelser) = iverksettVedtakDerBSlutterIFebruar(
                 tac = tac,
-                tiltaksdeltakelse = deltakelseA,
-                innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseA),
-                barnetillegg = barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)),
-                barnFraSøknad = ettBarn,
+                barnFraSøknad = listOf(barnetilleggMedIdent(fødselsdato = 1.januar(2015))),
+                barnetillegg = { barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)) },
             )
-            iverksettSøknadsbehandling(
-                tac = tac,
-                sakId = sak.id,
-                fnr = sak.fnr,
-                tiltaksdeltakelse = deltakelseB,
-                innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseB),
-                barnetillegg = barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)),
-                barnFraSøknad = ettBarn,
-            )
-            val (_, vedtak) = iverksettRevurderingInnvilgelse(
-                tac = tac,
-                sakId = sak.id,
-                innvilgelsesperioder = innvilgelsesperioder(
-                    innvilgelsesperiode(1.januar(2025) til 28.februar(2025), nonEmptyListOf(deltakelseA, deltakelseB)),
-                    innvilgelsesperiode(1.mars(2025) til 31.mars(2025), deltakelseA),
-                ),
-                barnetilleggRevurdering = barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)),
-            )
-            val a = deltakelseA.internDeltakelseId
-            val b = deltakelseB.internDeltakelseId
+            val a = deltakelser.first.internDeltakelseId
+            val b = deltakelser.second.internDeltakelseId
             val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
 
             suspend fun oppdater(vararg tiltak: Pair<TiltaksdeltakerId, Periode>, forventet: ForventetRespons? = null) =
@@ -470,6 +494,60 @@ class ForlengelseRouteTest {
     @Test
     fun `tiltaksdeltakelse som ikke lenger kan innvilges, kan ikke videreføres når en annen forlenges fra tidligere`() {
         withTestApplicationContextAndPostgres { tac ->
+            val (sak, vedtak, deltakelser) = iverksettVedtakDerBSlutterIFebruar(tac)
+            val (deltakelseA, deltakelseB) = deltakelser
+            tac.oppdaterTiltaksdeltakelse(sak.fnr, deltakelseA.copy(deltakelseStatus = TiltakDeltakerstatus.IkkeAktuell))
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(
+                        deltakelseA.internDeltakelseId to listOf(1.mars(2025) til 31.mars(2025)),
+                        deltakelseB.internDeltakelseId to listOf(1.mars(2025) til 31.mai(2025)),
+                    ),
+                    antallDager = listOf((1.mars(2025) til 31.mai(2025)) to 10),
+                ),
+                forventet = feil(400),
+            ).third.skalHaFeilkode("tiltaksdeltakelsen_kan_ikke_forlenges")
+        }
+    }
+
+    @Test
+    fun `forlengelse som bare forlenger en tiltaksdeltakelse innenfor vedtaket, kan iverksettes`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, vedtak, deltakelser) = iverksettVedtakDerBSlutterIFebruar(tac)
+            val a = deltakelser.first.internDeltakelseId
+            val b = deltakelser.second.internDeltakelseId
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            val (_, oppdatert) = oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(a to listOf(1.mars(2025) til 31.mars(2025)), b to listOf(1.mars(2025) til 15.mars(2025))),
+                    antallDager = listOf((1.mars(2025) til 31.mars(2025)) to 10),
+                ),
+            )
+
+            val forventet = listOf(
+                Triple(1.mars(2025) til 15.mars(2025), setOf(a, b), 10),
+                Triple(16.mars(2025) til 31.mars(2025), setOf(a), 10),
+            )
+            oppdatert.tiltakOgAntallDager() shouldBe forventet
+            sendTilBeslutningOgTa(tac, sak.id, oppdatert)
+            val (_, forlengelsesvedtak) = iverksettForBehandlingId(tac, sak.id, forlengelse.id)!!
+            forlengelsesvedtak.periode shouldBe (1.mars(2025) til 31.mars(2025))
+            forlengelsesvedtak.rammebehandling.tiltakOgAntallDager() shouldBe forventet
+        }
+    }
+
+    @Test
+    fun `tiltaksdeltakelse kan ikke forlenges inn i et opphold før den sist var innvilget i vedtaket`() {
+        withTestApplicationContextAndPostgres { tac ->
             val deltakelseA = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
             val deltakelseB = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
             val (sak) = iverksettSøknadsbehandling(
@@ -484,15 +562,16 @@ class ForlengelseRouteTest {
                 tiltaksdeltakelse = deltakelseB,
                 innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseB),
             )
+            // A er innvilget i januar og mars, så februar er et opphold før A sist var innvilget.
             val (_, vedtak) = iverksettRevurderingInnvilgelse(
                 tac = tac,
                 sakId = sak.id,
                 innvilgelsesperioder = innvilgelsesperioder(
-                    innvilgelsesperiode(1.januar(2025) til 28.februar(2025), nonEmptyListOf(deltakelseA, deltakelseB)),
-                    innvilgelsesperiode(1.mars(2025) til 31.mars(2025), deltakelseA),
+                    innvilgelsesperiode(1.januar(2025) til 31.januar(2025), deltakelseA),
+                    innvilgelsesperiode(1.februar(2025) til 28.februar(2025), deltakelseB),
+                    innvilgelsesperiode(1.mars(2025) til 31.mars(2025), nonEmptyListOf(deltakelseA, deltakelseB)),
                 ),
             )
-            tac.oppdaterTiltaksdeltakelse(sak.fnr, deltakelseA.copy(deltakelseStatus = TiltakDeltakerstatus.IkkeAktuell))
             val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
 
             oppdaterForlengelse(
@@ -500,11 +579,33 @@ class ForlengelseRouteTest {
                 sakId = sak.id,
                 behandlingId = forlengelse.id,
                 innvilgelsesperioder = forlengelsesperioder(
-                    tiltak = listOf(
-                        deltakelseA.internDeltakelseId to listOf(1.mars(2025) til 31.mars(2025)),
-                        deltakelseB.internDeltakelseId to listOf(1.mars(2025) til 31.mai(2025)),
-                    ),
-                    antallDager = listOf((1.mars(2025) til 31.mai(2025)) to 10),
+                    tiltak = listOf(deltakelseA.internDeltakelseId to listOf(1.februar(2025) til 31.mai(2025))),
+                    antallDager = listOf((1.februar(2025) til 31.mai(2025)) to 10),
+                ),
+                forventet = feil(400),
+            ).third.skalHaFeilkode("tiltaksdeltakelsen_kan_ikke_forlenges_før")
+        }
+    }
+
+    @Test
+    fun `tiltaksdeltakelse som ikke varer fra dagen etter at den sist var innvilget, kan ikke forlenges`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val deltakelse = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+            val (sak, _, vedtak) = iverksettSøknadsbehandling(
+                tac = tac,
+                tiltaksdeltakelse = deltakelse,
+                innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelse),
+            )
+            tac.oppdaterTiltaksdeltakelse(sak.fnr, deltakelse.copy(periode = 15.april(2025) til 30.juni(2025)))
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(deltakelse.internDeltakelseId to listOf(15.april(2025) til 31.mai(2025))),
+                    antallDager = listOf((15.april(2025) til 31.mai(2025)) to 10),
                 ),
                 forventet = feil(400),
             ).third.skalHaFeilkode("tiltaksdeltakelsen_kan_ikke_forlenges")
@@ -722,6 +823,130 @@ class ForlengelseRouteTest {
     }
 
     @Test
+    fun `barn som fyller 16 år i delen av vedtaket som videreføres, gjør at saksbehandler må vurdere barnetillegget, som ikke kan endres der`() {
+        withTestApplicationContextAndPostgres { tac ->
+            // Det eldste barnet fyller 16 år 15. mars 2025, i delen av vedtaket som videreføres.
+            val (sak, vedtak, deltakelser) = iverksettVedtakDerBSlutterIFebruar(
+                tac = tac,
+                barnFraSøknad = listOf(barnetilleggMedIdent(fødselsdato = 1.januar(2015)), barnetilleggMedIdent(fødselsdato = 15.mars(2009))),
+                barnetillegg = barnetilleggForBarnISøknaden(nonEmptyListOf(vedtaksperiode)),
+            )
+            val a = deltakelser.first.internDeltakelseId
+            val b = deltakelser.second.internDeltakelseId
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+            val innvilgelsesperioder = forlengelsesperioder(
+                tiltak = listOf(a to listOf(1.mars(2025) til 31.mars(2025)), b to listOf(1.mars(2025) til 31.mai(2025))),
+                antallDager = listOf((1.mars(2025) til 31.mars(2025)) to 8, (1.april(2025) til 31.mai(2025)) to 10),
+            )
+
+            // Barna med barnetillegg på siste dag i vedtaket gir ikke barnetillegget i vedtaket før 15. mars, så det videreføres uendret.
+            val (_, utledet, utledetJson) = oppdaterForlengelse(tac, sak.id, forlengelse.id, innvilgelsesperioder = innvilgelsesperioder)
+            JSONObject(utledetJson).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe true
+            utledet.barnetilleggsperioder() shouldBe listOf(
+                PeriodeMedVerdi(AntallBarn(2), 1.mars(2025) til 14.mars(2025)),
+                PeriodeMedVerdi(AntallBarn(1), 15.mars(2025) til 31.mai(2025)),
+            )
+
+            // Antall dager kan endres i delen som videreføres, men ikke barnetillegget.
+            oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = innvilgelsesperioder,
+                barnetillegg = antallBarn((1.mars(2025) til 31.mai(2025)) to 1),
+                forventet = feil(400),
+            ).third.skalHaFeilkode("forlengelse_må_videreføre_barnetillegget")
+            val (_, valgt) = oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = innvilgelsesperioder,
+                barnetillegg = antallBarn(
+                    (1.mars(2025) til 14.mars(2025)) to 2,
+                    (15.mars(2025) til 31.mars(2025)) to 1,
+                    (1.april(2025) til 31.mai(2025)) to 0,
+                ),
+            )
+            valgt.barnetilleggsperioder() shouldBe listOf(
+                PeriodeMedVerdi(AntallBarn(2), 1.mars(2025) til 14.mars(2025)),
+                PeriodeMedVerdi(AntallBarn(1), 15.mars(2025) til 31.mars(2025)),
+                PeriodeMedVerdi(AntallBarn.ZERO, 1.april(2025) til 31.mai(2025)),
+            )
+            valgt.tiltakOgAntallDager() shouldBe listOf(
+                Triple(1.mars(2025) til 31.mars(2025), setOf(a, b), 8),
+                Triple(1.april(2025) til 31.mai(2025), setOf(b), 10),
+            )
+        }
+    }
+
+    /**
+     * Søknaden for deltakelse B er avslått, og B er bare innvilget i vedtaket som forlenges, sammen med A.
+     * Søknaden for A har ett barn, og [barnetillegg] lager barnetillegget i søknadsbehandlingen og vedtaket fra den.
+     */
+    private suspend fun ApplicationTestBuilder.iverksettVedtakDerBErInnvilgetEtterAvslag(
+        tac: TestApplicationContext,
+        barnetillegg: (Søknad) -> Barnetillegg,
+    ): Triple<Sak, Rammevedtak, Pair<TiltaksdeltakerId, TiltaksdeltakerId>> {
+        val deltakelseA = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+        val deltakelseB = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+        val (sak, søknadA) = iverksettSøknadsbehandling(
+            tac = tac,
+            tiltaksdeltakelse = deltakelseA,
+            innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseA),
+            barnFraSøknad = listOf(barnetilleggMedIdent(fødselsdato = 1.januar(2015))),
+            barnetilleggForSøknad = barnetillegg,
+        )
+        iverksettSøknadsbehandling(
+            tac = tac,
+            sakId = sak.id,
+            fnr = sak.fnr,
+            resultat = SøknadsbehandlingsresultatType.AVSLAG,
+            tiltaksdeltakelse = deltakelseB,
+            innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode, deltakelseB),
+        )
+        val (_, vedtak) = iverksettRevurderingInnvilgelse(
+            tac = tac,
+            sakId = sak.id,
+            innvilgelsesperioder = innvilgelsesperioder(innvilgelsesperiode(vedtaksperiode, nonEmptyListOf(deltakelseA, deltakelseB))),
+            barnetilleggRevurdering = barnetillegg(søknadA),
+        )
+        return Triple(sak, vedtak, deltakelseA.internDeltakelseId to deltakelseB.internDeltakelseId)
+    }
+
+    @Test
+    fun `barnetillegget i eldre vedtak må vurderes av saksbehandler når tiltaksdeltakelsen som forlenges, ikke har en innvilget søknad`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, vedtak, deltakelser) = iverksettVedtakDerBErInnvilgetEtterAvslag(tac) { barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)) }
+            val (a, b) = deltakelser
+            tac.lagreBarnetilleggSomV1(vedtak.rammebehandling.id)
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            val (_, forlengetB, forlengetBJson) = oppdaterForlengelse(tac, sak.id, forlengelse.id, tilOgMed = 31.mai(2025), tiltaksdeltakerId = b)
+            JSONObject(forlengetBJson).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe true
+            forlengetB.barnetilleggsperioder() shouldBe listOf(PeriodeMedVerdi(AntallBarn(1), 1.april(2025) til 31.mai(2025)))
+
+            val (_, forlengetA, forlengetAJson) = oppdaterForlengelse(tac, sak.id, forlengelse.id, tilOgMed = 31.mai(2025), tiltaksdeltakerId = a)
+            JSONObject(forlengetAJson).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe false
+            forlengetA.barnetilleggsperioder() shouldBe listOf(PeriodeMedVerdi(AntallBarn(1), 1.april(2025) til 31.mai(2025)))
+        }
+    }
+
+    @Test
+    fun `barna i vedtaket videreføres når tiltaksdeltakelsen som forlenges, ikke har en innvilget søknad`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, vedtak, deltakelser) = iverksettVedtakDerBErInnvilgetEtterAvslag(tac, barnetilleggForBarnISøknaden(nonEmptyListOf(vedtaksperiode)))
+            val barnIVedtaket = vedtak.barnetillegg.shouldBeInstanceOf<BarnetilleggV2>().barn
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            val (_, oppdatert, json) = oppdaterForlengelse(tac, sak.id, forlengelse.id, tilOgMed = 31.mai(2025), tiltaksdeltakerId = deltakelser.second)
+
+            JSONObject(json).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe false
+            oppdatert.barnetillegg.shouldBeInstanceOf<BarnetilleggV2>().barn shouldBe barnIVedtaket
+            oppdatert.barnetilleggsperioder() shouldBe listOf(PeriodeMedVerdi(AntallBarn(1), 1.april(2025) til 31.mai(2025)))
+        }
+    }
+
+    @Test
     fun `ugyldige perioder, tiltaksdeltakelse eller barnetillegg avvises`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, vedtak) = iverksettVedtakSomKanForlenges(tac)
@@ -812,6 +1037,8 @@ class ForlengelseRouteTest {
                 innvilgelsesperioder = innvilgelsesperioder(1.mai(2025) til 31.mai(2025), vedtak.valgteTiltaksdeltakelser!!.verdier.single().single()),
             )
 
+            oppdaterForlengelse(tac, sak.id, underBehandling.id, tilOgMed = 31.mai(2025), forventet = feil(400))
+                .third.skalHaFeilkode("forlengelse_overlapper_andre_vedtak")
             sendRevurderingTilBeslutningForBehandlingId(tac, sak.id, underBehandling.id, forventet = feil(409))
                 .skalHaFeilkode("forlengelsesgrunnlaget_er_endret")
             iverksettForBehandlingId(
