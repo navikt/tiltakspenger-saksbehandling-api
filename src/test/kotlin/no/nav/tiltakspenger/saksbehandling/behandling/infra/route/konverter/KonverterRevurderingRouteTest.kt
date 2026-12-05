@@ -1,6 +1,5 @@
 package no.nav.tiltakspenger.saksbehandling.behandling.infra.route.konverter
 
-import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -19,7 +18,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Omgjøring
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.RevurderingsresultatType
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
-import no.nav.tiltakspenger.saksbehandling.infra.route.rammebehandlingJson
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
@@ -44,33 +42,19 @@ class KonverterRevurderingRouteTest {
     )
 
     @Test
-    fun `stans konverteres til innvilgelse, og resultatet nullstilles`() {
+    fun `stans kan ikke konverteres til innvilgelse, som er faset ut`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, _, _, stans) = iverksettSøknadsbehandlingOgStartRevurderingStans(tac)
-            oppdaterRevurderingStans(
-                tac = tac,
-                sakId = sak.id,
-                behandlingId = stans.id,
-                begrunnelseVilkårsvurdering = "begrunnelse",
-                fritekstTilVedtaksbrev = "fritekst",
-            )
 
-            val (_, revurdering, sakJson) = konverterRevurdering(
+            konverterRevurdering(
                 tac = tac,
                 sakId = sak.id,
                 behandlingId = stans.id,
                 revurderingType = "REVURDERING_INNVILGELSE",
-            )!!
+                forventet = ForventetRespons(400, contentType = "application/json; charset=UTF-8"),
+            ).shouldBeNull()
 
-            revurdering.resultat shouldBe Revurderingsresultat.Innvilgelse.empty
-            revurdering.utbetaling.shouldBeNull()
-            revurdering.status shouldBe Rammebehandlingsstatus.UNDER_BEHANDLING
-            revurdering.begrunnelseVilkårsvurdering?.verdi shouldBe "begrunnelse"
-            revurdering.fritekstTilVedtaksbrev?.verdi shouldBe "fritekst"
-
-            val behandlingJson = sakJson.rammebehandlingJson(stans.id)
-            behandlingJson["resultat"].asString() shouldBe "REVURDERING_INNVILGELSE"
-            behandlingJson["gyldigeKommandoer"].values().map { it.asString() } shouldContain "KonverterRevurdering"
+            tac.behandlingContext.rammebehandlingRepo.hent(stans.id).resultat shouldBe Revurderingsresultat.Stans.empty
         }
     }
 

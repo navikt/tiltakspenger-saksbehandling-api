@@ -18,8 +18,6 @@ data class KonverterRevurderingDTO(
     ): KonverterRevurderingKommando = when (revurderingType) {
         StartRevurderingTypeDTO.STANS -> KonverterRevurderingKommando.TilStans(sakId, behandlingId, saksbehandler, antallVisteAutomatiskOpprettedeGrunner)
 
-        StartRevurderingTypeDTO.REVURDERING_INNVILGELSE -> KonverterRevurderingKommando.TilInnvilgelse(sakId, behandlingId, saksbehandler, antallVisteAutomatiskOpprettedeGrunner)
-
         StartRevurderingTypeDTO.OMGJØRING -> KonverterRevurderingKommando.TilOmgjøring(sakId, behandlingId, saksbehandler, antallVisteAutomatiskOpprettedeGrunner)
 
         StartRevurderingTypeDTO.FORLENGELSE -> KonverterRevurderingKommando.TilForlengelse(

@@ -163,7 +163,7 @@ class OppdaterRevurderingInnvilgelseRouteTest {
                 sakId = sak.id,
                 kjedeId = sak.meldeperiodeKjeder.first().kjedeId,
             )!!
-            val (_, revurdering, _) = startRevurderingInnvilgelse(tac = tac, sakId = sak.id)!!
+            val (_, revurdering, _) = startRevurderingInnvilgelse(tac = tac, sakId = sak.id)
 
             tac.utbetalingFakeKlient.simulerFeil = KunneIkkeSimulere.UkjentFeil(
                 httpKlientUventetStatus(statusCode = 500, body = "simulering feilet"),

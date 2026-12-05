@@ -7,7 +7,9 @@ import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.RammebehandlingResultatTypeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.shouldBeRevurderingDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.shouldBeSøknadsbehandlingDTO
@@ -355,12 +357,11 @@ class IverksettKlagebehandlingRouteTest {
     }
 
     @Test
-    fun `iverksetter klagebehandling (opprettholdelse) og revurdering innvilgelse`() {
+    fun `iverksetter klagebehandling (opprettholdelse) og åpen revurdering innvilgelse`() {
         val clock = TikkendeKlokke(fixedClockAt(1.januar(2025)))
         withTestApplicationContextAndPostgres(clock = clock) { tac ->
-            val (sak, rammebehandling, klagebehandling, _) = opprettetRammebehandlingMedOpprettholdtKlage(
+            val (sak, omgjøring, klagebehandling, _) = opprettetRammebehandlingMedOpprettholdtKlage(
                 tac = tac,
-                behandlingstype = "REVURDERING_INNVILGELSE",
                 hendelseGenerering = { _, klagebehandling ->
                     GenerererKlageinstanshendelse.avsluttetJson(
                         eventId = UUID.randomUUID().toString(),
@@ -371,6 +372,9 @@ class IverksettKlagebehandlingRouteTest {
                     )
                 },
             )!!
+            // Revurdering til innvilgelse kan ikke lenger opprettes fra en klage, men de som allerede er åpne skal fortsatt kunne behandles.
+            val rammebehandling = (omgjøring as Revurdering).copy(resultat = Revurderingsresultat.Innvilgelse.empty)
+            tac.behandlingContext.rammebehandlingRepo.lagre(rammebehandling)
 
             klagebehandling.status shouldBe Klagebehandlingsstatus.OMGJØRING_ETTER_KLAGEINSTANS
             klagebehandling.resultat.shouldBeInstanceOf<Klagebehandlingsresultat.Opprettholdt>()

@@ -470,7 +470,7 @@ interface IverksettRevurderingBuilder {
             tac = tac,
             sakId = sakId,
             saksbehandler = saksbehandler,
-        )!!
+        )
 
         oppdaterRevurderingInnvilgelse(
             tac = tac,

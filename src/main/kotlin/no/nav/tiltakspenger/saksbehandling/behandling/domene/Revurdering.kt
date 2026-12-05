@@ -17,7 +17,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingssta
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengerRammevedtak
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Omgjøringsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat.Innvilgelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat.Stans
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Saksopplysninger
 import no.nav.tiltakspenger.saksbehandling.beregning.Utbetalingskontroll
@@ -368,31 +367,6 @@ data class Revurdering(
                     omgjørRammevedtak = OmgjørRammevedtak.create(omgjørRammevedtak),
                 ),
                 klagebehandling = null,
-                automatiskOpprettetGrunn = automatiskOpprettetGrunn,
-            )
-        }
-
-        fun opprettInnvilgelse(
-            sakId: SakId,
-            saksnummer: Saksnummer,
-            fnr: Fnr,
-            saksbehandler: Saksbehandler?,
-            saksopplysninger: Saksopplysninger,
-            opprettet: LocalDateTime,
-            klagebehandling: Klagebehandling?,
-            revurderingId: RammebehandlingId = RammebehandlingId.random(),
-            automatiskOpprettetGrunn: AutomatiskOpprettetRevurderingGrunn? = null,
-        ): Revurdering {
-            return opprett(
-                revurderingId = revurderingId,
-                sakId = sakId,
-                saksnummer = saksnummer,
-                fnr = fnr,
-                saksbehandler = saksbehandler,
-                saksopplysninger = saksopplysninger,
-                opprettet = opprettet,
-                resultat = Innvilgelse.empty,
-                klagebehandling = klagebehandling,
                 automatiskOpprettetGrunn = automatiskOpprettetGrunn,
             )
         }

@@ -514,7 +514,7 @@ class DelautomatiskStansServiceTest {
                 tiltaksdeltakelse = deltakelse,
                 nåtilstand = deltakelse.medPeriode(tilOgMed = 20.april(2025)).copy(deltakelseStatus = TiltakDeltakerstatus.Avbrutt),
             )
-            startRevurderingInnvilgelse(tac, sak.id).shouldNotBeNull()
+            startRevurderingInnvilgelse(tac, sak.id)
 
             tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)
 
@@ -536,7 +536,7 @@ class DelautomatiskStansServiceTest {
                 tiltaksdeltakelse = deltakelse,
                 nåtilstand = deltakelse.medPeriode(tilOgMed = 20.april(2025)).copy(deltakelseStatus = TiltakDeltakerstatus.Avbrutt),
             )
-            startRevurderingInnvilgelse(tac, sak.id).shouldNotBeNull()
+            startRevurderingInnvilgelse(tac, sak.id)
             tac.oppdaterTiltaksdeltakelse(sak.fnr, deltakelse.medPeriode(tilOgMed = 2.mai(2025)).copy(deltakelseStatus = TiltakDeltakerstatus.Avbrutt))
 
             tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurdering.id)

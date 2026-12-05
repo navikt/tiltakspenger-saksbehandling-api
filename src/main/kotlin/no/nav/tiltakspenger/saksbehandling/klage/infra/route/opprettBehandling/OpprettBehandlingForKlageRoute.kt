@@ -45,9 +45,9 @@ private data class OpprettBehandlingForKlageRequest(
     val vedtakIdSomSkalOmgjøres: String? = null,
     val kjedeId: String? = null,
 ) {
+    /** Revurdering til innvilgelse er faset ut og kan ikke lenger opprettes fra en klage; bruk omgjøring. */
     enum class Type {
         SØKNADSBEHANDLING_INNVILGELSE,
-        REVURDERING_INNVILGELSE,
         REVURDERING_OMGJØRING,
         MELDEKORTBEHANDLING,
     }
@@ -67,20 +67,12 @@ private data class OpprettBehandlingForKlageRequest(
                 correlationId = correlationId,
             )
 
-            Type.REVURDERING_INNVILGELSE, Type.REVURDERING_OMGJØRING,
-            -> OpprettRevurderingFraKlageKommando(
+            Type.REVURDERING_OMGJØRING -> OpprettRevurderingFraKlageKommando(
                 sakId = sakId,
                 saksbehandler = saksbehandler,
                 klagebehandlingId = klagebehandlingId,
-                type = when (type) {
-                    Type.REVURDERING_INNVILGELSE -> OpprettRevurderingFraKlageKommando.Type.INNVILGELSE
-                    Type.REVURDERING_OMGJØRING -> OpprettRevurderingFraKlageKommando.Type.OMGJØRING
-                },
                 correlationId = correlationId,
-                vedtakIdSomOmgjøres = when (type) {
-                    Type.REVURDERING_INNVILGELSE -> null
-                    Type.REVURDERING_OMGJØRING -> VedtakId.fromString(vedtakIdSomSkalOmgjøres!!)
-                },
+                vedtakIdSomOmgjøres = VedtakId.fromString(vedtakIdSomSkalOmgjøres!!),
             )
 
             Type.MELDEKORTBEHANDLING -> OpprettMeldekortbehandlingFraKlageKommando(

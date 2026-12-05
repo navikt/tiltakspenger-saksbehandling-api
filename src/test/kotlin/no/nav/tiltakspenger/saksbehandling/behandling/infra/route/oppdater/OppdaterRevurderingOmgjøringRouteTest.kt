@@ -442,7 +442,7 @@ class OppdaterRevurderingOmgjøringRouteTest {
             val (_, opprettetRevurdering, _) = startRevurderingInnvilgelse(
                 tac = tac,
                 sakId = sakId,
-            )!!
+            )
 
             val (_, behandlingMedHull) = oppdaterRevurderingInnvilgelse(
                 tac = tac,
@@ -511,7 +511,7 @@ class OppdaterRevurderingOmgjøringRouteTest {
             val (_, opprettetRevurdering, _) = startRevurderingInnvilgelse(
                 tac = tac,
                 sakId = sakId,
-            )!!
+            )
             oppdaterRevurderingInnvilgelse(
                 tac = tac,
                 sakId = sakId,

@@ -288,7 +288,7 @@ class TidslinjeFørOgEtterTest {
 
             // 5: Revurdering under behandling som overlapper alle vedtakene.
             val nyPeriode = 1.januar(2025) til 30.juni(2025)
-            val (_, startetRevurdering) = startRevurderingInnvilgelse(tac = tac, sakId = sakId).shouldNotBeNull()
+            val (_, startetRevurdering) = startRevurderingInnvilgelse(tac = tac, sakId = sakId)
             val (sakNå, revurdering) = oppdaterRevurderingInnvilgelse(
                 tac = tac,
                 sakId = sakId,

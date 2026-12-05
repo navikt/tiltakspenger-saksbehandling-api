@@ -37,8 +37,6 @@ suspend fun Sak.startRevurdering(
     val behandlingId = RammebehandlingId.random()
 
     val klagebehandling: Klagebehandling? = when (kommando) {
-        is StartRevurderingKommando.Innvilgelse -> kommando.klagebehandlingId
-
         is StartRevurderingKommando.Omgjøring -> kommando.klagebehandlingId
 
         is StartRevurderingKommando.Stans,
@@ -60,15 +58,6 @@ suspend fun Sak.startRevurdering(
             hentSaksopplysninger = hentSaksopplysninger,
             correlationId = kommando.correlationId,
             opprettet = nå,
-        )
-
-        is StartRevurderingKommando.Innvilgelse -> startRevurderingInnvilgelse(
-            revurderingId = behandlingId,
-            saksbehandler = kommando.saksbehandler,
-            hentSaksopplysninger = hentSaksopplysninger,
-            correlationId = kommando.correlationId,
-            opprettet = nå,
-            klagebehandling = klagebehandling,
         )
 
         is StartRevurderingKommando.Omgjøring -> startRevurderingOmgjøring(
@@ -178,30 +167,6 @@ private suspend fun Sak.hentSaksopplysningerForStans(
     false,
     id,
 )
-
-// TODO forlengelse jah: Konverter til forlengelse.
-private suspend fun Sak.startRevurderingInnvilgelse(
-    saksbehandler: Saksbehandler,
-    hentSaksopplysninger: HentSaksopplysninger,
-    correlationId: CorrelationId,
-    opprettet: LocalDateTime,
-    klagebehandling: Klagebehandling?,
-    revurderingId: RammebehandlingId = RammebehandlingId.random(),
-): Revurdering {
-    require(harFørstegangsvedtak) {
-        "Må ha en tidligere vedtatt innvilgelse for å kunne revurdere"
-    }
-    return Revurdering.opprettInnvilgelse(
-        revurderingId = revurderingId,
-        sakId = this.id,
-        saksnummer = this.saksnummer,
-        fnr = this.fnr,
-        saksbehandler = saksbehandler,
-        saksopplysninger = hentSaksopplysningerForInnvilgelse(hentSaksopplysninger, correlationId),
-        opprettet = opprettet,
-        klagebehandling = klagebehandling,
-    )
-}
 
 /**
  * Starter en forlengelse av [rammevedtakIdSomForlenges] fra dagen etter at vedtaket slutter.

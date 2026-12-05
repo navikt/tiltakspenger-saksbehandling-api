@@ -600,7 +600,7 @@ class IverksettRevurderingTest {
             taRammebehandlinger(tac, behandlinger = listOf(sak.id to revurderingA.id), saksbehandler = ObjectMother.beslutter())
 
             // Starter revurdering før første er iverksatt; den vil dermed være basert på en sak-tilstand som ikke inkluderer revurderingA sin omgjøring av søknadsbehandlingen.
-            val (_, revurderingB) = startRevurderingInnvilgelse(tac, sak.id)!!
+            val (_, revurderingB) = startRevurderingInnvilgelse(tac, sak.id)
             oppdaterRevurderingInnvilgelse(
                 tac = tac,
                 sakId = sak.id,

@@ -114,7 +114,7 @@ class OppdaterKlagebehandlingFormkravRouteTest {
         withTestApplicationContextAndPostgres(clock = clock) { tac ->
             val (sak, rammebehandlingMedKlagebehandling, _) = opprettetRevurderingForKlage(
                 tac = tac,
-                type = "REVURDERING_INNVILGELSE",
+                type = "REVURDERING_OMGJØRING",
             )!!
 
             val klagebehandling = rammebehandlingMedKlagebehandling.klagebehandling!!

@@ -478,7 +478,7 @@ class OppdatertTiltaksdeltakelseJobbAggregatTest {
     fun `behandling under behandling varsler kun ved relevante endringer etter at den sist ble endret`() {
         withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
             val (sak, deltakelse) = opprettInnvilgetSak(tac)
-            val (_, revurdering) = startRevurderingInnvilgelse(tac, sak.id).shouldNotBeNull()
+            val (_, revurdering) = startRevurderingInnvilgelse(tac, sak.id)
 
             hentTiltakshistorikk(tac, sak, revurdering.id).getBoolean("harEndringEtterSistEndret") shouldBe false
 

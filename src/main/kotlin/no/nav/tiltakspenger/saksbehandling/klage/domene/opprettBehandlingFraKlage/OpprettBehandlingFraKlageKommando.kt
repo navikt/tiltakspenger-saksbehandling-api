@@ -27,22 +27,9 @@ data class OpprettRevurderingFraKlageKommando(
     override val sakId: SakId,
     override val saksbehandler: Saksbehandler,
     override val klagebehandlingId: KlagebehandlingId,
-    val type: Type,
     override val correlationId: CorrelationId,
-    val vedtakIdSomOmgjøres: VedtakId?,
-) : OpprettBehandlingFraKlageKommando {
-
-    init {
-        if (type == Type.OMGJØRING && vedtakIdSomOmgjøres == null) {
-            throw IllegalArgumentException("vedtakIdSomOmgjøres må være satt for type Omgjøring")
-        }
-    }
-
-    enum class Type {
-        INNVILGELSE,
-        OMGJØRING,
-    }
-}
+    val vedtakIdSomOmgjøres: VedtakId,
+) : OpprettBehandlingFraKlageKommando
 
 data class OpprettMeldekortbehandlingFraKlageKommando(
     override val sakId: SakId,

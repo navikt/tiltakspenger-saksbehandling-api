@@ -34,6 +34,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterRe
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.oppdaterInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.oppdaterOmgjøring
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.oppdaterStans
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.opprettInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.RevurderingsresultatType
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Saksopplysninger
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.ta.taBehandling
@@ -552,7 +553,7 @@ interface BehandlingRevurderingMother : MotherOfAllMothers {
         return when (this) {
             RevurderingsresultatType.STANS -> StartRevurderingTypeDTO.STANS
 
-            RevurderingsresultatType.INNVILGELSE -> StartRevurderingTypeDTO.REVURDERING_INNVILGELSE
+            RevurderingsresultatType.INNVILGELSE -> throw IllegalArgumentException("Revurdering til innvilgelse er faset ut og kan ikke startes via ruten")
 
             RevurderingsresultatType.FORLENGELSE -> StartRevurderingTypeDTO.FORLENGELSE
 
