@@ -1,7 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.vedtak
 
 import no.nav.tiltakspenger.libs.common.VedtakId
-import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengerRammevedtak
 
 /*
@@ -42,7 +41,7 @@ fun Rammevedtaksliste.forlengelseAv(vedtakId: VedtakId): ForlengerRammevedtak? {
     if (vedtak.gjeldendeInnvilgetPerioder.lastOrNull()?.tilOgMed != sisteInnvilgedeDag) return null
 
     val forlengesFraOgMed = sisteInnvilgedeDag.plusDays(1)
-    if (tidslinje.overlapper(forlengesFraOgMed til forlengesFraOgMed)) return null
+    if (tidslinje.hentVerdiForDag(forlengesFraOgMed) != null) return null
 
     return ForlengerRammevedtak(rammevedtakId = vedtak.id, forlengesFraOgMed = forlengesFraOgMed)
 }
