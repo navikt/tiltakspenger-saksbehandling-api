@@ -215,17 +215,17 @@ data class Rammevedtaksliste(
      * Et annet vedtak kan ha blitt iverksatt i mellomtiden, for eksempel en stans, en omgjøring eller en annen forlengelse.
      */
     fun kanFortsattForlenges(forlenger: ForlengerRammevedtak): Boolean {
-        return forlengelseAv(hentRammevedtakForId(forlenger.rammevedtakId)) == forlenger
+        return forlengelseAv(forlenger.rammevedtakId) == forlenger
     }
 
     /**
      * Sann når [forlengelse] fortsatt kan sendes til beslutning eller iverksettes.
      * I tillegg til [kanFortsattForlenges] kan et annet vedtak ha blitt iverksatt for en senere del av forlengelsen etter at den ble lagret.
-     * Forlengelsen omgjør ingen vedtak, så den kan ikke overlappe andre vedtak.
+     * Forlengelsen kan bare omgjøre slutten av vedtaket den forlenger, så den må fortsatt omgjøre det samme som da den ble lagret.
      */
     fun kanFortsattForlenges(forlengelse: Revurderingsresultat.Forlengelse): Boolean {
         return kanFortsattForlenges(forlengelse.forlenger) &&
-            forlengelse.vedtaksperiode?.let { tidslinje.overlapper(it) } != true
+            forlengelse.vedtaksperiode?.let { finnVedtakSomOmgjøres(it) == forlengelse.omgjørRammevedtak } != false
     }
 
     fun finnRammevedtakForBehandling(id: RammebehandlingId): Rammevedtak? {

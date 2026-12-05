@@ -318,10 +318,11 @@ class SakFinnEndringerMotGjeldendeVedtakTest {
     }
 
     @Test
-    fun `forlengelse etter siste dag med rett gir innvilgelse`() {
-        sakMedInnvilgelse()
-            .vurder(deltakelse.medPeriode(tilOgMed = deltakelse.periode.tilOgMed!!.plusMonths(1)))
-            .automatiskRevurdering shouldBe AutomatiskRevurderingAvEndring.Innvilgelse
+    fun `forlengelse etter siste dag med rett gir forlengelse av vedtaket`() {
+        val sak = sakMedInnvilgelse()
+
+        sak.vurder(deltakelse.medPeriode(tilOgMed = deltakelse.periode.tilOgMed!!.plusMonths(1)))
+            .automatiskRevurdering shouldBe AutomatiskRevurderingAvEndring.Forlengelse(sak.rammevedtaksliste.verdi.single().id)
     }
 
     @Test
@@ -735,7 +736,7 @@ class SakFinnEndringerMotGjeldendeVedtakTest {
     }
 
     @Test
-    fun `forlengelse inn i perioden til en annen deltakelse gir ubestemt revurdering`() {
+    fun `forlengelse inn i eller forbi perioden til en annen deltakelse gir ubestemt revurdering`() {
         val sluttdato = deltakelse.periode.tilOgMed!!
         val annenDeltakelse = ObjectMother.tiltaksdeltakelse(fom = sluttdato.plusDays(1), tom = sluttdato.plusMonths(1))
         val sak = sakMedInnvilgelse().medInnvilgelse(
@@ -748,8 +749,9 @@ class SakFinnEndringerMotGjeldendeVedtakTest {
             Endret(Forlengelse(nySluttdato), AutomatiskRevurderingAvEndring.Ubestemt)
         sak.vurder(deltakelse.medPeriode(tilOgMed = nySluttdato).copy(deltakelseProsent = 60F)).automatiskRevurdering shouldBe
             AutomatiskRevurderingAvEndring.Ubestemt
+        // Vedtaket kan ikke forlenges, siden dagen etter er innvilget for den andre deltakelsen.
         sak.vurder(deltakelse.medPeriode(tilOgMed = sluttdato.plusMonths(2))).automatiskRevurdering shouldBe
-            AutomatiskRevurderingAvEndring.Innvilgelse
+            AutomatiskRevurderingAvEndring.Ubestemt
     }
 
     @Test
@@ -832,7 +834,7 @@ class SakFinnEndringerMotGjeldendeVedtakTest {
         val avkortetSluttdato = iDag.plusWeeks(1)
 
         sak.vurder(deltakelse.medPeriode(tilOgMed = forlengetSluttdato)) shouldBeEksakt
-            Endret(Forlengelse(forlengetSluttdato), AutomatiskRevurderingAvEndring.Innvilgelse)
+            Endret(Forlengelse(forlengetSluttdato), AutomatiskRevurderingAvEndring.Forlengelse(nyInnvilgelse.id))
         sak.vurder(deltakelse.medPeriode(tilOgMed = avkortetSluttdato)) shouldBeEksakt Endret(
             endring = Avkortet(avkortetSluttdato),
             automatiskRevurdering = AutomatiskRevurderingAvEndring.OmgjøringAvAvkortetSluttdato(nyInnvilgelse.id),

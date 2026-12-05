@@ -8,7 +8,6 @@ import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periodisering.IkkeTomPeriodisering
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.Barnetillegg
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.HjemmelForOpphør
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.HjemmelForStans
@@ -17,7 +16,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Prioritering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SkalJournalføreNotat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ValgtBarnetillegg
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import java.time.LocalDate
 
 sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
@@ -98,9 +96,10 @@ sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
         OppdaterBehandlingKommando.Innvilgelse
 
     /**
-     * Saksbehandler velger bare ny til og med-dato, hvilken tiltaksdeltakelse vedtaket forlenges for og antall dager per meldeperiode.
+     * Saksbehandler velger periodene for tiltaksdeltakelsene vedtaket forlenges for, og antall dager per meldeperiode, som ved en innvilgelse.
      * Resten utledes fra vedtaket som forlenges, se [no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.utledForlengelse].
      *
+     * @param innvilgelsesperioder Må starte dagen etter vedtaket som forlenges, og kan ikke ha hull.
      * @param barnetillegg Null betyr at barnetillegget utledes på nytt fra vedtaket som forlenges.
      */
     data class Forlengelse(
@@ -110,9 +109,7 @@ sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
         override val correlationId: CorrelationId,
         override val begrunnelseVilkårsvurdering: Begrunnelse?,
         override val fritekstTilVedtaksbrev: FritekstTilVedtaksbrev?,
-        val tilOgMed: LocalDate,
-        val tiltaksdeltakerId: TiltaksdeltakerId,
-        val antallDagerPerMeldeperiode: AntallDagerForMeldeperiode,
+        val innvilgelsesperioder: IkkeTomPeriodisering<InnvilgelsesperiodeKommando>,
         val barnetillegg: ValgtBarnetillegg?,
         override val skalSendeVedtaksbrev: Boolean,
         override val prioritering: Prioritering?,

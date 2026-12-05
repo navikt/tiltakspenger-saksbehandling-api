@@ -6,6 +6,7 @@ import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.libs.dato.april
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengerRammevedtak
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
+import no.nav.tiltakspenger.saksbehandling.omgjøring.OmgjørRammevedtak
 import org.junit.jupiter.api.Test
 
 class ForlengelseDbJsonTest {
@@ -26,6 +27,6 @@ class ForlengelseDbJsonTest {
 
     @Test
     fun `lagret json er den samme som domenet`() {
-        lagretJson.tilForlengelse(innvilgelsesperioder = null, barnetillegg = null) shouldBe forlengelse
+        lagretJson.tilForlengelse(innvilgelsesperioder = null, barnetillegg = null, omgjørRammevedtak = OmgjørRammevedtak.empty) shouldBe forlengelse
     }
 }

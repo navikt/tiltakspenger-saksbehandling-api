@@ -10,6 +10,7 @@ import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.toDTO
+import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.Barnetillegg
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Avslagsgrunnlag
@@ -18,7 +19,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.HjemmelForStans
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SkalJournalføreNotat
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.antallDagerIVedtaketSomForlenges
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.innvilgelsesperioderForForlengelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.tiltaksdeltakelsenSomForlenges
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.tilOppdaterBarnetilleggDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.InnvilgelsesperioderDTO
@@ -302,32 +303,45 @@ interface OppdaterRammebehandlingBuilder {
     }
 
     /**
+     * Forlenger enten én tiltaksdeltakelse til og med [tilOgMed], hver av [tiltaksdeltakelser] til og med sin egen dato, eller med [innvilgelsesperioder] valgt fritt.
+     *
      * @param tiltaksdeltakerId Null betyr tiltaksdeltakelsen på siste innvilgede dag i vedtaket som forlenges.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
-     * @param antallDagerPerMeldeperiode Null betyr antall dager på siste innvilgede dag i vedtaket som forlenges.
+     * @param antallDagerPerMeldeperiode Null betyr antall dager på siste innvilgede dag i vedtaket som forlenges, for hele forlengelsen.
+     * Brukes ikke sammen med [innvilgelsesperioder].
      */
     suspend fun ApplicationTestBuilder.oppdaterForlengelse(
         tac: TestApplicationContext,
         sakId: SakId,
         behandlingId: RammebehandlingId,
-        tilOgMed: LocalDate,
+        tilOgMed: LocalDate? = null,
         tiltaksdeltakerId: TiltaksdeltakerId? = null,
+        tiltaksdeltakelser: List<Pair<TiltaksdeltakerId, LocalDate>>? = null,
+        innvilgelsesperioder: InnvilgelsesperioderDTO? = null,
         barnetillegg: Barnetillegg? = null,
-        antallDagerPerMeldeperiode: AntallDagerForMeldeperiode? = null,
+        antallDagerPerMeldeperiode: List<PeriodeMedVerdi<AntallDagerForMeldeperiode>>? = null,
         begrunnelseVilkårsvurdering: String? = null,
         fritekstTilVedtaksbrev: String? = null,
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
     ): Triple<Sak, Rammebehandling, String> {
+        require(listOfNotNull(tilOgMed, tiltaksdeltakelser, innvilgelsesperioder).size == 1) {
+            "Angi enten tilOgMed, tiltaksdeltakelser eller innvilgelsesperioder"
+        }
+        val sak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
+        val perioder = innvilgelsesperioder ?: sak.innvilgelsesperioderForForlengelse(
+            behandlingId = behandlingId,
+            tiltaksdeltakelser = tiltaksdeltakelser ?: listOf((tiltaksdeltakerId ?: sak.tiltaksdeltakelsenSomForlenges(behandlingId)) to tilOgMed!!),
+            antallDagerPerMeldeperiode = antallDagerPerMeldeperiode,
+        )
+
         @Language("JSON")
         val body = """
             {
               "resultat": "FORLENGELSE",
               "begrunnelseVilkårsvurdering": ${begrunnelseVilkårsvurdering?.medQuotes()},
               "fritekstTilVedtaksbrev": ${fritekstTilVedtaksbrev?.medQuotes()},
-              "tilOgMed": "$tilOgMed",
-              "internDeltakelseId": "${tiltaksdeltakerId ?: tac.sakContext.sakRepo.hentForSakId(sakId)!!.tiltaksdeltakelsenSomForlenges(behandlingId)}",
-              "antallDagerPerMeldeperiode": ${(antallDagerPerMeldeperiode ?: tac.sakContext.sakRepo.hentForSakId(sakId)!!.antallDagerIVedtaketSomForlenges(behandlingId)).value},
+              "innvilgelsesperioder": ${serialize(perioder)},
               "barnetillegg": ${barnetillegg?.let { serialize(it.tilOppdaterBarnetilleggDTO()) }},
               "skalSendeVedtaksbrev": true,
               "skalJournalføreNotat": ${serialize(SkalJournalføreNotat.INGEN.tilDTO())}

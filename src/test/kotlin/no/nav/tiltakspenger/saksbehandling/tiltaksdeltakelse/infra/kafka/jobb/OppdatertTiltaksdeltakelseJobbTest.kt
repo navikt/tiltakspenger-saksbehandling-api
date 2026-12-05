@@ -164,7 +164,7 @@ class OppdatertTiltaksdeltakelseJobbTest {
 
             oppdatertSak.rammebehandlinger shouldHaveSize 2
             val revurdering = oppdatertSak.rammebehandlinger.last().shouldBeInstanceOf<Revurdering>()
-            revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Innvilgelse>()
+            revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
             revurdering.automatiskOpprettetGrunn.shouldNotBeNull().endring shouldBe
                 TiltaksdeltakerEndring.Forlengelse(5.juni(2025))
         }
@@ -319,7 +319,7 @@ class OppdatertTiltaksdeltakelseJobbTest {
 
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
-    fun `forlenget deltakelse - oppretter innvilgelse-revurdering`(endretDeltakelsesmengde: Boolean) {
+    fun `forlenget deltakelse - oppretter forlengelse`(endretDeltakelsesmengde: Boolean) {
         withTestApplicationContextAndPostgres { tac ->
             val fnr = Fnr.random()
             val tiltaksdeltakelse = tiltaksdeltakelse(
@@ -345,7 +345,7 @@ class OppdatertTiltaksdeltakelseJobbTest {
             oppdatertSak.rammebehandlinger shouldHaveSize 2
 
             val revurdering = oppdatertSak.rammebehandlinger.last().shouldBeInstanceOf<Revurdering>()
-            revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Innvilgelse>()
+            revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
             revurdering.status shouldBe Rammebehandlingsstatus.UNDER_AUTOMATISK_BEHANDLING
             revurdering.saksbehandler shouldBe AUTOMATISK_SAKSBEHANDLER_ID
             val grunn = revurdering.automatiskOpprettetGrunn.shouldNotBeNull()
@@ -974,7 +974,8 @@ class OppdatertTiltaksdeltakelseJobbTest {
             val revurdering = oppdatert.rammebehandlinger.last().shouldBeInstanceOf<Revurdering>()
             revurdering.automatiskOpprettetGrunn.shouldNotBeNull().endring shouldBe forventetEndring
             when (endringstype) {
-                EndringEtterNyInnvilgelse.FORLENGELSE -> revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Innvilgelse>()
+                EndringEtterNyInnvilgelse.FORLENGELSE -> revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
+                    .forlenger.rammevedtakId shouldBe nyInnvilgelse.id
 
                 EndringEtterNyInnvilgelse.AVBRUTT_I_BORTFALLSPERIODEN -> revurdering.resultat.shouldBeInstanceOf<Revurderingsresultat.Stans>()
 

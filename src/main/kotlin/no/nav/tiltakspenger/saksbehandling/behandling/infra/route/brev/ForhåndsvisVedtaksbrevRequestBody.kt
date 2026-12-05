@@ -8,7 +8,6 @@ import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev.Companion.toFritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.HjemmelForOpphørDTO
@@ -26,7 +25,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.Fo
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevForSøknadsbehandlingAvslagKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevForSøknadsbehandlingInnvilgelseKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevKommando
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import java.time.LocalDate
 
 /**
@@ -194,13 +192,12 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
     }
 
     /**
+     * @param innvilgelsesperioder Må starte dagen etter vedtaket som forlenges, og kan ikke ha hull.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
      */
     data class Forlengelse(
         val fritekst: String?,
-        val tilOgMed: LocalDate,
-        val internDeltakelseId: String,
-        val antallDagerPerMeldeperiode: Int,
+        val innvilgelsesperioder: InnvilgelsesperioderDTO,
         val barnetillegg: OppdaterBarnetilleggDTO?,
     ) : ForhåndsvisVedtaksbrevRequestBody {
         override fun toDomain(
@@ -215,9 +212,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
                 correlationId = correlationId,
                 saksbehandler = saksbehandler,
                 fritekstTilVedtaksbrev = fritekst?.toFritekstTilVedtaksbrev(),
-                tilOgMed = tilOgMed,
-                tiltaksdeltakerId = TiltaksdeltakerId.fromString(internDeltakelseId),
-                antallDagerPerMeldeperiode = AntallDagerForMeldeperiode(antallDagerPerMeldeperiode),
+                innvilgelsesperioder = innvilgelsesperioder.tilKommando(),
                 barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
             )
         }

@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.left
 import arrow.core.nonEmptyListOf
 import arrow.core.right
@@ -25,54 +26,62 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import java.time.LocalDate
 
 /**
- * Utleder barnetillegget i forlengelsen [innvilgelsesperiode] fra det gjeldende barnetillegget på [sisteInnvilgedeDag].
+ * Utleder barnetillegget i forlengelsen [innvilgelsesperiode] fra det gjeldende barnetillegget i vedtaket som forlenges.
  *
- * Er det gjeldende barnetillegget [BarnetilleggV2], videreføres barna som har barnetillegg på [sisteInnvilgedeDag], for hele forlengelsen.
- * Barnetillegget avkortes automatisk for barn som fyller 16 år i forlengelsen, og barn som allerede har fylt 16 år, tas ikke med.
+ * Er det gjeldende barnetillegget [BarnetilleggV2], videreføres barna som har barnetillegg i delen av vedtaket som videreføres, for hele forlengelsen.
+ * Delen som videreføres, er fra og med første dag i forlengelsen til og med [sisteInnvilgedeDag], eller bare [sisteInnvilgedeDag] når forlengelsen starter dagen etter vedtaket.
+ * Barnetillegget avkortes automatisk for barn som fyller 16 år, likt som i vedtaket, og barn som allerede har fylt 16 år, tas ikke med.
  * Barn saksbehandler har lagt til selv, videreføres også, siden vi vet hvilke barn som er innvilget.
  * Blir et barn i søknaden født i forlengelsen uten å være valgt, overlates forlengelsen til saksbehandler, siden et nytt barn må vurderes.
  *
  * Er det [BarnetilleggV1], vet vi bare antallet, og det utledes fra søknaden som før, se [utledAntallBarn].
- * Uten barnetillegg på [sisteInnvilgedeDag] får heller ikke forlengelsen barnetillegg.
+ * Uten barnetillegg på [sisteInnvilgedeDag] får da heller ikke forlengelsen barnetillegg.
  *
  * Begrunnelsen lages med [lagBegrunnelseBarnetillegg].
  */
 fun Sak.utledBarnetilleggForForlengelse(
-    tiltaksdeltakerId: TiltaksdeltakerId,
+    tiltaksdeltakerIder: NonEmptyList<TiltaksdeltakerId>,
     sisteInnvilgedeDag: LocalDate,
     innvilgelsesperiode: Periode,
 ): Either<ManueltBehandlesGrunn, Barnetillegg> {
-    val antallBarnIVedtaket = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(sisteInnvilgedeDag) ?: AntallBarn.ZERO
-    if (antallBarnIVedtaket == AntallBarn.ZERO) {
-        return BarnetilleggV2.utenBarnetillegg().right()
-    }
-
     val gjeldendeBarnetillegg = rammevedtaksliste.innvilgetTidslinje.hentVerdiForDag(sisteInnvilgedeDag)?.barnetillegg
     if (gjeldendeBarnetillegg is BarnetilleggV2) {
-        val søknaden = søknadenSomErInnvilget(tiltaksdeltakerId)
+        val videreførtFraVedtaket = minOf(innvilgelsesperiode.fraOgMed, sisteInnvilgedeDag) til sisteInnvilgedeDag
+        val barnMedBarnetillegg = gjeldendeBarnetillegg.barn.filter { barn ->
+            gjeldendeBarnetillegg.perioderMedBarnetillegg(barn, nonEmptyListOf(videreførtFraVedtaket)).isNotEmpty()
+        }
+        if (barnMedBarnetillegg.isEmpty()) {
+            return BarnetilleggV2.utenBarnetillegg().right()
+        }
+
+        val søknaden = søknadenSomErInnvilget(tiltaksdeltakerIder)
         val ikkeValgteBarnFraSøknaden = søknaden?.barnetillegg.orEmpty()
             .filter { barn -> gjeldendeBarnetillegg.barn.none { it.erSammeBarn(barn.tilBarnMedBarnetillegg(søknaden!!.id)) } }
         if (ikkeValgteBarnFraSøknaden.harBarnSomFårRettI(innvilgelsesperiode)) {
             return ManueltBehandlesGrunn.FORLENGELSE_KAN_IKKE_UTLEDE_BARNETILLEGG.left()
         }
 
-        val barn = gjeldendeBarnetillegg.barn
-            .filter { barn ->
-                gjeldendeBarnetillegg.perioderMedBarnetillegg(barn, nonEmptyListOf(sisteInnvilgedeDag til sisteInnvilgedeDag)).isNotEmpty()
-            }
-            .filter { it.periodeMedRett.overlapperMed(innvilgelsesperiode) }
-            .map { it.copy(perioder = null) }
-        val barnetillegg = BarnetilleggV2(barn = barn, begrunnelse = null)
+        val barnetillegg = BarnetilleggV2(
+            barn = barnMedBarnetillegg
+                .filter { it.periodeMedRett.overlapperMed(innvilgelsesperiode) }
+                .map { it.copy(perioder = null) },
+            begrunnelse = null,
+        )
         return barnetillegg.copy(
             begrunnelse = lagBegrunnelseBarnetillegg(
-                antallBarnIVedtaket = antallBarnIVedtaket,
+                antallBarnIVedtaket = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(videreførtFraVedtaket.fraOgMed) ?: AntallBarn.ZERO,
                 antallBarn = barnetillegg.periodisering(nonEmptyListOf(innvilgelsesperiode)) as SammenhengendePeriodisering,
             ),
         ).right()
     }
 
+    val antallBarnIVedtaket = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(sisteInnvilgedeDag) ?: AntallBarn.ZERO
+    if (antallBarnIVedtaket == AntallBarn.ZERO) {
+        return BarnetilleggV2.utenBarnetillegg().right()
+    }
+
     return utledAntallBarn(
-        tiltaksdeltakerId = tiltaksdeltakerId,
+        tiltaksdeltakerIder = tiltaksdeltakerIder,
         sisteInnvilgedeDag = sisteInnvilgedeDag,
         antallBarnIVedtaket = antallBarnIVedtaket,
         innvilgelsesperiode = innvilgelsesperiode,
@@ -90,7 +99,7 @@ fun Sak.utledBarnetilleggForForlengelse(
  * Hadde det gjeldende vedtaket ikke barnetillegg på [sisteInnvilgedeDag] ([antallBarnIVedtaket] er 0), får heller ikke forlengelsen barnetillegg.
  * Nye barn krever en ny søknad, så det er ikke noe å vurdere.
  *
- * Ellers periodiseres barnetillegget ut fra barna i søknaden som ligger til grunn for innvilgelsen av [tiltaksdeltakerId], se [periodiserAntallBarn].
+ * Ellers periodiseres barnetillegget ut fra barna i søknaden som ligger til grunn for innvilgelsen av [tiltaksdeltakerIder], se [søknadenSomErInnvilget] og [periodiserAntallBarn].
  * Slik faller barnetillegget bort for barn som fyller 16 år i forlengelsen, på samme måte som når saksbehandler forhåndsutfyller fra søknaden.
  * Søknaden må gi like mange barn som det gjeldende vedtaket på [sisteInnvilgedeDag], slik at vi vet at det er de samme barna som er innvilget.
  * Har saksbehandler for eksempel innvilget barnetillegg for et barn utenfor EØS, eller lagt til et barn, overlates forlengelsen til saksbehandler.
@@ -98,7 +107,7 @@ fun Sak.utledBarnetilleggForForlengelse(
  * Det gjelder også når et annet barn fyller 16 år samtidig, slik at antallet barn ikke øker.
  */
 fun Sak.utledAntallBarn(
-    tiltaksdeltakerId: TiltaksdeltakerId,
+    tiltaksdeltakerIder: NonEmptyList<TiltaksdeltakerId>,
     sisteInnvilgedeDag: LocalDate,
     antallBarnIVedtaket: AntallBarn,
     innvilgelsesperiode: Periode,
@@ -107,7 +116,7 @@ fun Sak.utledAntallBarn(
         return SammenhengendePeriodisering(AntallBarn.ZERO, innvilgelsesperiode).right()
     }
 
-    val barnFraSøknaden = søknadenSomErInnvilget(tiltaksdeltakerId)?.barnetillegg
+    val barnFraSøknaden = søknadenSomErInnvilget(tiltaksdeltakerIder)?.barnetillegg
         ?: return ManueltBehandlesGrunn.FORLENGELSE_KAN_IKKE_UTLEDE_BARNETILLEGG.left()
 
     val antallBarnFraSøknadenISisteInnvilgedeDag = barnFraSøknaden
@@ -125,10 +134,13 @@ fun Sak.utledAntallBarn(
     return barnFraSøknaden.periodiserAntallBarn(innvilgelsesperiode).right()
 }
 
-/** Søknaden fra den siste innvilgede søknadsbehandlingen av [tiltaksdeltakerId], eller null om den ikke finnes. */
-private fun Sak.søknadenSomErInnvilget(tiltaksdeltakerId: TiltaksdeltakerId): Søknad? = rammevedtaksliste
+/**
+ * Søknaden fra den siste innvilgede søknadsbehandlingen av en av [tiltaksdeltakerIder], eller null om den ikke finnes.
+ * Barna i søknaden gjelder søkeren og ikke tiltaket, så den siste søknaden er den mest oppdaterte når flere tiltaksdeltakelser forlenges.
+ */
+private fun Sak.søknadenSomErInnvilget(tiltaksdeltakerIder: NonEmptyList<TiltaksdeltakerId>): Søknad? = rammevedtaksliste
     .filter { it.rammebehandling is Søknadsbehandling && it.rammebehandlingsresultat is Søknadsbehandlingsresultat.Innvilgelse }
-    .filter { vedtak -> vedtak.valgteTiltaksdeltakelser!!.verdier.flatten().any { it.internDeltakelseId == tiltaksdeltakerId } }
+    .filter { vedtak -> vedtak.valgteTiltaksdeltakelser!!.verdier.flatten().any { it.internDeltakelseId in tiltaksdeltakerIder } }
     .maxByOrNull { it.opprettet }
     ?.let { (it.rammebehandling as Søknadsbehandling).søknad }
 

@@ -1,6 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.vedtak
 
-import no.nav.tiltakspenger.libs.periode.til
+import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ForlengerRammevedtak
 
 /*
@@ -28,18 +28,20 @@ fun Rammevedtak.kanOpphøres(): Boolean = gjeldendeInnvilgetPerioder.isNotEmpty(
 fun Rammevedtak.kanOmgjøres(): Boolean = erGjeldende
 
 /**
- * Forlengelsen av [vedtak] slik den kan startes nå, eller null når vedtaket ikke kan forlenges.
+ * Forlengelsen av vedtaket med [vedtakId] slik den kan startes nå, eller null når vedtaket ikke kan forlenges.
+ * Kaster hvis vedtaket ikke finnes i lista.
  * Et vedtak kan forlenges når det fortsatt er innvilget helt frem til slutten av vedtaksperioden, og dagen etter ikke dekkes av et annet vedtak.
  * Avslag, stans og opphør kan derfor ikke forlenges.
  * Det kan heller ikke vedtak der slutten er stanset, opphørt eller omgjort av et senere vedtak.
  */
-fun Rammevedtaksliste.forlengelseAv(vedtak: Rammevedtak): ForlengerRammevedtak? {
+fun Rammevedtaksliste.forlengelseAv(vedtakId: VedtakId): ForlengerRammevedtak? {
+    val vedtak = hentRammevedtakForId(vedtakId)
     val sisteInnvilgedeDag = vedtak.innvilgelsesperioder?.tilOgMed ?: return null
     if (vedtak.periode.tilOgMed != sisteInnvilgedeDag) return null
     if (vedtak.gjeldendeInnvilgetPerioder.lastOrNull()?.tilOgMed != sisteInnvilgedeDag) return null
 
     val forlengesFraOgMed = sisteInnvilgedeDag.plusDays(1)
-    if (tidslinje.overlapper(forlengesFraOgMed til forlengesFraOgMed)) return null
+    if (tidslinje.hentVerdiForDag(forlengesFraOgMed) != null) return null
 
     return ForlengerRammevedtak(rammevedtakId = vedtak.id, forlengesFraOgMed = forlengesFraOgMed)
 }

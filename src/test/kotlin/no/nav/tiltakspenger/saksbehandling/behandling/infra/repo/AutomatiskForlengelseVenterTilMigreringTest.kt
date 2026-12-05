@@ -50,7 +50,7 @@ class AutomatiskForlengelseVenterTilMigreringTest {
             tac.behandlingContext.oppdatertTiltaksdeltakelseJobb.håndterUbehandledeEndringer()
             val forlengelse = tac.sakContext.sakRepo.hentForSakId(sak.id)!!.rammebehandlinger.last()
                 .shouldBeInstanceOf<Revurdering>()
-            forlengelse.resultat.shouldBeInstanceOf<Revurderingsresultat.Innvilgelse>()
+            forlengelse.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
             settRammebehandlingPåVent(tac, sak.id, forlengelse.id).shouldNotBeNull()
             // Søknadsbehandlinger under automatisk behandling settes fortsatt på vent og skal ikke røres av migreringen.
             val venterTil = 2.mai(2025).atTime(6, 0)

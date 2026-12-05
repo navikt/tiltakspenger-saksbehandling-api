@@ -46,7 +46,12 @@ sealed interface AutomatiskRevurderingAvEndring {
      */
     data object StansEllerOpphør : AutomatiskRevurderingAvEndring
 
-    data object Innvilgelse : AutomatiskRevurderingAvEndring
+    /**
+     * Sluttdatoen er forlenget, og [vedtakIdSomForlenges] kan forlenges, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv].
+     * Forlengelsen opprettes under automatisk behandling, og verdiene for å fylle den ut utledes når den behandles.
+     * Se [no.nav.tiltakspenger.saksbehandling.behandling.service.delautomatiskbehandling.DelautomatiskForlengelseService].
+     */
+    data class Forlengelse(val vedtakIdSomForlenges: VedtakId) : AutomatiskRevurderingAvEndring
 
     /**
      * Omgjøringen opprettes klar til behandling for en saksbehandler, uten valgt resultat.

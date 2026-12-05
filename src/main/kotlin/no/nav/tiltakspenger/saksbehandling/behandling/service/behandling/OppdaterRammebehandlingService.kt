@@ -112,9 +112,7 @@ class OppdaterRammebehandlingService(
         val utledetForlengelse = (kommando as? OppdaterRevurderingKommando.Forlengelse)?.let {
             sak.utledForlengelse(
                 revurdering = behandling as Revurdering,
-                tilOgMed = it.tilOgMed,
-                tiltaksdeltakerId = it.tiltaksdeltakerId,
-                antallDagerPerMeldeperiode = it.antallDagerPerMeldeperiode,
+                innvilgelsesperioder = it.innvilgelsesperioder,
                 barnetillegg = it.barnetillegg,
             ).getOrElse { feil -> return feil.left() }
         }

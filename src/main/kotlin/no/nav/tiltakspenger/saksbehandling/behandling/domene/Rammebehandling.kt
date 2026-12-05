@@ -162,13 +162,14 @@ sealed interface Rammebehandling : AttesterbarBehandling {
                                 automatiskOpprettetGrunn != null &&
                                 (
                                     resultat is Revurderingsresultat.Stans ||
+                                        resultat is Revurderingsresultat.Forlengelse ||
                                         resultat is Revurderingsresultat.Innvilgelse ||
                                         resultat is Omgjøringsresultat.OmgjøringIkkeValgt ||
                                         resultat is Omgjøringsresultat.OmgjøringInnvilgelse
                                     )
                             ),
                 ) {
-                    "Kun søknadsbehandlinger og automatisk opprettede revurderinger til stans, innvilgelse eller omgjøring til innvilgelse kan være under automatisk behandling. sakId: $sakId, saksnummer: $saksnummer, rammebehandlingId: $id, klagebehandlingId: ${klagebehandling?.id}"
+                    "Kun søknadsbehandlinger og automatisk opprettede revurderinger til stans, forlengelse, innvilgelse eller omgjøring til innvilgelse kan være under automatisk behandling. sakId: $sakId, saksnummer: $saksnummer, rammebehandlingId: $id, klagebehandlingId: ${klagebehandling?.id}"
                 }
                 require(klagebehandling == null) {
                     "Klagebehandling kan ikke være knyttet til en behandling som er under automatisk behandling. sakId: $sakId, saksnummer: $saksnummer, rammebehandlingId: $id, klagebehandlingId: ${klagebehandling?.id}"

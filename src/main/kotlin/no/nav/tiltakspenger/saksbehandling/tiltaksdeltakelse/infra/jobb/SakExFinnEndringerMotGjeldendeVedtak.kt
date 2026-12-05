@@ -18,6 +18,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.VurdertT
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.VurdertTiltaksdeltakerEndring.EndretMedÅpenUbestemtRevurdering
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.VurdertTiltaksdeltakerEndring.IngenEndring
 import no.nav.tiltakspenger.saksbehandling.vedtak.Rammevedtak
+import no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv
 import java.time.Clock
 import java.time.LocalDate
 
@@ -353,8 +354,9 @@ private fun andreEndringer(
  * Er ny sluttdato innvilget i et tidligere vedtak enn de avkortede dagene, omgjøres både det og de senere vedtakene, se [finnOmgjøringsperiodeVedAvkortetSluttdato].
  * Omgjøringen behandles automatisk etter at den er opprettet, se [no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskOmgjøring.utledAutomatiskOmgjøringAvSluttdato].
  * Kan den ikke behandles automatisk, vurderes en passert sluttdato som et avbrudd, og ellers en vanlig omgjøring som for endret sluttdato.
- * - Forlengelse gir innvilgelse dersom ny sluttdato er etter siste dag med rett på saken.
+ * - Forlengelse gir en forlengelse av vedtaket som innvilger deltakelsens siste innvilgede dag, dersom ny sluttdato er etter siste dag med rett på saken og vedtaket kan forlenges.
  * Ellers gir den en ubestemt revurdering, også når deltakelsesmengden er endret samtidig.
+ * Vedtaket kan for eksempel ikke forlenges når det er stanset eller opphørt, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv].
  * Forlengelsen behandles automatisk etter at den er opprettet, se [no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskForlengelse.utledAutomatiskForlengelse].
  * - Endret startdato, sluttdato eller deltakelsesmengde gir omgjøring.
  * Det gjelder også et avbrudd med endret startdato eller deltakelsesmengde, og da berøres også vedtakene som innvilger dagene fra avbruddet.
@@ -386,8 +388,10 @@ private fun Sak.vurderAutomatiskRevurdering(
 
         is TiltaksdeltakerEndring.Forlengelse -> {
             val sisteDagSomGirRett = sisteDagSomGirRett
-            if (sisteDagSomGirRett == null || endring.nySluttdato.isAfter(sisteDagSomGirRett)) {
-                AutomatiskRevurderingAvEndring.Innvilgelse
+            val vedtakSomForlenges = gjeldendeInnvilgelse.vedtakVedSlutt
+            val sluttdatoErEtterRetten = sisteDagSomGirRett == null || endring.nySluttdato.isAfter(sisteDagSomGirRett)
+            if (sluttdatoErEtterRetten && rammevedtaksliste.forlengelseAv(vedtakSomForlenges.id) != null) {
+                AutomatiskRevurderingAvEndring.Forlengelse(vedtakSomForlenges.id)
             } else {
                 AutomatiskRevurderingAvEndring.Ubestemt
             }

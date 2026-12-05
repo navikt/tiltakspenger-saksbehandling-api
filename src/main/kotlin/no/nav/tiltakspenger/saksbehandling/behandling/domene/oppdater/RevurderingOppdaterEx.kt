@@ -49,7 +49,7 @@ fun Revurdering.oppdaterInnvilgelse(
 }
 
 /**
- * Oppdaterer en forlengelse med verdiene som er utledet fra ny til og med-dato.
+ * Oppdaterer en forlengelse med verdiene som er utledet fra periodene saksbehandler har valgt.
  * Forutsetningene håndheves av [kanOppdatere], og feilene derfra returneres som venstre-verdi.
  */
 fun Revurdering.oppdaterForlengelse(
@@ -73,6 +73,7 @@ fun Revurdering.oppdaterForlengelse(
             barnetillegg = utledetForlengelse.barnetillegg,
             harEndretBarnetillegg = kommando.barnetillegg != null || utledetForlengelse.kanIkkeUtledeBarnetillegg,
             kanIkkeUtledeBarnetillegg = utledetForlengelse.kanIkkeUtledeBarnetillegg,
+            omgjørRammevedtak = utledetForlengelse.omgjørRammevedtak,
         ),
         utbetaling = utbetaling,
         skalSendeVedtaksbrev = kommando.skalSendeVedtaksbrev,

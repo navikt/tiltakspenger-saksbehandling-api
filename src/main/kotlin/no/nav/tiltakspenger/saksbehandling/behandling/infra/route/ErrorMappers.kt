@@ -87,9 +87,34 @@ fun KanIkkeOppdatereBehandling.tilStatusOgErrorJson(): Pair<HttpStatusCode, Erro
         "vedtaket_kan_ikke_lenger_forlenges",
     )
 
-    is KanIkkeForlenge.TilOgMedMåVæreEtterVedtaket -> HttpStatusCode.BadRequest to ErrorJson(
-        "Til og med-datoen må være etter ${this.sisteInnvilgedeDag}, som er siste innvilgede dag i vedtaket som forlenges",
-        "forlengelse_til_og_med_må_være_etter_vedtaket",
+    is KanIkkeForlenge.MåStarte -> HttpStatusCode.BadRequest to ErrorJson(
+        "Forlengelsen må starte ${this.fraOgMed}, som er den første dagen som forlenges",
+        "forlengelse_må_starte_første_dag_som_forlenges",
+    )
+
+    is KanIkkeForlenge.MåForlengesSammenhengendeFra -> HttpStatusCode.BadRequest to ErrorJson(
+        "Tiltaksdeltakelsen ${this.tiltaksdeltakerId} må forlenges sammenhengende fra ${this.forlengesFraOgMed}, som er dagen etter at den sist var innvilget i vedtaket",
+        "tiltaksdeltakelsen_må_forlenges_sammenhengende",
+    )
+
+    is KanIkkeForlenge.MåVidereføreVedtaket -> HttpStatusCode.BadRequest to ErrorJson(
+        "Forlengelsen må videreføre innvilgelsen av tiltaksdeltakelsen ${this.tiltaksdeltakerId} i ${this.periode} fra vedtaket som forlenges",
+        "forlengelse_må_videreføre_vedtaket",
+    )
+
+    is KanIkkeForlenge.MåVidereføreBarnetillegget -> HttpStatusCode.BadRequest to ErrorJson(
+        "Forlengelsen må videreføre barnetillegget i ${this.periode} fra vedtaket som forlenges",
+        "forlengelse_må_videreføre_barnetillegget",
+    )
+
+    is KanIkkeForlenge.KanIkkeHaHull -> HttpStatusCode.BadRequest to ErrorJson(
+        "Forlengelsen ${this.forlengelsesperiode} kan ikke ha hull",
+        "forlengelse_kan_ikke_ha_hull",
+    )
+
+    KanIkkeForlenge.KanIkkeHaReversertOpphør -> HttpStatusCode.BadRequest to ErrorJson(
+        "En forlengelse kan ikke ha reversert opphør",
+        "forlengelse_kan_ikke_ha_reversert_opphør",
     )
 
     is KanIkkeForlenge.OverlapperAndreVedtak -> HttpStatusCode.BadRequest to ErrorJson(
@@ -103,7 +128,7 @@ fun KanIkkeOppdatereBehandling.tilStatusOgErrorJson(): Pair<HttpStatusCode, Erro
     )
 
     is KanIkkeForlenge.TiltaksdeltakelsenDekkerIkkeForlengelsen -> HttpStatusCode.BadRequest to ErrorJson(
-        "Tiltaksdeltakelsen dekker ikke hele forlengelsen ${this.forlengelsesperiode}",
+        "Tiltaksdeltakelsen dekker ikke hele perioden ${this.periode} den forlenges for",
         "tiltaksdeltakelsen_dekker_ikke_forlengelsen",
     )
 

@@ -294,7 +294,12 @@ class OppdatertTiltaksdeltakelseJobb(
         val forberedtRevurdering = when (revurderingSomSkalOpprettes) {
             AutomatiskRevurderingAvEndring.StansEllerOpphør -> delautomatiskStansService.opprettStansEllerOpphør(sak, automatiskOpprettetGrunn, correlationId)
 
-            AutomatiskRevurderingAvEndring.Innvilgelse -> delautomatiskForlengelseService.opprett(sak, automatiskOpprettetGrunn, correlationId)
+            is AutomatiskRevurderingAvEndring.Forlengelse -> delautomatiskForlengelseService.opprett(
+                sak = sak,
+                automatiskOpprettetGrunn = automatiskOpprettetGrunn,
+                vedtakIdSomForlenges = revurderingSomSkalOpprettes.vedtakIdSomForlenges,
+                correlationId = correlationId,
+            )
 
             is AutomatiskRevurderingAvEndring.OmgjøringAvAvkortetSluttdato -> delautomatiskOmgjøringService.opprett(
                 sak = sak,

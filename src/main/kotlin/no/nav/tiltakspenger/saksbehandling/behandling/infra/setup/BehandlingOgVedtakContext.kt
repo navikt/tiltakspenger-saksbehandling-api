@@ -86,8 +86,6 @@ open class BehandlingOgVedtakContext(
     tiltaksdeltakerRepo: TiltaksdeltakerRepo,
     tiltakshistorikkRepo: TiltakshistorikkRepo,
     sakRepo: SakRepo,
-    /** Sperrer forlengelse i prod inntil videre. */
-    erProd: Boolean,
 ) {
     open val rammevedtakRepo: RammevedtakRepo by lazy { RammevedtakPostgresRepo(sessionFactory as PostgresSessionFactory) }
     open val rammebehandlingRepo: RammebehandlingRepo by lazy {
@@ -228,7 +226,6 @@ open class BehandlingOgVedtakContext(
             clock = clock,
             statistikkService = statistikkService,
             sessionFactory = sessionFactory,
-            forlengelseErPåslått = !erProd,
         )
     }
 
@@ -325,7 +322,6 @@ open class BehandlingOgVedtakContext(
             sakService = sakService,
             rammebehandlingRepo = rammebehandlingRepo,
             clock = clock,
-            forlengelseErPåslått = !erProd,
         )
     }
 

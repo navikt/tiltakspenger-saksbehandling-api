@@ -218,6 +218,7 @@ fun Row.toBehandling(session: Session): Rammebehandling {
                 RevurderingsresultatType.FORLENGELSE -> string("forlengelse").tilForlengelse(
                     innvilgelsesperioder = innvilgelsesperioder,
                     barnetillegg = stringOrNull("barnetillegg")?.toBarnetillegg(),
+                    omgjørRammevedtak = omgjørRammevedtak,
                 )
 
                 RevurderingsresultatType.UBESTEMT -> Revurderingsresultat.Ubestemt

@@ -46,9 +46,4 @@ sealed interface KanIkkeKonvertereRevurdering : Loggbar {
     data class VedtaketKanIkkeForlenges(val vedtakId: VedtakId) : KanIkkeKonvertereRevurdering {
         override val loggkontekst = Loggkontekst(melding = "Vedtaket $vedtakId finnes ikke på saken eller kan ikke forlenges")
     }
-
-    /** Forlengelse er foreløpig sperret i prod. */
-    data object ForlengelseErIkkePåslått : KanIkkeKonvertereRevurdering {
-        override val loggkontekst = Loggkontekst(melding = "Forlengelse er ikke påslått i dette miljøet")
-    }
 }

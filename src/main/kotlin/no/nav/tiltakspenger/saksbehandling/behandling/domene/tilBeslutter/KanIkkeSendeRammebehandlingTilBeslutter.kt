@@ -30,7 +30,7 @@ sealed interface KanIkkeSendeRammebehandlingTilBeslutter {
     /** Et annet vedtak har omgjort de samme periodene etter at omgjøringen sist ble oppdatert. */
     data class OmgjøringsgrunnlagetErEndret(val endring: OmgjøringsgrunnlagEndret) : KanIkkeSendeRammebehandlingTilBeslutter
 
-    /** Et annet vedtak er iverksatt etter at forlengelsen ble opprettet, slik at vedtaket ikke lenger kan forlenges fra samme dag, eller vedtaket overlapper forlengelsen. */
+    /** Et annet vedtak er iverksatt etter at forlengelsen ble opprettet, slik at vedtaket ikke lenger kan forlenges fra samme dag, eller forlengelsen omgjør noe annet enn da den ble lagret. */
     data object ForlengelsesgrunnlagetErEndret : KanIkkeSendeRammebehandlingTilBeslutter
 
     /** Notatet som journalføres er begrunnelsen for vilkårsvurderingen, så den kan ikke være tom når saksbehandler har valgt å journalføre. */

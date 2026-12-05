@@ -79,7 +79,7 @@ class SendRammebehandlingTilBeslutningService(
 
             val resultat = behandling.resultat
             if (resultat is Revurderingsresultat.Forlengelse && !sak.rammevedtaksliste.kanFortsattForlenges(resultat)) {
-                logger.warn { "Kan ikke sende forlengelsen til beslutning, vedtaket kan ikke lenger forlenges fra ${resultat.forlenger.forlengesFraOgMed}, eller et annet vedtak overlapper ${resultat.vedtaksperiode} - ${behandling.loggkontekst(kommando.correlationId)}" }
+                logger.warn { "Kan ikke sende forlengelsen til beslutning, vedtaket kan ikke lenger forlenges fra ${resultat.forlenger.forlengesFraOgMed}, eller ${resultat.vedtaksperiode} omgjør ikke lenger det samme som ${resultat.omgjørRammevedtak.rammevedtakIDer} - ${behandling.loggkontekst(kommando.correlationId)}" }
                 return KanIkkeSendeRammebehandlingTilBeslutter.ForlengelsesgrunnlagetErEndret.left()
             }
         }

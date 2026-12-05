@@ -249,8 +249,9 @@ data class Revurdering(
         }
 
         /**
-         * En forlengelse (revurdering til innvilgelse) som opprettes av systemet og behandles av den automatiske saksbehandleren.
+         * En forlengelse av [forlenger] som opprettes av systemet og behandles av den automatiske saksbehandleren.
          * Behandlingen er [UNDER_AUTOMATISK_BEHANDLING] og tildelt [AUTOMATISK_SAKSBEHANDLER_ID] til den enten sendes til beslutning eller overlates til en saksbehandler.
+         * Tidligere ble automatiske forlengelser opprettet som revurderinger til innvilgelse, og de som fortsatt er åpne, behandles på samme måte.
          */
         fun opprettAutomatiskForlengelse(
             sakId: SakId,
@@ -259,6 +260,7 @@ data class Revurdering(
             fnr: Fnr,
             saksopplysninger: Saksopplysninger,
             opprettet: LocalDateTime,
+            forlenger: ForlengerRammevedtak,
             automatiskOpprettetGrunn: AutomatiskOpprettetRevurderingGrunn,
         ): Revurdering {
             return opprett(
@@ -270,7 +272,7 @@ data class Revurdering(
                 saksbehandler = AUTOMATISK_SAKSBEHANDLER_ID,
                 saksopplysninger = saksopplysninger,
                 opprettet = opprettet,
-                resultat = Innvilgelse.empty,
+                resultat = Revurderingsresultat.Forlengelse.opprett(forlenger),
                 klagebehandling = null,
                 automatiskOpprettetGrunn = automatiskOpprettetGrunn,
             )
