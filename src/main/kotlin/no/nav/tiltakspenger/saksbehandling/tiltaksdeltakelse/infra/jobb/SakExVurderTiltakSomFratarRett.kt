@@ -56,6 +56,13 @@ fun Sak.vurderTiltakSomFratarRett(
 }
 
 /**
+ * Om en deltakelse i et tiltak som fratar rett, som vi ikke har lagret fra før, kan påvirke saken og derfor skal lagres og vurderes av jobben.
+ * Det gjelder når saken har en åpen behandling, eller en innvilgelse som kan overlappe med [periode].
+ */
+fun Sak.kanPåvirkesAvNyDeltakelseSomFratarRett(periode: LukketEllerÅpenPeriode?): Boolean =
+    rammebehandlinger.harÅpenBehandling || harInnvilgelseSomKanOverlappeMed(periode)
+
+/**
  * Om [periode] overlapper, eller kan overlappe, med en gjeldende innvilgelse på saken.
  * En ukjent dato kan gi overlapp, og regnes derfor som overlapp, se [Overlapp.Kanskje].
  * Er perioden ukjent, kan den overlappe med alle innvilgelser.

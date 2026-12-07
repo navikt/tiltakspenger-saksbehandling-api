@@ -19,22 +19,20 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseKilde
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseRepo
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.OppdatertTiltaksdeltakelseJobb
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.harInnvilgelseSomKanOverlappeMed
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.vurderTiltakSomFratarRett
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.kanPåvirkesAvNyDeltakelseSomFratarRett
 import org.apache.kafka.common.serialization.StringDeserializer
 import java.time.Clock
 
 private val logger = KotlinLogging.logger { }
 
 /**
- * Leser avtalemeldinger fra Team Tiltak og setter en markør på deltakeren, som plukkes opp av [OppdatertTiltaksdeltakelseJobb].
+ * Leser avtalemeldinger fra Team Tiltak og setter en markør på deltakeren, som plukkes opp av [no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.OppdatertTiltaksdeltakelseJobb].
  * Hendelser for deltakelser det er søkt tiltakspenger for lagres alltid.
  *
  * Deltakelser i tiltak som fratar retten til tiltakspenger (lønnstilskudd) har vi i utgangspunktet ikke lagret, siden det ikke kan søkes om tiltakspenger for dem.
  * En slik deltakelse lagres dersom brukeren har en sak, avtalen gjennomføres, og saken enten har en åpen behandling eller en innvilgelse som kan overlappe med deltakelsen.
  * Da får deltakelsen en intern id, slik at senere hendelser for den alltid lagres.
- * Jobben vurderer deltakelsen mot saken, se [vurderTiltakSomFratarRett].
+ * Jobben vurderer deltakelsen mot saken, se [no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.vurderTiltakSomFratarRett].
  */
 class TiltaksdeltakerTeamTiltakConsumer(
     private val tiltaksdeltakerRepo: TiltaksdeltakerRepo,
@@ -169,7 +167,7 @@ class TiltaksdeltakerTeamTiltakConsumer(
             } else {
                 lukketEllerÅpenPeriode(startDato, sluttDato)
             }
-            return sak.id.takeIf { sak.rammebehandlinger.harÅpenBehandling || sak.harInnvilgelseSomKanOverlappeMed(periode) }
+            return sak.id.takeIf { sak.kanPåvirkesAvNyDeltakelseSomFratarRett(periode) }
         }
     }
 }
