@@ -37,7 +37,6 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KunneIkkeSimulere
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simulering
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.SimuleringMedMetadata
 import java.time.Clock
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -207,19 +206,13 @@ data class MeldekortUnderBehandling(
             throw IllegalStateException("Status må være UNDER_BEHANDLING. Kan ikke oppdatere meldekortbehandling når behandlingen har status ${this.status}. Utøvende saksbehandler: $saksbehandler.")
         }
 
-        if (!erKlarTilUtfylling(clock)) {
+        if (!perioder.erKlarTilUtfylling(clock)) {
             // John har avklart med Sølvi og Taulant at vi bør ha en begrensning på at vi kan fylle ut et meldekort hvis dagens dato er innenfor meldekortperioden eller senere.
             // Dette kan endres på ved behov.
             return TilgangEllerTilstandsfeil.MeldekortperiodenKanIkkeVæreFremITid.left()
         }
 
         return Unit.right()
-    }
-
-    /** En behandling uten meldeperioder har ingen dager å fylle ut, og regnes som klar. */
-    fun erKlarTilUtfylling(clock: Clock): Boolean {
-        val fraOgMed = fraOgMed ?: return true
-        return !LocalDate.now(clock).isBefore(fraOgMed)
     }
 
     override fun oppdaterSimulering(simulering: Simulering?): Meldekortbehandling {

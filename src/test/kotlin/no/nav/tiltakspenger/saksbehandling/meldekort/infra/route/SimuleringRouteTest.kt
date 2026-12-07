@@ -1,11 +1,18 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route
 
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.dato.april
 import no.nav.tiltakspenger.libs.dato.mai
+import no.nav.tiltakspenger.libs.httpklient.infra.kall.HttpMethod
+import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
+import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.saksbehandler
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgSendMeldekortbehandlingTilBeslutning
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettMeldekortbehandlingForSakId
 import no.nav.tiltakspenger.saksbehandling.utbetaling.simulertBeregningForEnesteMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.verifiserSimuleringsoppsummering
 import no.nav.tiltakspenger.saksbehandling.utbetaling.verifiserSimulerteBeløp
@@ -21,6 +28,35 @@ import org.junit.jupiter.api.Test
  * Vi asserter på JSON-en, ikke på domeneobjektene, slik at et brudd i kontrakten mot frontend også fanges.
  */
 class SimuleringRouteTest {
+
+    @Test
+    fun `oppdatering av simulering på en behandling uten meldeperioder gir ingen simulering`() {
+        runTest {
+            withTestApplicationContext { tac ->
+                val saksbehandler = saksbehandler()
+                val (sak) = this.iverksettSøknadsbehandling(tac = tac)
+                val (_, meldekortbehandling) = this.opprettMeldekortbehandlingForSakId(
+                    tac = tac,
+                    sakId = sak.id,
+                    kjedeIder = emptyList(),
+                    saksbehandler = saksbehandler,
+                )!!
+                val jwt = tac.lagToken()
+                tac.leggTilBruker(jwt, saksbehandler)
+
+                this.defaultRequestWithAssertions(
+                    HttpMethod.POST,
+                    "/sak/${sak.id}/behandling/${meldekortbehandling.id}/oppdaterSimulering",
+                    jwt = jwt,
+                    forventet = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
+                )
+
+                val lagret = tac.meldekortContext.meldekortbehandlingRepo.hent(meldekortbehandling.id)!!
+                lagret.meldeperioder.erTom shouldBe true
+                lagret.simulering.shouldBeNull()
+            }
+        }
+    }
 
     /**
      * Førstegangsutbetaling: ingenting er utbetalt fra før, så alt er ny utbetaling og etterbetaling.

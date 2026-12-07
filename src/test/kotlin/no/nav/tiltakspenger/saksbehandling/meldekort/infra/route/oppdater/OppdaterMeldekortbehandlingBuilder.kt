@@ -242,7 +242,7 @@ interface OppdaterMeldekortbehandlingBuilder {
     /**
      * Bygger standard [OppdatertMeldeperiodeDTO]-er for hele meldekortbehandlingen.
      */
-    private fun defaultMeldeperioderBasertPåMeldekort(
+    fun defaultMeldeperioderBasertPåMeldekort(
         tac: TestApplicationContext,
         sakId: SakId,
         meldekortId: MeldekortId,

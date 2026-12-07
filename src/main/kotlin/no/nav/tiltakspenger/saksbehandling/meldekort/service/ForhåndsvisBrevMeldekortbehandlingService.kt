@@ -45,12 +45,12 @@ class ForhåndsvisBrevMeldekortbehandlingService(
 
         val sak = sakService.hentForSakId(meldekortbehandling.sakId)
 
+        val sisteMeldeperioder = meldeperioder.map { sak.meldeperiodeKjeder.hentSisteMeldeperiodeForKjede(it.kjedeId) }
+
         val beregning = sak.beregnMeldekort(
             meldekortIdSomBeregnes = meldekortbehandling.id,
-            meldeperioderSomBeregnes = meldeperioder.map {
-                it.tilUtfyltMeldeperiode(
-                    sak.meldeperiodeKjeder.hentSisteMeldeperiodeForKjede(it.kjedeId),
-                )
+            meldeperioderSomBeregnes = meldeperioder.zip(sisteMeldeperioder) { meldeperiode, sisteMeldeperiode ->
+                meldeperiode.tilUtfyltMeldeperiode(sisteMeldeperiode)
             },
             beregningstidspunkt = nå(clock),
         )
@@ -78,7 +78,8 @@ class ForhåndsvisBrevMeldekortbehandlingService(
                 tilOgMed = it.maxOf { it.tilOgMed },
             )
         }
-        val tiltaksdeltakelser = meldekortbehandling.rammevedtakIder.let {
+        // Tiltakene hentes fra meldeperiodene i forhåndsvisningen, som kan avvike fra de lagrede på behandlingen.
+        val tiltaksdeltakelser = sisteMeldeperioder.toList().flatMap { it.rammevedtak.verdier }.distinct().let {
             sak.hentNyesteTiltaksdeltakelserForRammevedtakIder(it)
         }
 

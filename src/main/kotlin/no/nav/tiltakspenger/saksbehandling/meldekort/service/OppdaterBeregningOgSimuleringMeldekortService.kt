@@ -45,12 +45,16 @@ class OppdaterBeregningOgSimuleringMeldekortService(
             "Kan kun oppdatere simulering på en behandling dersom saksbehandler som ber om det er den samme som er satt på behandlingen"
         }
 
+        // En behandling uten meldeperioder har ingen beregning, og dermed ingenting å simulere.
+        val beregning = meldekortbehandling.beregning ?: return (sak to meldekortbehandling).right()
+
         val simuleringMedMetadata: SimuleringMedMetadata = simulerService.simulerMeldekort(
             behandling = meldekortbehandling,
             forrigeUtbetaling = sak.utbetalinger.lastOrNull(),
             meldeperiodeKjeder = sak.meldeperiodeKjeder,
             brukersNavkontor = { meldekortbehandling.navkontor },
             kanSendeInnHelgForMeldekort = sak.kanSendeInnHelgForMeldekort,
+            beregning = beregning,
         ).getOrElse { return it.left() }
 
         val oppdatertMeldekortbehandling = meldekortbehandling.oppdaterSimulering(simuleringMedMetadata.simulering)

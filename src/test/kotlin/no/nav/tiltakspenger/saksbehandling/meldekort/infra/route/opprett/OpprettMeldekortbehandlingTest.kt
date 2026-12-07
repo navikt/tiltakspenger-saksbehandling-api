@@ -308,7 +308,6 @@ class OpprettMeldekortbehandlingTest {
             json.get("meldeperioder").size() shouldBe 0
             opprettet.meldeperioder.erTom shouldBe true
             opprettet.periode shouldBe null
-            opprettet.erKlarTilUtfylling(tac.clock) shouldBe true
 
             val (_, lagret) = oppdaterMeldekortbehandling(
                 tac = tac,

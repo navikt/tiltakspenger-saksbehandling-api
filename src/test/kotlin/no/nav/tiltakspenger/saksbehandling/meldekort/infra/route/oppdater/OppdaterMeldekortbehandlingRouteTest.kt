@@ -32,11 +32,13 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgels
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.tiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.objectmothers.tilOppdatertMeldeperiodeDTO
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.avbrytMeldekortbehandling
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.defaultMeldeperioderBasertPåMeldekort
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.hentSakForSaksnummer
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettRevurderingStans
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgOppdaterMeldekortbehandling
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgOpprettMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgRevurderingInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterMeldekortbehandling
@@ -140,6 +142,40 @@ class OppdaterMeldekortbehandlingRouteTest {
                     it harKode "meldekortperioden_kan_ikke_være_frem_i_tid"
                 },
             )
+        }
+    }
+
+    /**
+     * Sjekken gjelder meldeperiodene som sendes inn, ikke de som er lagret på behandlingen fra før.
+     */
+    @Test
+    fun `meldeperioder frem i tid kan fjernes, men ikke legges til igjen`() {
+        val clock = TikkendeKlokke(fixedClockAt(1.januar(2025)))
+        withTestApplicationContext(clock = clock) { tac ->
+            val (sak, _, _, meldekortbehandling) = this.iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(
+                tac = tac,
+                vedtaksperiode = 1.januar(2030) til 31.januar(2030),
+            )!!
+            val meldeperioderFremITid = defaultMeldeperioderBasertPåMeldekort(tac, sak.id, meldekortbehandling.id)
+
+            val (_, tom, _) = oppdaterMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = meldekortbehandling.id,
+                meldeperioder = emptyList(),
+            )!!
+            tom.meldeperioder.erTom shouldBe true
+
+            oppdaterMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = meldekortbehandling.id,
+                meldeperioder = meldeperioderFremITid,
+                forventet = ForventetRespons(400, contentType = "application/json; charset=UTF-8"),
+                medJsonBody = {
+                    it harKode "meldekortperioden_kan_ikke_være_frem_i_tid"
+                },
+            ).shouldBeNull()
         }
     }
 

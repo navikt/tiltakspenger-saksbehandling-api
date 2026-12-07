@@ -9,6 +9,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.UtfyltMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.MeldeperiodeKjeder
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.tilUtfyltMeldeperiode
+import java.time.Clock
 import java.time.LocalDate
 
 /**
@@ -51,6 +52,12 @@ data class Meldeperiodebehandlinger(
     val tilOgMed: LocalDate? = totalPeriode?.tilOgMed
 
     val kjedeIder: Set<MeldeperiodeKjedeId> = this.map { it.kjedeId }.toSet()
+
+    /** Uten meldeperioder er det ingen dager å fylle ut, og perioden regnes som klar. */
+    fun erKlarTilUtfylling(clock: Clock): Boolean {
+        val fraOgMed = fraOgMed ?: return true
+        return !LocalDate.now(clock).isBefore(fraOgMed)
+    }
 
     val rammevedtakIder: List<VedtakId> by lazy {
         this.flatMap { it.meldeperiode.rammevedtak.verdier }.distinct()
