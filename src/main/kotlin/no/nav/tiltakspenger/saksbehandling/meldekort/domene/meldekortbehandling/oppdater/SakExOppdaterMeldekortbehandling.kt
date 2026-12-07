@@ -44,18 +44,9 @@ suspend fun Sak.oppdaterMeldekort(
     }
 
     // En behandling uten meldeperioder har ingenting å beregne.
-    val beregning = meldeperioder.toNonEmptyListOrNull()?.let {
-        this.beregnMeldekort(
-            meldekortIdSomBeregnes = meldekortbehandling.id,
-            meldeperioderSomBeregnes = it,
-            beregningstidspunkt = nå(clock),
-        )
-    }
-
-    return meldekortbehandling.oppdater(
-        kommando = kommando,
-        oppdatertePerioder = Meldeperiodebehandlinger(
-            meldeperioder = meldeperioder.map { utfylt ->
+    val oppdatertePerioder = meldeperioder.toNonEmptyListOrNull()?.let { utfylteMeldeperioder ->
+        Meldeperiodebehandlinger(
+            meldeperioder = utfylteMeldeperioder.map { utfylt ->
                 val kjedeId = utfylt.meldeperiode.kjedeId
                 val tidligereBehandlingerForKjede = this.meldekortbehandlinger
                     .hentIkkeAvbrutteBehandlingerForKjede(kjedeId)
@@ -72,8 +63,17 @@ suspend fun Sak.oppdaterMeldekort(
                     meldekortbehandlingId = meldekortbehandling.id,
                 )
             },
-            beregning = beregning,
-        ),
+            beregning = this.beregnMeldekort(
+                meldekortIdSomBeregnes = meldekortbehandling.id,
+                meldeperioderSomBeregnes = utfylteMeldeperioder,
+                beregningstidspunkt = nå(clock),
+            ),
+        )
+    }
+
+    return meldekortbehandling.oppdater(
+        kommando = kommando,
+        oppdatertePerioder = oppdatertePerioder,
         simuler = simuler,
         clock = clock,
     ).map { (meldekortbehandling, simulering) ->

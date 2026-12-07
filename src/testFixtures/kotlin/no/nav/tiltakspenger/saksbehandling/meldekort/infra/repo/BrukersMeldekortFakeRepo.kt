@@ -83,7 +83,7 @@ class BrukersMeldekortFakeRepo(private val meldeperiodeFakeRepo: MeldeperiodeFak
         meldekortbehandling: Meldekortbehandling,
         sessionContext: SessionContext?,
     ) {
-        meldekortbehandling.meldeperioder.brukersMeldekort.forEach {
+        meldekortbehandling.meldeperioder?.brukersMeldekort.orEmpty().forEach {
             data.get()[it.id] = data.get()[it.id]!!.markerSomBehandlet(meldekortbehandling.id)
         }
     }

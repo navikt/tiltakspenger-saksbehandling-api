@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
-import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
@@ -121,7 +120,7 @@ class OppdaterBeregningOgSimuleringMeldekortService(
 
         val beregning = this.beregnMeldekort(
             meldekortIdSomBeregnes = behandling.id,
-            meldeperioderSomBeregnes = requireNotNull(behandling.meldeperioder.meldeperioder.map { it.dager }.toNonEmptyListOrNull()) {
+            meldeperioderSomBeregnes = requireNotNull(behandling.meldeperioder?.meldeperioder?.map { it.dager }) {
                 "Kan ikke kontrollberegne meldekortbehandling uten meldeperioder - sakId: ${behandling.sakId}, id: ${behandling.id}"
             },
             beregningstidspunkt = nå(clock),

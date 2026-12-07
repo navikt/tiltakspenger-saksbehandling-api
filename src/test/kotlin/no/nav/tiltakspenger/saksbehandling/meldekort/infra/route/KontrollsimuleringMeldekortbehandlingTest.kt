@@ -301,7 +301,7 @@ class KontrollsimuleringMeldekortbehandlingTest {
 
     /** Alle ukedagene som gir rett fylles ut som sykedager, slik at arbeidsgiverperioden telles opp. */
     private fun sykedager(behandling: MeldekortUnderBehandling): OppdatertMeldeperiodeDTO {
-        val meldeperiodebehandling = behandling.meldeperioder.single()
+        val meldeperiodebehandling = behandling.meldeperioder!!.single()
         return OppdatertMeldeperiodeDTO(
             kjedeId = meldeperiodebehandling.kjedeId.verdi,
             dager = meldeperiodebehandling.dager.map { dag ->

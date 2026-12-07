@@ -366,7 +366,7 @@ class OpprettBehandlingFraKlageRouteTest {
 
             meldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
             meldekortbehandling.harKorrigering shouldBe true
-            meldekortbehandling.meldeperioder.single().type shouldBe MeldeperiodebehandlingType.KORRIGERING
+            meldekortbehandling.meldeperioder!!.single().type shouldBe MeldeperiodebehandlingType.KORRIGERING
             meldekortbehandling.sakId shouldBe sak.id
             meldekortbehandling.klagebehandling?.id shouldBe klagebehandling.id
             meldekortbehandling.saksbehandler shouldBe klagebehandling.saksbehandler

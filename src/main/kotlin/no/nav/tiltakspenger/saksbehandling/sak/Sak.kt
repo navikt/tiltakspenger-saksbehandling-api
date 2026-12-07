@@ -167,7 +167,7 @@ data class Sak(
     }
 
     fun harSisteMeldeperiodeVersjoner(meldekortbehandlingId: MeldekortId): Boolean {
-        return hentMeldekortbehandling(meldekortbehandlingId)!!.meldeperioder.all {
+        return hentMeldekortbehandling(meldekortbehandlingId)!!.meldeperioder.orEmpty().all {
             erSisteVersjonAvMeldeperiode(it.meldeperiode)
         }
     }
@@ -255,7 +255,7 @@ data class Sak(
     }
 
     private fun List<BrukersMeldekort>.oppdaterMed(behandling: Meldekortbehandling): List<BrukersMeldekort> {
-        val behandlingensMeldekort = behandling.meldeperioder.brukersMeldekort.associateBy { it.id }
+        val behandlingensMeldekort = behandling.meldeperioder?.brukersMeldekort.orEmpty().associateBy { it.id }
         return this.map { behandlingensMeldekort[it.id] ?: it }
     }
 

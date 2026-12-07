@@ -1,5 +1,10 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling
 
+import arrow.core.NonEmptyList
+import arrow.core.NonEmptySet
+import arrow.core.nonEmptyListOf
+import arrow.core.toNonEmptyListOrThrow
+import arrow.core.toNonEmptySetOrThrow
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
@@ -13,18 +18,18 @@ import java.time.Clock
 import java.time.LocalDate
 
 /**
- * Meldeperiodene som behandles i en meldekortbehandling.
- * Listen kan være tom mens behandlingen er under behandling, men må ha minst én meldeperiode før den sendes til beslutter.
+ * Meldeperiodene som behandles i en meldekortbehandling, alltid minst én.
+ * En behandling uten meldeperioder har ingen [Meldeperiodebehandlinger], se [Meldekortbehandling.meldeperioder].
  */
 data class Meldeperiodebehandlinger(
-    val meldeperioder: List<Meldeperiodebehandling>,
+    val meldeperioder: NonEmptyList<Meldeperiodebehandling>,
     val beregning: Beregning?,
 ) : List<Meldeperiodebehandling> by meldeperioder {
 
     constructor(
         meldeperiode: Meldeperiodebehandling,
         beregning: Beregning?,
-    ) : this(listOf(meldeperiode), beregning)
+    ) : this(nonEmptyListOf(meldeperiode), beregning)
 
     constructor(
         meldeperiode: UtfyltMeldeperiode,
@@ -33,7 +38,7 @@ data class Meldeperiodebehandlinger(
         type: MeldeperiodebehandlingType,
         meldekortbehandlingId: MeldekortId,
     ) : this(
-        listOf(
+        nonEmptyListOf(
             Meldeperiodebehandling(
                 dager = meldeperiode,
                 brukersMeldekort = brukersMeldekort,
@@ -44,23 +49,19 @@ data class Meldeperiodebehandlinger(
         beregning,
     )
 
-    val erTom: Boolean get() = meldeperioder.isEmpty()
+    val fraOgMed: LocalDate = this.first().fraOgMed
+    val tilOgMed: LocalDate = this.last().tilOgMed
 
-    /** Null dersom behandlingen ikke har noen meldeperioder. */
-    val totalPeriode: Periode? = if (erTom) null else Periode(this.first().fraOgMed, this.last().tilOgMed)
-    val fraOgMed: LocalDate? = totalPeriode?.fraOgMed
-    val tilOgMed: LocalDate? = totalPeriode?.tilOgMed
+    val totalPeriode: Periode = Periode(fraOgMed, tilOgMed)
 
-    val kjedeIder: Set<MeldeperiodeKjedeId> = this.map { it.kjedeId }.toSet()
-
-    /** Uten meldeperioder er det ingen dager å fylle ut, og perioden regnes som klar. */
     fun erKlarTilUtfylling(clock: Clock): Boolean {
-        val fraOgMed = fraOgMed ?: return true
         return !LocalDate.now(clock).isBefore(fraOgMed)
     }
 
-    val rammevedtakIder: List<VedtakId> by lazy {
-        this.flatMap { it.meldeperiode.rammevedtak.verdier }.distinct()
+    val kjedeIder: NonEmptySet<MeldeperiodeKjedeId> = this.map { it.kjedeId }.toNonEmptySetOrThrow()
+
+    val rammevedtakIder: NonEmptyList<VedtakId> by lazy {
+        this.flatMap { it.meldeperiode.rammevedtak.verdier }.distinct().toNonEmptyListOrThrow()
     }
 
     val brukersMeldekort: List<BrukersMeldekort> by lazy { this.flatMap { it.brukersMeldekort } }
@@ -69,8 +70,7 @@ data class Meldeperiodebehandlinger(
         return copy(meldeperioder = meldeperioder.map { it.markerBrukersMeldekortSomBehandlet() })
     }
 
-    /** False for en tom behandling, siden den ikke har noen dager å vurdere. */
-    val ingenDagerGirRett: Boolean by lazy { !erTom && this.all { it.meldeperiode.ingenDagerGirRett } }
+    val ingenDagerGirRett: Boolean by lazy { this.all { it.meldeperiode.ingenDagerGirRett } }
 
     /**
      * Meldeperiodebehandlingene paret med tilhørende [no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregning] (matchet på `kjedeId`).
@@ -105,7 +105,7 @@ data class Meldeperiodebehandlinger(
             }
 
         return if (erEndret) {
-            Meldeperiodebehandlinger(oppdaterteMeldeperioder, null)
+            Meldeperiodebehandlinger(oppdaterteMeldeperioder.toNonEmptyListOrThrow(), null)
         } else {
             null
         }

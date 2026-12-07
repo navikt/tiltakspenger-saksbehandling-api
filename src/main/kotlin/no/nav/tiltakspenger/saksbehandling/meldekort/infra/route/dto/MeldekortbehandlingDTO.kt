@@ -132,8 +132,8 @@ fun Meldekortbehandling.tilMeldekortbehandlingDTO(
         begrunnelse = begrunnelse?.verdi.ikkeSladdet(),
         attesteringer = attesteringer.toAttesteringDTO(),
         utbetalingsstatus = vedtak?.utbetaling?.status?.toUtbetalingsstatusDTO() ?: this.tilUtbetalingsstatusDTO(),
-        periode = meldeperioder.totalPeriode?.toDTO(),
-        meldeperioder = meldeperioder.meldeperioderMedBeregninger.map { it.tilMeldeperiodebehandlingDTO() },
+        periode = periode?.toDTO(),
+        meldeperioder = meldeperioder?.meldeperioderMedBeregninger.orEmpty().map { it.tilMeldeperiodebehandlingDTO() },
         avbrutt = avbrutt?.toAvbruttDTO(),
         simulertBeregning = this.toSimulertBeregning(beregninger)?.toSimulertBeregningDTO(),
         utbetalingskontroll = utbetalingskontroll?.tilUtbetalingskontrollDTO(

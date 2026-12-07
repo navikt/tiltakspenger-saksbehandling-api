@@ -33,7 +33,7 @@ fun Sak.genererSaksstatistikk(
     val mottattTidspunkt = brukersMeldekort.minOfOrNull { it.tidspunktTilManuellBehandling(meldekortbehandling.opprettet) }
         ?: meldekortbehandling.opprettet
     // En behandling uten meldeperioder er ikke knyttet til noe rammevedtak ennå.
-    val relatertBehandlingId = meldekortbehandling.meldeperioder.firstOrNull()?.let {
+    val relatertBehandlingId = meldekortbehandling.meldeperioder?.first()?.let {
         hentRammevedtakForId(it.meldeperiode.rammevedtak.verdier.first()).rammebehandling.id.toString()
     }
 
@@ -70,7 +70,7 @@ fun Sak.genererSaksstatistikk(
             funksjonellPeriodeTom = null,
             versjon = versjon,
             hendelse = hendelse.value,
-            behandlingAarsak = if (!meldekortbehandling.meldeperioder.erTom && meldekortbehandling.meldeperioder.all { it.erKorrigering }) {
+            behandlingAarsak = if (meldekortbehandling.meldeperioder?.all { it.erKorrigering } == true) {
                 StatistikkBehandlingAarsak.KORRIGERING
             } else {
                 StatistikkBehandlingAarsak.MELDEKORT

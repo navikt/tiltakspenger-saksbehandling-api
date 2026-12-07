@@ -41,12 +41,12 @@ class SendMeldekortbehandlingTilBeslutterService(
 
         val meldekortbehandling = sak.hentMeldekortbehandling(kommando.meldekortId)!!
 
-        if (meldekortbehandling.meldeperioder.erTom) {
+        val meldeperioder = meldekortbehandling.meldeperioder ?: run {
             logger.warn { "Behandlingen må ha minst én meldeperiode før send til beslutning - ${meldekortbehandling.loggkontekst(kommando.correlationId)}" }
             return KanIkkeSendeMeldekortbehandlingTilBeslutter.IngenMeldeperioder.left()
         }
 
-        if (!meldekortbehandling.erFullstendigUtfylt) {
+        if (!meldeperioder.erFullstendigUtfylt) {
             logger.warn { "Meldeperiodene må være fullstendig utfylt før send til beslutning - ${meldekortbehandling.loggkontekst(kommando.correlationId)}" }
             return KanIkkeSendeMeldekortbehandlingTilBeslutter.MeldeperiodeneErIkkeFullstendigUtfylt.left()
         }

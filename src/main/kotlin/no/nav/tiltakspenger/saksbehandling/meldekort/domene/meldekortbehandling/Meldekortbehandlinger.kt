@@ -232,7 +232,7 @@ data class Meldekortbehandlinger(
         }
 
         ikkeAvbrutteMeldekortbehandlinger
-            .flatMap { behandling -> behandling.meldeperioder }
+            .flatMap { behandling -> behandling.meldeperioder.orEmpty() }
             .groupBy { it.kjedeId }
             .forEach { (kjedeId, meldeperiodebehandlinger) ->
                 val faktiskeTyper = meldeperiodebehandlinger.map { it.type }

@@ -703,7 +703,8 @@ class MeldekortbehandlingPostgresRepo(
                         simulering = simulering,
                         status = status,
                         sistEndret = sistEndret,
-                        meldeperioder = meldeperioder,
+                        // En behandlet meldekortbehandling har alltid minst én meldeperiode.
+                        meldeperioder = meldeperioder!!,
                     )
                 }
 
@@ -726,7 +727,7 @@ class MeldekortbehandlingPostgresRepo(
                         utbetalingskontroll = utbetalingskontroll,
                         sistEndret = sistEndret,
                         fritekstTilVedtaksbrev = fritekstTilVedtaksbrev,
-                        meldeperioder = meldeperioder,
+                        meldeperioder = meldeperioder!!,
                         skalJournalføreVedtaksbrev = skalJournalføreVedtaksbrev,
                         skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
                         skalJournalføreNotat = skalJournalføreNotat,

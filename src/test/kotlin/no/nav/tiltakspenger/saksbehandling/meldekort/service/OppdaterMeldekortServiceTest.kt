@@ -50,7 +50,7 @@ class OppdaterMeldekortServiceTest {
                             status = IKKE_RETT_TIL_TILTAKSPENGER,
                         ),
                     ),
-                    kjedeId = ikkeUtfyltMeldekort.meldeperioder.first().kjedeId,
+                    kjedeId = ikkeUtfyltMeldekort.meldeperioder!!.first().kjedeId,
                 )
                 shouldThrow<IllegalArgumentException> {
                     tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
@@ -103,7 +103,7 @@ class OppdaterMeldekortServiceTest {
                         DELTATT_UTEN_LØNN_I_TILTAKET,
                         IKKE_TILTAKSDAG,
                     ),
-                    kjedeId = ikkeUtfyltMeldekort.meldeperioder.first().kjedeId,
+                    kjedeId = ikkeUtfyltMeldekort.meldeperioder!!.first().kjedeId,
                 )
                 shouldThrow<IllegalArgumentException> {
                     tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
@@ -157,7 +157,7 @@ class OppdaterMeldekortServiceTest {
                         IKKE_TILTAKSDAG,
                         IKKE_RETT_TIL_TILTAKSPENGER,
                     ),
-                    kjedeId = ikkeUtfyltMeldekort.meldeperioder.first().kjedeId,
+                    kjedeId = ikkeUtfyltMeldekort.meldeperioder!!.first().kjedeId,
                 )
                 shouldThrow<IllegalArgumentException> {
                     tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
@@ -210,7 +210,7 @@ class OppdaterMeldekortServiceTest {
                         IKKE_RETT_TIL_TILTAKSPENGER,
                         IKKE_RETT_TIL_TILTAKSPENGER,
                     ),
-                    kjedeId = ikkeUtfyltMeldekort.meldeperioder.first().kjedeId,
+                    kjedeId = ikkeUtfyltMeldekort.meldeperioder!!.first().kjedeId,
                 )
                 shouldThrow<IllegalArgumentException> {
                     tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
@@ -264,7 +264,7 @@ class OppdaterMeldekortServiceTest {
                         IKKE_TILTAKSDAG,
                         IKKE_TILTAKSDAG,
                     ),
-                    kjedeId = ikkeUtfyltMeldekort.meldeperioder.first().kjedeId,
+                    kjedeId = ikkeUtfyltMeldekort.meldeperioder!!.first().kjedeId,
                 )
                 shouldThrow<IllegalArgumentException> {
                     tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
@@ -324,7 +324,7 @@ class OppdaterMeldekortServiceTest {
                                     IKKE_TILTAKSDAG,
                                     IKKE_TILTAKSDAG,
                                 ),
-                                kjedeId = ikkeUtfyltMeldekort.meldeperioder.first().kjedeId,
+                                kjedeId = ikkeUtfyltMeldekort.meldeperioder!!.first().kjedeId,
                             ),
                         ),
                         begrunnelse = null,

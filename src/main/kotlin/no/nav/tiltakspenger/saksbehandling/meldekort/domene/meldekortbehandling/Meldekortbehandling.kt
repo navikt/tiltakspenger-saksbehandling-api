@@ -64,7 +64,11 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
      */
     val prioritering: Prioritering?
 
-    val meldeperioder: Meldeperiodebehandlinger
+    /**
+     * Null dersom behandlingen ikke har noen meldeperioder.
+     * Det kan bare skje før behandlingen er sendt til beslutter, se [Behandlet.meldeperioder].
+     */
+    val meldeperioder: Meldeperiodebehandlinger?
 
     /** Vi ønsker å kunne utbetale selvom vi ikke får simulert; så denne vil i noen tilfeller være null. */
     val simulering: Simulering?
@@ -76,20 +80,17 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
      */
     val utbetalingskontroll: Utbetalingskontroll?
 
-    val beregning: Beregning? get() = meldeperioder.beregning
+    val beregning: Beregning? get() = meldeperioder?.beregning
 
-    /**
-     * Null dersom behandlingen ikke har noen meldeperioder.
-     * Det kan bare skje før behandlingen er sendt til beslutter, se [Behandlet.periode].
-     */
-    val periode: Periode? get() = meldeperioder.totalPeriode
+    /** Null dersom behandlingen ikke har noen meldeperioder. */
+    val periode: Periode? get() = meldeperioder?.totalPeriode
     val fraOgMed: LocalDate? get() = periode?.fraOgMed
     val tilOgMed: LocalDate? get() = periode?.tilOgMed
 
-    val ingenDagerGirRett: Boolean get() = meldeperioder.ingenDagerGirRett
-    val erFullstendigUtfylt: Boolean get() = meldeperioder.erFullstendigUtfylt
+    /** False for en behandling uten meldeperioder, siden den ikke har noen dager å vurdere. */
+    val ingenDagerGirRett: Boolean get() = meldeperioder?.ingenDagerGirRett ?: false
 
-    val kjedeIder: Set<MeldeperiodeKjedeId> get() = meldeperioder.kjedeIder
+    val kjedeIder: Set<MeldeperiodeKjedeId> get() = meldeperioder?.kjedeIder.orEmpty()
 
     val erSattPåVent: Boolean get() = ventestatus.erSattPåVent
 
@@ -114,9 +115,9 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
     override val erAvbrutt: Boolean
         get() = avbrutt != null
 
-    val rammevedtakIder: List<VedtakId> get() = meldeperioder.rammevedtakIder
+    val rammevedtakIder: List<VedtakId> get() = meldeperioder?.rammevedtakIder.orEmpty()
 
-    val harKorrigering: Boolean get() = meldeperioder.any { it.type == MeldeperiodebehandlingType.KORRIGERING }
+    val harKorrigering: Boolean get() = meldeperioder.orEmpty().any { it.type == MeldeperiodebehandlingType.KORRIGERING }
     val erAutomatiskBehandling: Boolean get() = this is MeldekortBehandletAutomatisk
     val erUnderkjent: Boolean get() = attesteringer.erUnderkjent()
 
@@ -142,7 +143,7 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
             return null
         }
 
-        val oppdaterteMeldeperioder = meldeperioder.oppdaterMedNyeKjeder(oppdaterteKjeder) ?: return null
+        val oppdaterteMeldeperioder = meldeperioder?.oppdaterMedNyeKjeder(oppdaterteKjeder) ?: return null
 
         val oppdatertTidspunkt = nå(clock)
 
@@ -277,15 +278,13 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
     sealed interface Behandlet :
         Meldekortbehandling,
         BeregningMedSimulering {
+        override val meldeperioder: Meldeperiodebehandlinger
         override val beregning: Beregning
         override val beløpTotal: Int get() = beregning.totalBeløp
         override val ordinærBeløp: Int get() = beregning.ordinærBeløp
         override val barnetilleggBeløp: Int get() = beregning.barnetilleggBeløp
 
-        /** En behandlet meldekortbehandling har alltid minst én meldeperiode. */
-        override val periode: Periode get() = requireNotNull(meldeperioder.totalPeriode) {
-            "Behandlet meldekortbehandling $id mangler meldeperioder"
-        }
+        override val periode: Periode get() = meldeperioder.totalPeriode
         override val fraOgMed: LocalDate get() = periode.fraOgMed
         override val tilOgMed: LocalDate get() = periode.tilOgMed
 

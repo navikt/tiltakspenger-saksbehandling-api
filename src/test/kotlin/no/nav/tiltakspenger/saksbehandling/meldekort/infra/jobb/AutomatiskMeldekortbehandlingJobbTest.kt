@@ -2064,7 +2064,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
                 // Saksbehandlers behandling er den eneste, og eier fortsatt brukers meldekort.
                 val manuell = meldekortbehandlingRepo.hentForSakId(sak.id)!!.single()
                 manuell.shouldBeInstanceOf<MeldekortUnderBehandling>()
-                manuell.meldeperioder.brukersMeldekort.map { it.id } shouldBe listOf(brukersMeldekort.id)
+                manuell.meldeperioder!!.brukersMeldekort.map { it.id } shouldBe listOf(brukersMeldekort.id)
 
                 brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!.let {
                     it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.HAR_ÅPEN_BEHANDLING
@@ -2170,7 +2170,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
                     kjedeId = kjede.kjedeId,
                 )
 
-                manuell.meldeperioder.brukersMeldekort.shouldBeEmpty()
+                manuell.meldeperioder!!.brukersMeldekort.shouldBeEmpty()
                 brukersMeldekortRepo.hentForMeldekortId(erstattet.id)!!.behandlingId shouldBe null
             }
         }

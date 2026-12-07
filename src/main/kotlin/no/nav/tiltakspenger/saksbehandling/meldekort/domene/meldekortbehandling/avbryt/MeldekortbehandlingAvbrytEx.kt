@@ -136,7 +136,7 @@ private fun Meldekortbehandling.avbryt(
         ),
         sistEndret = tidspunkt,
         fritekstTilVedtaksbrev = fritekstTilVedtaksbrev,
-        meldeperioder = meldeperioder.markerBrukersMeldekortSomBehandlet(),
+        meldeperioder = meldeperioder?.markerBrukersMeldekortSomBehandlet(),
         skalJournalføreVedtaksbrev = skalJournalføreVedtaksbrev,
         skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
         skalJournalføreNotat = skalJournalføreNotat,

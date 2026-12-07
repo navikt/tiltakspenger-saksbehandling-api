@@ -249,7 +249,7 @@ interface OppdaterMeldekortbehandlingBuilder {
     ): List<OppdatertMeldeperiodeDTO> {
         val sak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
         val meldekortbehandling = sak.hentMeldekortbehandling(meldekortId) as MeldekortUnderBehandling
-        return meldekortbehandling.meldeperioder.map { meldeperiodebehandling ->
+        return meldekortbehandling.meldeperioder!!.map { meldeperiodebehandling ->
             OppdatertMeldeperiodeDTO(
                 kjedeId = meldeperiodebehandling.kjedeId.verdi,
                 dager = defaultDagerBasertPåMeldeperiode(meldeperiodebehandling).map { (dato, status) ->

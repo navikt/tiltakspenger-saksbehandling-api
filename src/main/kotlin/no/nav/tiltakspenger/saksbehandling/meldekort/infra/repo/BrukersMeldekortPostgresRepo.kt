@@ -160,7 +160,7 @@ class BrukersMeldekortPostgresRepo(
         meldekortbehandling: Meldekortbehandling,
         sessionContext: SessionContext?,
     ) {
-        val meldekortIder = meldekortbehandling.meldeperioder.brukersMeldekort.map { it.id.toString() }
+        val meldekortIder = meldekortbehandling.meldeperioder?.brukersMeldekort.orEmpty().map { it.id.toString() }
         sessionFactory.withSession(sessionContext) { session ->
             val antallMarkert = session.run(
                 sqlQuery(

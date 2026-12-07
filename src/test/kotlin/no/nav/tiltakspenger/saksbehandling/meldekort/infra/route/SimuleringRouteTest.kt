@@ -52,7 +52,7 @@ class SimuleringRouteTest {
                 )
 
                 val lagret = tac.meldekortContext.meldekortbehandlingRepo.hent(meldekortbehandling.id)!!
-                lagret.meldeperioder.erTom shouldBe true
+                lagret.meldeperioder shouldBe null
                 lagret.simulering.shouldBeNull()
             }
         }

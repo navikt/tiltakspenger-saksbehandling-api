@@ -18,12 +18,12 @@ class MeldeperiodebehandlingerTest {
         val beregning = ObjectMother.meldekortBeregning(
             meldekortId = meldekort.id,
             startDato = meldekort.fraOgMed!!,
-            kjedeId = meldekort.meldeperioder.first().kjedeId,
+            kjedeId = meldekort.meldeperioder!!.first().kjedeId,
         )
 
         shouldNotThrowAny {
             Meldeperiodebehandlinger(
-                meldeperioder = meldekort.meldeperioder.meldeperioder,
+                meldeperioder = meldekort.meldeperioder!!.meldeperioder,
                 beregning = beregning,
             )
         }
@@ -40,7 +40,7 @@ class MeldeperiodebehandlingerTest {
 
         shouldThrow<IllegalArgumentException> {
             Meldeperiodebehandlinger(
-                meldeperioder = meldekort.meldeperioder.meldeperioder,
+                meldeperioder = meldekort.meldeperioder!!.meldeperioder,
                 beregning = beregningMedAnnenKjede,
             )
         }.message shouldBe "Beregningen må omfatte alle kjedene i behandlingen - Forventet [2025-01-06/2025-01-19], fant []"
@@ -52,7 +52,7 @@ class MeldeperiodebehandlingerTest {
         val beregningForBehandlingen = ObjectMother.meldekortBeregning(
             meldekortId = meldekort.id,
             startDato = meldekort.fraOgMed!!,
-            kjedeId = meldekort.meldeperioder.first().kjedeId,
+            kjedeId = meldekort.meldeperioder!!.first().kjedeId,
         )
         // Representerer en påfølgende periode som ikke er en del av behandlingen.
         // Dette kan f.eks. være fordi det er et hull mellom meldeperiodene i behandlingen.
@@ -69,7 +69,7 @@ class MeldeperiodebehandlingerTest {
 
         shouldNotThrowAny {
             Meldeperiodebehandlinger(
-                meldeperioder = meldekort.meldeperioder.meldeperioder,
+                meldeperioder = meldekort.meldeperioder!!.meldeperioder,
                 beregning = beregningMedEkstraPeriode,
             )
         }

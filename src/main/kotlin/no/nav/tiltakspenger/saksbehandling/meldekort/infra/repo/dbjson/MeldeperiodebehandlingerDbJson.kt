@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo.dbjson
 
+import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.json.deserializeList
 import no.nav.tiltakspenger.libs.json.serialize
@@ -62,8 +63,13 @@ private data class MeldeperiodebehandlingDbJson(
     }
 }
 
-fun Meldeperiodebehandlinger.tilDbJson(): String {
-    return this.meldeperioder.map { it.tilDbJson() }.let { serialize(it) }
+/** En behandling uten meldeperioder lagres som en tom liste. */
+fun Meldeperiodebehandlinger?.tilDbJson(): String {
+    val meldeperioder = when (this) {
+        null -> emptyList()
+        else -> this.meldeperioder.map { it.tilDbJson() }
+    }
+    return serialize(meldeperioder)
 }
 
 fun String.tilMeldeperiodebehandlinger(
@@ -71,7 +77,7 @@ fun String.tilMeldeperiodebehandlinger(
     hentMeldeperiode: (MeldeperiodeId) -> Meldeperiode,
     hentBrukersMeldekort: (MeldekortId) -> BrukersMeldekort?,
     meldekortbehandlingId: MeldekortId,
-): Meldeperiodebehandlinger {
+): Meldeperiodebehandlinger? {
     val meldeperioder = deserializeList<MeldeperiodebehandlingDbJson>(this).map {
         it.tilDomene(
             hentMeldeperiode = hentMeldeperiode,
@@ -79,10 +85,13 @@ fun String.tilMeldeperiodebehandlinger(
             meldekortbehandlingId = meldekortbehandlingId,
         )
     }
-    return Meldeperiodebehandlinger(
-        meldeperioder = meldeperioder,
-        beregning = beregning,
-    )
+    // En tom liste betyr at behandlingen ikke har noen meldeperioder.
+    return meldeperioder.toNonEmptyListOrNull()?.let {
+        Meldeperiodebehandlinger(
+            meldeperioder = it,
+            beregning = beregning,
+        )
+    }
 }
 
 private fun Meldeperiodebehandling.tilDbJson(): MeldeperiodebehandlingDbJson {

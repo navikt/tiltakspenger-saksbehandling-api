@@ -164,7 +164,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 meldekortId = meldekortbehandling.id,
                 meldeperioder = emptyList(),
             )!!
-            tom.meldeperioder.erTom shouldBe true
+            tom.meldeperioder shouldBe null
 
             oppdaterMeldekortbehandling(
                 tac = tac,
@@ -294,7 +294,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 meldeperioder = toMeldeperioder,
             )!!
 
-            oppdatertMeldekortbehandling.meldeperioder.meldeperioder.size shouldBe 2
+            oppdatertMeldekortbehandling.meldeperioder!!.meldeperioder.size shouldBe 2
             oppdatertMeldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
             oppdatertMeldekortbehandling.beløpTotal!! shouldBeGreaterThan 0
             oppdatertMeldekortbehandling.periode shouldBe (30.mars(2026) til 26.april(2026))
@@ -327,7 +327,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 meldeperioder = treMeldeperioder,
             )!!
 
-            oppdatertMeldekortbehandling.meldeperioder.meldeperioder.size shouldBe 3
+            oppdatertMeldekortbehandling.meldeperioder!!.meldeperioder.size shouldBe 3
             oppdatertMeldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
             oppdatertMeldekortbehandling.beløpTotal!! shouldBeGreaterThan 0
             oppdatertMeldekortbehandling.periode shouldBe (30.mars(2026) til 10.mai(2026))
@@ -363,7 +363,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 meldeperioder = ikkeSammenhengendeMeldeperioder,
             )!!
 
-            oppdatertMeldekortbehandling.meldeperioder.meldeperioder.size shouldBe 2
+            oppdatertMeldekortbehandling.meldeperioder!!.meldeperioder.size shouldBe 2
             oppdatertMeldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
             // Totalperioden spenner over hele intervallet, inkludert hullet i midten.
             oppdatertMeldekortbehandling.periode shouldBe (30.mars(2026) til 10.mai(2026))
@@ -450,7 +450,7 @@ class OppdaterMeldekortbehandlingRouteTest {
             )!!
 
             // Behandlingen eier kun kjede 0 og 2
-            korrigering.meldeperioder.meldeperioder.size shouldBe 2
+            korrigering.meldeperioder!!.meldeperioder.size shouldBe 2
 
             // Men beregningen inkluderer også den uendrede kjede 1 i midten, for å unngå hull
             korrigering.beregning!!.beregninger.map { it.kjedeId } shouldBe listOf(kjede0, kjede1, kjede2)
@@ -600,7 +600,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 },
             )!!
 
-            oppdatertEldsteBehandling.meldeperioder.meldeperioder.map { it.kjedeId to it.type } shouldBe listOf(
+            oppdatertEldsteBehandling.meldeperioder!!.meldeperioder.map { it.kjedeId to it.type } shouldBe listOf(
                 førsteKjede to MeldeperiodebehandlingType.FØRSTE_BEHANDLING,
                 andreKjede to MeldeperiodebehandlingType.KORRIGERING,
             )
@@ -714,7 +714,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 sakId = sak.id,
                 meldekortId = avbruttBehandling.id,
             )!!
-            avbrutt.meldeperioder.brukersMeldekort.map { it.id to it.behandlingId } shouldBe listOf(korrigering.id to avbruttBehandling.id)
+            avbrutt.meldeperioder!!.brukersMeldekort.map { it.id to it.behandlingId } shouldBe listOf(korrigering.id to avbruttBehandling.id)
 
             val mottattEtterAvbrytelse = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
             val (_, nyBehandling, _) = opprettOgOppdaterMeldekortbehandling(
@@ -815,7 +815,7 @@ class OppdaterMeldekortbehandlingRouteTest {
         meldekortContext.brukersMeldekortRepo.hentForMeldekortId(meldekortId)!!.behandlingId
 
     private fun Meldekortbehandling.brukersMeldekortIderPerKjede(): Map<MeldeperiodeKjedeId, List<MeldekortId>> =
-        meldeperioder.associate { meldeperiode -> meldeperiode.kjedeId to meldeperiode.brukersMeldekort.map { it.id } }
+        meldeperioder!!.associate { meldeperiode -> meldeperiode.kjedeId to meldeperiode.brukersMeldekort.map { it.id } }
 
     private suspend fun ApplicationTestBuilder.mottaMeldekortFraBruker(
         tac: TestApplicationContext,

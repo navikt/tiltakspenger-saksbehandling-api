@@ -9,6 +9,7 @@ import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.infra.route.harKode
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortbehandlingStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldeperiodebehandlingType
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.avbrytMeldekortbehandling
@@ -35,7 +36,7 @@ class OpprettMeldekortbehandlingTest {
                 kjedeId = førsteMeldeperiode.kjedeId,
             )!!
 
-            oppdatertSak.meldekortbehandlinger.single().meldeperioder.single().meldeperiode shouldBe førsteMeldeperiode
+            oppdatertSak.meldekortbehandlinger.single().meldeperioder!!.single().meldeperiode shouldBe førsteMeldeperiode
         }
     }
 
@@ -174,8 +175,8 @@ class OpprettMeldekortbehandlingTest {
                 kjedeId = førsteKjede.kjedeId,
             )!!
 
-            meldekortbehandling.meldeperioder.first().kjedeId shouldBe førsteKjede.kjedeId
-            meldekortbehandling.meldeperioder.first().meldeperiode.ingenDagerGirRett shouldBe true
+            meldekortbehandling.meldeperioder!!.first().kjedeId shouldBe førsteKjede.kjedeId
+            meldekortbehandling.meldeperioder!!.first().meldeperiode.ingenDagerGirRett shouldBe true
             oppdatertSak.meldekortbehandlinger.single() shouldBe meldekortbehandling
         }
     }
@@ -234,8 +235,8 @@ class OpprettMeldekortbehandlingTest {
                 sakId = sak.id,
                 kjedeId = andreKjede.kjedeId,
             )!!
-            andreBehandling.meldeperioder.first().kjedeId shouldBe andreKjede.kjedeId
-            andreBehandling.meldeperioder.first().meldeperiode.ingenDagerGirRett shouldBe true
+            andreBehandling.meldeperioder!!.first().kjedeId shouldBe andreKjede.kjedeId
+            andreBehandling.meldeperioder!!.first().meldeperiode.ingenDagerGirRett shouldBe true
         }
     }
 
@@ -257,11 +258,11 @@ class OpprettMeldekortbehandlingTest {
                 kjedeIder = listOf(andreKjede.kjedeId, førsteKjede.kjedeId),
             )!!
 
-            meldekortbehandling.meldeperioder.map { it.kjedeId } shouldBe listOf(
+            meldekortbehandling.meldeperioder!!.map { it.kjedeId } shouldBe listOf(
                 førsteKjede.kjedeId,
                 andreKjede.kjedeId,
             )
-            meldekortbehandling.meldeperioder.map { it.type } shouldBe listOf(
+            meldekortbehandling.meldeperioder!!.map { it.type } shouldBe listOf(
                 MeldeperiodebehandlingType.FØRSTE_BEHANDLING,
                 MeldeperiodebehandlingType.FØRSTE_BEHANDLING,
             )
@@ -306,7 +307,7 @@ class OpprettMeldekortbehandlingTest {
 
             json.get("periode").isNull shouldBe true
             json.get("meldeperioder").size() shouldBe 0
-            opprettet.meldeperioder.erTom shouldBe true
+            opprettet.meldeperioder shouldBe null
             opprettet.periode shouldBe null
 
             val (_, lagret) = oppdaterMeldekortbehandling(
@@ -316,10 +317,36 @@ class OpprettMeldekortbehandlingTest {
                 meldeperioder = emptyList(),
             )!!
 
-            lagret.meldeperioder.erTom shouldBe true
+            lagret.meldeperioder shouldBe null
             lagret.beregning shouldBe null
             lagret.simulering shouldBe null
-            tac.meldekortContext.meldekortbehandlingRepo.hent(opprettet.id)!!.meldeperioder.erTom shouldBe true
+            tac.meldekortContext.meldekortbehandlingRepo.hent(opprettet.id)!!.meldeperioder shouldBe null
+        }
+    }
+
+    @Test
+    fun `kan avbryte meldekortbehandling uten meldeperioder`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, _, _) = this.iverksettSøknadsbehandling(
+                tac,
+                innvilgelsesperioder = innvilgelsesperioder(1.april(2025) til 10.april(2025)),
+            )
+
+            val (_, opprettet, _) = opprettMeldekortbehandlingForSakId(
+                tac = tac,
+                sakId = sak.id,
+                kjedeIder = emptyList(),
+            )!!
+
+            val (_, avbrutt, _) = avbrytMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = opprettet.id,
+            )!!
+
+            avbrutt.status shouldBe MeldekortbehandlingStatus.AVBRUTT
+            avbrutt.meldeperioder shouldBe null
+            tac.meldekortContext.meldekortbehandlingRepo.hent(opprettet.id)!!.status shouldBe MeldekortbehandlingStatus.AVBRUTT
         }
     }
 }

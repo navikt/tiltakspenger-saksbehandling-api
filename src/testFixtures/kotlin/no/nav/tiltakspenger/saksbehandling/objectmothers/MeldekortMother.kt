@@ -787,7 +787,7 @@ interface MeldekortMother : MotherOfAllMothers {
                     type = MeldeperiodebehandlingType.FØRSTE_BEHANDLING,
                     meldekortbehandlingId = meldekortId,
                 )
-            },
+            }.toNonEmptyListOrNull()!!,
             beregning = Beregning(
                 beregninger = beregnMeldekort(
                     meldekortIdSomBeregnes = meldekortId,
@@ -808,8 +808,8 @@ interface MeldekortMother : MotherOfAllMothers {
                 ObjectMother.simuleringMedMetadata(
                     simulering = ObjectMother.simulering(
                         periode = it.periode!!,
-                        meldeperiodeKjedeId = it.meldeperioder.first().kjedeId,
-                        meldeperiode = it.meldeperioder.first().meldeperiode,
+                        meldeperiodeKjedeId = it.meldeperioder!!.first().kjedeId,
+                        meldeperiode = it.meldeperioder!!.first().meldeperiode,
                         clock = clock,
                     ),
                     originalJson = "{}",
@@ -931,7 +931,7 @@ interface MeldekortMother : MotherOfAllMothers {
                     type = type,
                     meldekortbehandlingId = meldekortId,
                 )
-            },
+            }.toNonEmptyListOrNull()!!,
             beregning = Beregning(
                 beregninger = beregnMeldekort(
                     meldekortIdSomBeregnes = meldekortId,
@@ -952,8 +952,8 @@ interface MeldekortMother : MotherOfAllMothers {
                 ObjectMother.simuleringMedMetadata(
                     simulering = ObjectMother.simulering(
                         periode = it.periode!!,
-                        meldeperiodeKjedeId = it.meldeperioder.first().kjedeId,
-                        meldeperiode = it.meldeperioder.first().meldeperiode,
+                        meldeperiodeKjedeId = it.meldeperioder!!.first().kjedeId,
+                        meldeperiode = it.meldeperioder!!.first().meldeperiode,
                         clock = clock,
                     ),
                     originalJson = "{}",
@@ -1147,7 +1147,7 @@ fun Meldekortbehandling.tilOppdaterMeldekortKommando(
         sakId = sakId,
         meldekortId = id,
         saksbehandler = saksbehandler,
-        meldeperioder = meldeperioder.map { it.tilOppdatertMeldeperiode() }.toNonEmptyListOrNull()!!,
+        meldeperioder = meldeperioder.orEmpty().map { it.tilOppdatertMeldeperiode() },
     )
 }
 
