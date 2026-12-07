@@ -26,7 +26,7 @@ class TiltakshistorikkForBehandlingTest {
             tiltaksdeltakerId = tiltaksdeltakerId,
             eksternDeltakerId = deltakelse.eksternDeltakelseId,
             innhentet = innhentet,
-            verdi = deltakelse.tilLibsDeltakelse(),
+            verdi = LesbarNåtilstand.GirRett(deltakelse.tilLibsDeltakelse()),
             endring = endring,
             behandlingId = behandlingId,
             oppgaveId = null,

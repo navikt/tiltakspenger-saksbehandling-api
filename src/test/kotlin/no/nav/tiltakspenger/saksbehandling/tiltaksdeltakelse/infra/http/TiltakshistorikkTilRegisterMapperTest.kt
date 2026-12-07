@@ -32,6 +32,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIn
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseSomFratarRett
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.medPeriode
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.tilLibsDeltakelse
 import org.junit.jupiter.api.Test
@@ -174,15 +175,15 @@ class TiltakshistorikkTilRegisterMapperTest {
     }
 
     @Test
-    fun `lesbar nå-tilstand - kun deltakelser som gir rett og har kjent kildestatus`() {
+    fun `lesbar nå-tilstand - kun deltakelser som gir eller fratar rett og har kjent kildestatus`() {
         val girRett = testdeltakelse(id = "TA1")
         val girIkkeRett = testdeltakelse(id = "TA2", tiltakstype = Tiltakstype.SomIkkeGirRett(tiltakskodeFraKilden = "MENTOR"))
         val ukjentStatus = testdeltakelse(id = "TA3", kildestatus = Arenastatus.Ukjent("HELT_NY_STATUS"))
         val fratarRett = fratarRett(id = "TA4")
 
-        girRett.tilLesbarNåtilstand(fixedClock) shouldBe girRett
+        girRett.tilLesbarNåtilstand(fixedClock) shouldBe LesbarNåtilstand.GirRett(girRett as Tiltaksdeltakelse.GirRett)
         girIkkeRett.tilLesbarNåtilstand(fixedClock).shouldBeNull()
-        fratarRett.tilLesbarNåtilstand(fixedClock).shouldBeNull()
+        fratarRett.tilLesbarNåtilstand(fixedClock) shouldBe LesbarNåtilstand.FratarRett(fratarRett)
         ukjentStatus.tilLesbarNåtilstand(fixedClock).shouldBeNull()
     }
 

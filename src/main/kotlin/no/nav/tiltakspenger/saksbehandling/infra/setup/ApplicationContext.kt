@@ -253,6 +253,7 @@ open class ApplicationContext(
         TiltaksdeltakerTeamTiltakConsumer(
             tiltaksdeltakerRepo = tiltakContext.tiltaksdeltakerRepo,
             søknadRepo = søknadContext.søknadRepo,
+            sakRepo = sakContext.sakRepo,
             tiltaksdeltakerHendelseRepo = tiltaksdeltakerHendelseRepo,
             sessionFactory = sessionFactory,
             topic = Configuration.teamTiltakTiltaksdeltakerTopic,

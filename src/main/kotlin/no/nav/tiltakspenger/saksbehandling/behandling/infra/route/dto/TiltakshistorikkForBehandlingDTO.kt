@@ -6,6 +6,7 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.felles.lukketEllerÅpenPeriode
 import no.nav.tiltakspenger.saksbehandling.infra.route.toÅpenPeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.infra.route.ÅpenPeriodeDTO
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkForBehandling
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.Tiltakshistorikkinnslag
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilLokalKilde
@@ -50,10 +51,11 @@ data class TiltakshistorikkinnslagDTO(
     val verdi: TiltakshistorikkVerdiDTO,
 )
 
+/** [tiltakstype] er null for deltakelser i tiltak som fratar retten til tiltakspenger. */
 data class TiltakshistorikkVerdiDTO(
     val eksternDeltakelseId: String,
     val gjennomføringId: String?,
-    val tiltakstype: String,
+    val tiltakstype: String?,
     val tiltakstypenavn: String,
     val tiltakskodeFraKilden: String,
     val fraOgMed: LocalDate?,
@@ -77,7 +79,8 @@ fun TiltakshistorikkForBehandling.tilDTO(): TiltakshistorikkForBehandlingDTO = T
 )
 
 private fun Tiltakshistorikkinnslag.tilDTO(utløsteBehandlingen: Boolean): TiltakshistorikkinnslagDTO {
-    val kildestatus = verdi.kildestatus
+    val deltakelse = verdi.deltakelse
+    val kildestatus = deltakelse.kildestatus
     // En kladd fra Komet skal aldri nå oss, men visningen av historikken skal ikke feile om den likevel gjør det.
     val erKladd = kildestatus is Kometstatus.Kjent && kildestatus.type == Kometstatus.Type.KLADD
     return TiltakshistorikkinnslagDTO(
@@ -85,17 +88,17 @@ private fun Tiltakshistorikkinnslag.tilDTO(utløsteBehandlingen: Boolean): Tilta
         internDeltakelseId = tiltaksdeltakerId.toString(),
         eksternDeltagelseId = eksternDeltakerId,
         innhentet = innhentet,
-        typeNavn = verdi.tiltakstypenavn,
-        periode = lukketEllerÅpenPeriode(verdi.fraOgMed, verdi.tilOgMed).toÅpenPeriodeDTO(),
+        typeNavn = deltakelse.tiltakstypenavn,
+        periode = lukketEllerÅpenPeriode(deltakelse.fraOgMed, deltakelse.tilOgMed).toÅpenPeriodeDTO(),
         deltakelseStatus = if (erKladd) {
             null
         } else {
-            kildestatus.tilTiltakDeltakerstatus(verdi.fraOgMed, Clock.fixed(innhentet.atZone(zoneIdOslo).toInstant(), zoneIdOslo))?.toDto()
+            kildestatus.tilTiltakDeltakerstatus(deltakelse.fraOgMed, Clock.fixed(innhentet.atZone(zoneIdOslo).toInstant(), zoneIdOslo))?.toDto()
         },
         kildestatus = kildestatus.kodeIKontrakten,
-        deltakelseProsent = verdi.omfang.deltakelsesprosent,
-        antallDagerPerUke = verdi.omfang.dagerPerUke,
-        gjennomforingsprosent = verdi.omfang.deltidsprosentPåGjennomføring,
+        deltakelseProsent = deltakelse.omfang.deltakelsesprosent,
+        antallDagerPerUke = deltakelse.omfang.dagerPerUke,
+        gjennomforingsprosent = deltakelse.omfang.deltidsprosentPåGjennomføring,
         kilde = kildestatus.kilde.tilLokalKilde().name,
         endringer = if (harRelevantEndring) endring?.toDTO().orEmpty() else emptyList(),
         harRelevantEndring = harRelevantEndring,
@@ -106,12 +109,19 @@ private fun Tiltakshistorikkinnslag.tilDTO(utløsteBehandlingen: Boolean): Tilta
     )
 }
 
-private fun Tiltaksdeltakelse.GirRett.tilVerdiDTO(): TiltakshistorikkVerdiDTO {
+private fun LesbarNåtilstand.tilVerdiDTO(): TiltakshistorikkVerdiDTO = deltakelse.tilVerdiDTO(
+    tiltakstype = when (this) {
+        is LesbarNåtilstand.GirRett -> deltakelse.tiltakstype.name
+        is LesbarNåtilstand.FratarRett -> null
+    },
+)
+
+private fun Tiltaksdeltakelse.tilVerdiDTO(tiltakstype: String?): TiltakshistorikkVerdiDTO {
     val kometstatus = kildestatus as? Kometstatus
     return TiltakshistorikkVerdiDTO(
         eksternDeltakelseId = id.verdi,
         gjennomføringId = gjennomføringId?.verdi,
-        tiltakstype = tiltakstype.name,
+        tiltakstype = tiltakstype,
         tiltakstypenavn = tiltakstypenavn,
         tiltakskodeFraKilden = tiltakskodeFraKilden,
         fraOgMed = fraOgMed,

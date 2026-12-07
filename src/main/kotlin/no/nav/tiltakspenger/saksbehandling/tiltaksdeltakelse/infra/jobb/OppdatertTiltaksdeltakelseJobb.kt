@@ -13,7 +13,6 @@ import no.nav.tiltakspenger.libs.jobber.TaskResultat
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Task
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.libs.persistering.domene.TransactionContext
-import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.RammebehandlingRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
@@ -30,6 +29,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltaksdeltaker
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.AutomatiskOpprettetRevurderingGrunn
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.Tiltakshistorikkinnslag
@@ -43,6 +43,7 @@ import java.time.LocalDateTime
 /**
  * Hendelsene tolkes ikke — consumerne setter bare en markør ([Tiltaksdeltaker.sisteUbehandletEndringTidspunkt]) på deltakeren, og jobben henter nå-tilstanden for deltakelsen ferskt fra tiltakshistorikk-tjenesten.
  * Nå-tilstanden sammenlignes med saken, og relevante endringer fører til at en revurdering opprettes automatisk.
+ * En deltakelse i et tiltak som fratar retten til tiltakspenger vurderes for seg, se [vurderTiltakSomFratarRett].
  * Automatiske søknadsbehandlinger på vent får fremskyndet ny vurdering når deltakelsen endres.
  * Har saken en åpen behandling, følges endringen ikke opp, siden saksbehandler da allerede ser på saken.
  * Er den åpne behandlingen en ubestemt revurdering, legges endringen i stedet til som en ny grunn i den.
@@ -209,7 +210,12 @@ class OppdatertTiltaksdeltakelseJobb(
             return TiltaksdeltakelseEndringBehandlet.IngenLesbarNåtilstand.right()
         }
 
-        val vurdertEndring = when (val vurdering = sak.finnEndringerForDeltakelse(deltaker.id, oppdatertDeltakelse, clock)) {
+        val vurdering = when (oppdatertDeltakelse) {
+            is LesbarNåtilstand.GirRett -> sak.finnEndringerForDeltakelse(deltaker.id, oppdatertDeltakelse.deltakelse, clock)
+            is LesbarNåtilstand.FratarRett -> sak.vurderTiltakSomFratarRett(deltaker.id, oppdatertDeltakelse.deltakelse, clock)
+        }
+
+        val vurdertEndring = when (vurdering) {
             VurdertTiltaksdeltakerEndring.IngenEndring -> {
                 log.info { "Fant ingen relevante endringer for $logIder" }
                 return TiltaksdeltakelseEndringBehandlet.IngenRelevantEndring(oppdatertDeltakelse).right()
@@ -287,7 +293,7 @@ class OppdatertTiltaksdeltakelseJobb(
         sak: Sak,
         revurderingSomSkalOpprettes: AutomatiskRevurderingAvEndring,
         automatiskOpprettetGrunn: AutomatiskOpprettetRevurderingGrunn,
-        oppdatertTiltaksdeltakelse: Tiltaksdeltakelse.GirRett,
+        oppdatertTiltaksdeltakelse: LesbarNåtilstand,
         logIder: String,
         correlationId: CorrelationId,
     ): TiltaksdeltakelseEndringBehandlet.RevurderingOpprettet {
@@ -361,7 +367,7 @@ class OppdatertTiltaksdeltakelseJobb(
  * [nåtilstand] og [endring] er det jobben vurderte, og lagres i tiltakshistorikken.
  */
 sealed interface TiltaksdeltakelseEndringBehandlet {
-    val nåtilstand: Tiltaksdeltakelse.GirRett?
+    val nåtilstand: LesbarNåtilstand?
     val endring: TiltaksdeltakerEndring?
 
     data object IngenLesbarNåtilstand : TiltaksdeltakelseEndringBehandlet {
@@ -370,21 +376,21 @@ sealed interface TiltaksdeltakelseEndringBehandlet {
     }
 
     data class IngenRelevantEndring(
-        override val nåtilstand: Tiltaksdeltakelse.GirRett,
+        override val nåtilstand: LesbarNåtilstand,
     ) : TiltaksdeltakelseEndringBehandlet {
         override val endring = null
     }
 
     /** Deltakelsen er endret, men saken har en åpen behandling eller deltakelsen er avsluttet som forventet, se [AutomatiskRevurderingAvEndring]. */
     data class EndretUtenOppfølging(
-        override val nåtilstand: Tiltaksdeltakelse.GirRett,
+        override val nåtilstand: LesbarNåtilstand,
         override val endring: TiltaksdeltakerEndring,
     ) : TiltaksdeltakelseEndringBehandlet
 
     /** Revurderingen i [forberedtRevurdering] lagres i samme transaksjon som markøren nullstilles. */
     data class RevurderingOpprettet(
         val forberedtRevurdering: ForberedtRevurdering,
-        override val nåtilstand: Tiltaksdeltakelse.GirRett,
+        override val nåtilstand: LesbarNåtilstand,
         override val endring: TiltaksdeltakerEndring,
     ) : TiltaksdeltakelseEndringBehandlet {
         val revurderingId: RammebehandlingId get() = forberedtRevurdering.revurdering.id
@@ -393,7 +399,7 @@ sealed interface TiltaksdeltakelseEndringBehandlet {
     /** Revurderingen i [revurdering] har fått endringen som ny grunn, og grunnene lagres i samme transaksjon som markøren nullstilles. */
     data class GrunnLagtTilUbestemtRevurdering(
         val revurdering: Revurdering,
-        override val nåtilstand: Tiltaksdeltakelse.GirRett,
+        override val nåtilstand: LesbarNåtilstand,
         override val endring: TiltaksdeltakerEndring,
     ) : TiltaksdeltakelseEndringBehandlet {
         val revurderingId: RammebehandlingId get() = revurdering.id

@@ -26,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseMe
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseSomFratarRett
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
 import java.time.Clock
 import java.time.LocalDate
 
@@ -65,13 +66,23 @@ fun Tiltakshistorikk.finnDeltakelse(eksternDeltakerId: String): Tiltaksdeltakels
 
 /**
  * Nå-tilstanden dersom den kan tolkes av oss.
- * Gir null for deltakelser som ikke gir rett, eller har ukjent kildestatus — disse kan ikke tolkes (varsles av klienten).
+ * Det gjelder deltakelser som gir rett, og deltakelser som fratar retten til tiltakspenger.
+ * Gir null for andre deltakelser, eller deltakelser med ukjent kildestatus — disse kan ikke tolkes (varsles av klienten).
  * Statusen tolkes her, slik at et kontraktsbrudd (Komet `KLADD`) feiler høylytt allerede ved oppslaget.
  */
-fun Tiltaksdeltakelse.tilLesbarNåtilstand(clock: Clock): Tiltaksdeltakelse.GirRett? {
-    if (this !is Tiltaksdeltakelse.GirRett) return null
+fun Tiltaksdeltakelse.tilLesbarNåtilstand(clock: Clock): LesbarNåtilstand? {
+    val nåtilstand = when (this) {
+        is Tiltaksdeltakelse.GirRett -> LesbarNåtilstand.GirRett(this)
+
+        is Tiltaksdeltakelse.FratarRett -> LesbarNåtilstand.FratarRett(this)
+
+        is Tiltaksdeltakelse.GirIkkeRett,
+        is Tiltaksdeltakelse.UkjentTiltakstype,
+        is Tiltaksdeltakelse.Ugyldig,
+        -> return null
+    }
     kildestatus.tilTiltakDeltakerstatus(fraOgMed, clock) ?: return null
-    return this
+    return nåtilstand
 }
 
 /**

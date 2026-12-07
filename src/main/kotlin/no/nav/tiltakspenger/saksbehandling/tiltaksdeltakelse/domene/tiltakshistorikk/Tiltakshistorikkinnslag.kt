@@ -2,8 +2,6 @@ package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshist
 
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
-import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Arrangør
-import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.oppgave.OppgaveId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakerEndring
@@ -23,7 +21,7 @@ data class Tiltakshistorikkinnslag(
     val tiltaksdeltakerId: TiltaksdeltakerId,
     val eksternDeltakerId: String,
     val innhentet: LocalDateTime,
-    val verdi: Tiltaksdeltakelse.GirRett,
+    val verdi: LesbarNåtilstand,
     val endring: TiltaksdeltakerEndring?,
     val behandlingId: RammebehandlingId?,
     val oppgaveId: OppgaveId?,
@@ -35,20 +33,4 @@ data class Tiltakshistorikkinnslag(
     val førteTilBehandlingEllerOppgave: Boolean = behandlingId != null || oppgaveId != null
 
     val harRelevantEndring: Boolean = endring?.erRelevant == true
-}
-
-/**
- * Er true når nå-tilstanden er endret siden [forrige] innslag i tiltakshistorikken, eller når det ikke finnes noe forrige innslag.
- * Tittel og arrangør lagres ikke i tiltakshistorikken, og regnes derfor ikke som endringer.
- */
-fun Tiltaksdeltakelse.GirRett.erEndretFra(forrige: Tiltaksdeltakelse.GirRett?): Boolean =
-    forrige == null || utenTittelOgArrangør() != forrige.utenTittelOgArrangør()
-
-/** Nå-tilstanden slik den lagres i tiltakshistorikken, uten stedsinformasjonen tittel og arrangør. */
-fun Tiltaksdeltakelse.GirRett.utenTittelOgArrangør(): Tiltaksdeltakelse.GirRett {
-    val ukjentArrangør = Arrangør(hovedenhet = null, underenhet = null)
-    return when (this) {
-        is Tiltaksdeltakelse.GirRett.MedPeriode -> copy(tittel = null, arrangør = ukjentArrangør)
-        is Tiltaksdeltakelse.GirRett.UtenPeriode -> copy(tittel = null, arrangør = ukjentArrangør)
-    }
 }

@@ -9,7 +9,8 @@ import no.nav.tiltakspenger.saksbehandling.felles.overlapperMed
 /**
  * En tiltaksdeltakelse som fratar rett til tiltakspenger, og som derfor skal vises til saksbehandler.
  * Speiler [no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse.FratarRett], som i første omgang gjelder lønnstilskudd (alle typer).
- * Kan aldri innvilges, og får derfor ingen intern id i tiltaksdeltaker-tabellen.
+ * Kan aldri innvilges.
+ * Får bare en intern id i tiltaksdeltaker-tabellen når Team Tiltak melder om deltakelsen og den kan påvirke saken, se [no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.kafka.teamtiltak.TiltaksdeltakerTeamTiltakConsumer].
  *
  * @param eksternDeltakelseId Arena (TA1234567) eller Team Tiltak (UUID).
  * @param typeNavn Navn på tiltakstypen, f.eks. "Midlertidig lønnstilskudd".

@@ -15,6 +15,7 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
 import no.nav.tiltakspenger.saksbehandling.felles.lukketEllerÅpenPeriode
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilLokalKilde
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -28,11 +29,12 @@ import java.time.LocalDateTime
  * Tittel, arrangør og gjennomføringsnavn lagres ikke, siden de er stedsinformasjon eller fritekst som kan inneholde persondata.
  * Innslag som V276 konverterte fra et eldre format har i tillegg feltet `migrertFraTidligereFormat`, som sier hvilke verdier som kan være unøyaktige.
  * Feltet leses ikke tilbake, siden ukjente felter ignoreres.
+ * [tiltakstype] er null for deltakelser i tiltak som fratar retten til tiltakspenger, og skiller dem fra deltakelser som gir rett.
  */
 data class TiltaksdeltakelseNåtilstandDbJson(
     val eksternDeltakelseId: String,
     val gjennomføringId: String?,
-    val tiltakstype: String,
+    val tiltakstype: String?,
     val tiltakstypenavn: String,
     val tiltakskodeFraKilden: String,
     val fraOgMed: String?,
@@ -54,10 +56,17 @@ data class TiltaksdeltakelseNåtilstandDbJson(
     )
 }
 
-fun Tiltaksdeltakelse.GirRett.tilNåtilstandDbJson() = TiltaksdeltakelseNåtilstandDbJson(
+fun LesbarNåtilstand.tilNåtilstandDbJson(): TiltaksdeltakelseNåtilstandDbJson = when (this) {
+    is LesbarNåtilstand.GirRett -> deltakelse.tilNåtilstandDbJson()
+    is LesbarNåtilstand.FratarRett -> deltakelse.tilNåtilstandDbJson(tiltakstype = null)
+}
+
+fun Tiltaksdeltakelse.GirRett.tilNåtilstandDbJson(): TiltaksdeltakelseNåtilstandDbJson = tilNåtilstandDbJson(tiltakstype = tiltakstype.name)
+
+private fun Tiltaksdeltakelse.tilNåtilstandDbJson(tiltakstype: String?) = TiltaksdeltakelseNåtilstandDbJson(
     eksternDeltakelseId = id.verdi,
     gjennomføringId = gjennomføringId?.verdi,
-    tiltakstype = tiltakstype.name,
+    tiltakstype = tiltakstype,
     tiltakstypenavn = tiltakstypenavn,
     tiltakskodeFraKilden = tiltakskodeFraKilden,
     fraOgMed = fraOgMed?.toString(),
@@ -83,10 +92,9 @@ private fun Kildestatus.tilDbJson(): TiltaksdeltakelseNåtilstandDbJson.Kildesta
  * Tittel, arrangør og gjennomføringsnavn lagres ikke, og leses derfor tilbake som ukjente.
  * Kildestatusen gjenskapes fra koden i kontrakten, og blir en ukjent kildeverdi dersom vi ikke lenger kjenner koden igjen.
  */
-fun TiltaksdeltakelseNåtilstandDbJson.tilDomene(): Tiltaksdeltakelse.GirRett {
+fun TiltaksdeltakelseNåtilstandDbJson.tilDomene(): LesbarNåtilstand {
     val id = EksternDeltakelseId(eksternDeltakelseId)
     val kildestatus = kildestatus.tilDomene()
-    val tiltakstype = TiltakstypeSomGirRett.valueOf(tiltakstype)
     val arrangør = Arrangør(hovedenhet = null, underenhet = null)
     val omfang = Deltakelsesomfang(
         deltakelsesprosent = deltakelsesprosent,
@@ -94,35 +102,55 @@ fun TiltaksdeltakelseNåtilstandDbJson.tilDomene(): Tiltaksdeltakelse.GirRett {
         deltidsprosentPåGjennomføring = deltidsprosentPåGjennomføring,
     )
     val gjennomføringId = gjennomføringId?.let { GjennomføringId(it) }
-    return when (val periode = lukketEllerÅpenPeriode(fraOgMed?.let(LocalDate::parse), tilOgMed?.let(LocalDate::parse))) {
-        is Periode -> Tiltaksdeltakelse.GirRett.MedPeriode(
-            id = id,
-            kildestatus = kildestatus,
-            tiltakstype = tiltakstype,
-            tiltakstypenavn = tiltakstypenavn,
-            tiltakskodeFraKilden = tiltakskodeFraKilden,
-            tittel = null,
-            arrangør = arrangør,
-            omfang = omfang,
-            gjennomføringId = gjennomføringId,
-            gjennomføringsnavn = null,
-            periode = periode,
-        )
-
-        is ÅpenPeriode -> Tiltaksdeltakelse.GirRett.UtenPeriode(
-            id = id,
-            kildestatus = kildestatus,
-            tiltakstype = tiltakstype,
-            tiltakstypenavn = tiltakstypenavn,
-            tiltakskodeFraKilden = tiltakskodeFraKilden,
-            tittel = null,
-            arrangør = arrangør,
-            omfang = omfang,
-            gjennomføringId = gjennomføringId,
-            gjennomføringsnavn = null,
-            periode = periode,
+    val periode = lukketEllerÅpenPeriode(fraOgMed?.let(LocalDate::parse), tilOgMed?.let(LocalDate::parse))
+    if (tiltakstype == null) {
+        return LesbarNåtilstand.FratarRett(
+            Tiltaksdeltakelse.FratarRett(
+                id = id,
+                kildestatus = kildestatus,
+                tiltakstypenavn = tiltakstypenavn,
+                tiltakskodeFraKilden = tiltakskodeFraKilden,
+                tittel = null,
+                arrangør = arrangør,
+                omfang = omfang,
+                gjennomføringId = gjennomføringId,
+                gjennomføringsnavn = null,
+                periode = periode,
+            ),
         )
     }
+    val tiltakstype = TiltakstypeSomGirRett.valueOf(tiltakstype)
+    return LesbarNåtilstand.GirRett(
+        when (periode) {
+            is Periode -> Tiltaksdeltakelse.GirRett.MedPeriode(
+                id = id,
+                kildestatus = kildestatus,
+                tiltakstype = tiltakstype,
+                tiltakstypenavn = tiltakstypenavn,
+                tiltakskodeFraKilden = tiltakskodeFraKilden,
+                tittel = null,
+                arrangør = arrangør,
+                omfang = omfang,
+                gjennomføringId = gjennomføringId,
+                gjennomføringsnavn = null,
+                periode = periode,
+            )
+
+            is ÅpenPeriode -> Tiltaksdeltakelse.GirRett.UtenPeriode(
+                id = id,
+                kildestatus = kildestatus,
+                tiltakstype = tiltakstype,
+                tiltakstypenavn = tiltakstypenavn,
+                tiltakskodeFraKilden = tiltakskodeFraKilden,
+                tittel = null,
+                arrangør = arrangør,
+                omfang = omfang,
+                gjennomføringId = gjennomføringId,
+                gjennomføringsnavn = null,
+                periode = periode,
+            )
+        },
+    )
 }
 
 private fun TiltaksdeltakelseNåtilstandDbJson.KildestatusDbJson.tilDomene(): Kildestatus =

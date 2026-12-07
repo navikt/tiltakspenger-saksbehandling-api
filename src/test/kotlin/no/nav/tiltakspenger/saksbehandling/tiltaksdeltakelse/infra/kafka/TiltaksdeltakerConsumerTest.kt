@@ -399,5 +399,7 @@ class TiltaksdeltakerConsumerTest {
             stillingprosent = 80.0,
             antallDagerPerUke = 4.0,
             feilregistrert = false,
+            deltakerFnr = Fnr.random().verdi,
+            tiltakstype = "ARBEIDSTRENING",
         )
 }

@@ -1,5 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.kafka.teamtiltak
 
+import com.fasterxml.jackson.annotation.JsonEnumDefaultValue
+import com.fasterxml.jackson.annotation.JsonFormat
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelse
@@ -7,16 +9,39 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.Til
 import java.time.LocalDate
 import java.util.UUID
 
+/**
+ * Et utvalg av feltene i avtalemeldingen fra Team Tiltak (`AvtaleMelding` i tiltaksgjennomforing-api).
+ * [tiltakstype] er tiltakstypen slik Team Tiltak oppgir den, f.eks. `MIDLERTIDIG_LONNSTILSKUDD`.
+ * [deltakerFnr] er personopplysning, og skal aldri logges.
+ * Alle meldinger på topicen leses, også for brukere vi ikke kjenner.
+ * Ukjente enum-verdier leses derfor som `UKJENT`, og [deltakerFnr] og [tiltakstype] kan mangle, slik at en endring i kontrakten ikke stopper consumeren.
+ */
 data class TeamTiltakHendelseDTO(
     val avtaleId: UUID,
+    @param:JsonFormat(with = [JsonFormat.Feature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE])
     val hendelseType: HendelseType,
+    @param:JsonFormat(with = [JsonFormat.Feature.READ_UNKNOWN_ENUM_VALUES_USING_DEFAULT_VALUE])
     val avtaleStatus: AvtaleStatus,
     val startDato: LocalDate?,
     val sluttDato: LocalDate?,
     val stillingprosent: Double?,
     val antallDagerPerUke: Double?,
     val feilregistrert: Boolean,
+    val deltakerFnr: String?,
+    val tiltakstype: String?,
 ) {
+    /**
+     * Om tiltaket fratar retten til tiltakspenger (lønnstilskudd).
+     * Speiler tiltakstypene fra Team Tiltak som fratar rett i libs (`teamTiltakkoderSomFratarRett`), som ikke er tilgjengelig herfra.
+     * Jobben klassifiserer deltakelsen på nytt med libs når nå-tilstanden hentes fra tiltakshistorikk.
+     */
+    fun erTiltakSomFratarRett(): Boolean = tiltakstype in TILTAKSTYPER_SOM_FRATAR_RETT
+
+    override fun toString(): String =
+        "TeamTiltakHendelseDTO(avtaleId=$avtaleId, hendelseType=$hendelseType, avtaleStatus=$avtaleStatus, startDato=$startDato, " +
+            "sluttDato=$sluttDato, stillingprosent=$stillingprosent, antallDagerPerUke=$antallDagerPerUke, feilregistrert=$feilregistrert, " +
+            "deltakerFnr=${deltakerFnr?.let { "*****" }}, tiltakstype=$tiltakstype)"
+
     enum class AvtaleStatus {
         PÅBEGYNT,
         MANGLER_GODKJENNING,
@@ -25,6 +50,9 @@ data class TeamTiltakHendelseDTO(
         AVSLUTTET,
         AVBRUTT,
         ANNULLERT,
+
+        @JsonEnumDefaultValue
+        UKJENT,
     }
 
     enum class HendelseType {
@@ -84,6 +112,17 @@ data class TeamTiltakHendelseDTO(
         OPPFØLGING_AV_TILTAK_UTFØRT,
         PATCH,
         OPPDATERTE_AVTALEKRAV,
+
+        @JsonEnumDefaultValue
+        UKJENT,
+    }
+
+    companion object {
+        private val TILTAKSTYPER_SOM_FRATAR_RETT = setOf(
+            "MIDLERTIDIG_LONNSTILSKUDD",
+            "VARIG_LONNSTILSKUDD",
+            "FIREARIG_LONNSTILSKUDD",
+        )
     }
 
     fun tilTiltaksdeltakerHendelse(sakId: SakId, tiltaksdeltakerId: TiltaksdeltakerId) =

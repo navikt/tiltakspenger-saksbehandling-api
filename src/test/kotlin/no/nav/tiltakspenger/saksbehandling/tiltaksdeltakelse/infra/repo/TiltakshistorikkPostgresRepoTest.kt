@@ -6,7 +6,6 @@ import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.persistering.infra.sqlQuery
-import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.testStatusOpprettet
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedPostgres
@@ -17,6 +16,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverkse
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.Tiltakshistorikkinnslag
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.utenTittelOgArrangør
@@ -168,7 +168,7 @@ class TiltakshistorikkPostgresRepoTest {
     private suspend fun ApplicationTestBuilder.opprettSak(tac: TestApplicationContextMedPostgres): Sak =
         iverksettSøknadsbehandling(tac = tac).first
 
-    private fun nåtilstand(fraOgMed: LocalDate?, tilOgMed: LocalDate?): Tiltaksdeltakelse.GirRett =
+    private fun nåtilstand(fraOgMed: LocalDate?, tilOgMed: LocalDate?): LesbarNåtilstand.GirRett =
         ObjectMother.tiltaksdeltakelseTac(
             eksternTiltaksdeltakelseId = "ekstern-id",
             tiltakstype = TiltakstypeSomGirRett.ARBEIDSMARKEDSOPPLAERING,
@@ -181,9 +181,9 @@ class TiltakshistorikkPostgresRepoTest {
             prosent = 50f,
             kilde = Tiltakskilde.Komet,
             deltidsprosentGjennomforing = 80.0,
-        ).medPeriode(fraOgMed = fraOgMed, tilOgMed = tilOgMed).tilLibsDeltakelse()
+        ).medPeriode(fraOgMed = fraOgMed, tilOgMed = tilOgMed).tilLibsDeltakelse().let { LesbarNåtilstand.GirRett(it) }
 
-    private fun TestApplicationContextMedPostgres.innslag(sak: Sak, verdi: Tiltaksdeltakelse.GirRett): Tiltakshistorikkinnslag {
+    private fun TestApplicationContextMedPostgres.innslag(sak: Sak, verdi: LesbarNåtilstand): Tiltakshistorikkinnslag {
         val søknadstiltak = sak.søknader.single().tiltak.shouldNotBeNull()
         return Tiltakshistorikkinnslag(
             id = TiltakshistorikkId.random(),
@@ -199,7 +199,7 @@ class TiltakshistorikkPostgresRepoTest {
     }
 
     /** Lagrer et innslag for en ekte sak og deltaker, og returnerer verdien slik den ble skrevet. */
-    private fun TestApplicationContextMedPostgres.lagreOgHentVerdi(sak: Sak, verdi: Tiltaksdeltakelse.GirRett): String {
+    private fun TestApplicationContextMedPostgres.lagreOgHentVerdi(sak: Sak, verdi: LesbarNåtilstand): String {
         val innslag = innslag(sak, verdi)
         sessionFactory.withTransactionContext { tx -> tiltakContext.tiltakshistorikkRepo.lagre(innslag, tx) }
         return sessionFactory.hentTiltakshistorikk(innslag.tiltaksdeltakerId).single { it.id == innslag.id.toString() }.verdi

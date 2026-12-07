@@ -28,6 +28,7 @@ private enum class Endringstype {
     AVSLUTTET_SOM_FORVENTET,
     AVBRUTT_DELTAKELSE,
     IKKE_AKTUELL_DELTAKELSE,
+    HAR_TILTAK_SOM_FRATAR_RETT,
     FORLENGELSE,
     AVKORTET,
     ANDRE_ENDRINGER,
@@ -58,6 +59,8 @@ private data class NyUbestemtRevurderingBody(
         Endringstype.AVBRUTT_DELTAKELSE -> TiltaksdeltakerEndring.AvbruttDeltakelse.right()
 
         Endringstype.IKKE_AKTUELL_DELTAKELSE -> TiltaksdeltakerEndring.IkkeAktuellDeltakelse.right()
+
+        Endringstype.HAR_TILTAK_SOM_FRATAR_RETT -> TiltaksdeltakerEndring.HarTiltakSomFratarRett.right()
 
         Endringstype.FORLENGELSE -> nySluttdato?.let {
             TiltaksdeltakerEndring.Forlengelse(nySluttdato = it, endretDeltakelsesmengde = endretDeltakelsesmengde).right()

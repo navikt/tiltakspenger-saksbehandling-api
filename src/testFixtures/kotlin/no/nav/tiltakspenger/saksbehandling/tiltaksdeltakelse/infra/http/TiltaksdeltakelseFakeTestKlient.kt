@@ -69,14 +69,17 @@ class TiltaksdeltakelseFakeTestKlient : TiltaksdeltakelseKlient {
         correlationId: CorrelationId,
     ): Either<KunneIkkeHenteTiltakshistorikk, LibsTiltaksdeltakelse?> {
         hentTiltaksdeltakelseKall.get().add(fnr to eksternDeltakerId)
-        return data.get()[fnr]?.find { it.id.verdi == eksternDeltakerId }.right()
+        val alle = (data.get()[fnr] ?: emptyList()) + (fratarRett.get()[fnr] ?: emptyList())
+        return alle.find { it.id.verdi == eksternDeltakerId }.right()
     }
 
+    /** Lagrer eller erstatter deltakelsen som fratar rett. */
     fun lagreTiltaksdeltakelseSomFratarRett(
         fnr: Fnr,
         deltakelse: LibsTiltaksdeltakelse.FratarRett,
     ) {
-        fratarRett.get()[fnr] = (fratarRett.get()[fnr] ?: emptyList()) + deltakelse
+        val current = fratarRett.get()[fnr] ?: emptyList()
+        fratarRett.get()[fnr] = current.filterNot { it.id == deltakelse.id } + deltakelse
     }
 
     /**
