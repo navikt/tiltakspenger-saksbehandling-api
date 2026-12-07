@@ -7,6 +7,7 @@ import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.infra.route.harKode
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldeperiodebehandlingType
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
@@ -14,6 +15,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.avbrytM
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettOmgjøringInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettMeldekortbehandlingForSakId
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.tilUtfyltFraBruker
 import org.junit.jupiter.api.Test
@@ -289,22 +291,36 @@ class OpprettMeldekortbehandlingTest {
     }
 
     @Test
-    fun `feiler dersom kjedeIder er tom`() {
-        withTestApplicationContext { tac ->
+    fun `kan opprette og lagre meldekortbehandling uten meldeperioder`() {
+        withTestApplicationContextAndPostgres { tac ->
             val (sak, _, _) = this.iverksettSøknadsbehandling(
                 tac,
                 innvilgelsesperioder = innvilgelsesperioder(1.april(2025) til 10.april(2025)),
             )
 
-            opprettMeldekortbehandlingForSakId(
+            val (_, opprettet, json) = opprettMeldekortbehandlingForSakId(
                 tac = tac,
                 sakId = sak.id,
                 kjedeIder = emptyList(),
-                forventet = ForventetRespons(400, contentType = "application/json; charset=UTF-8"),
-                medJsonBody = { it harKode "kjedeider_mangler" },
-            )
+            )!!
 
-            tac.sakContext.sakRepo.hentForSakId(sak.id)!!.meldekortbehandlinger.size shouldBe 0
+            json.get("periode").isNull shouldBe true
+            json.get("meldeperioder").size() shouldBe 0
+            opprettet.meldeperioder.erTom shouldBe true
+            opprettet.periode shouldBe null
+            opprettet.erKlarTilUtfylling(tac.clock) shouldBe true
+
+            val (_, lagret) = oppdaterMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = opprettet.id,
+                meldeperioder = emptyList(),
+            )!!
+
+            lagret.meldeperioder.erTom shouldBe true
+            lagret.beregning shouldBe null
+            lagret.simulering shouldBe null
+            tac.meldekortContext.meldekortbehandlingRepo.hent(opprettet.id)!!.meldeperioder.erTom shouldBe true
         }
     }
 }

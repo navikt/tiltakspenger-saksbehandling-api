@@ -77,6 +77,20 @@ class SaksstatistikkMeldekortbehandlingTest {
     }
 
     @Test
+    fun `meldekortbehandling uten meldeperioder har ingen relatert behandling`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak) = iverksettSøknadsbehandling(tac = tac)
+            opprettMeldekortbehandlingForSakId(tac = tac, sakId = sak.id, kjedeIder = emptyList())!!
+
+            tac.sessionFactory.hentMeldekortstatistikk(sak.id).single().let {
+                it.hendelse shouldBe "opprettet_behandling"
+                it.relatertBehandlingId shouldBe null
+                it.behandlingAarsak shouldBe StatistikkBehandlingAarsak.MELDEKORT
+            }
+        }
+    }
+
+    @Test
     fun `meldekort fra bruker som gikk til manuell behandling gir tidspunktet det gikk til manuell behandling`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak) = iverksettSøknadsbehandling(tac = tac)

@@ -474,10 +474,10 @@ class BenkPostgresRepo(
                 m.status::text                  as status,
                 'MELDEKORTBEHANDLING'::text     as type,
                 array['MELDEKORTBEHANDLING']    as typer,
-                (
+                coalesce((
                     select jsonb_agg(el ->> 'kjedeId' order by el ->> 'kjedeId')
                     from jsonb_array_elements(m.meldeperioder) el
-                )                               as meldeperioder,
+                ), '[]'::jsonb)                 as meldeperioder,
                 (
                     select sum(
                         (dag->'beregningsdag'->>'beløp')::int

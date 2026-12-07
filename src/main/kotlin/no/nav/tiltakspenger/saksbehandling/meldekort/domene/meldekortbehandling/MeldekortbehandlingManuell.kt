@@ -77,11 +77,11 @@ data class MeldekortbehandlingManuell(
     override val beregning: Beregning get() = meldeperioder.beregning!!
 
     init {
-        require(meldeperioder.fraOgMed == beregningPeriode.fraOgMed) {
+        require(fraOgMed == beregningPeriode.fraOgMed) {
             "Fra og med dato for beregningsperioden og meldeperioden må være like"
         }
 
-        require(meldeperioder.tilOgMed <= beregningPeriode.tilOgMed) {
+        require(tilOgMed <= beregningPeriode.tilOgMed) {
             "Til og med dato for beregningsperioden må være nyere eller lik meldeperioden"
         }
 

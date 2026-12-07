@@ -46,7 +46,7 @@ class OppdaterMeldekortServiceTest {
                 val dager = OppdaterMeldekortbehandlingKommando.OppdatertMeldeperiode(
                     dager = nonEmptyListOf(
                         OppdatertDag(
-                            dag = ikkeUtfyltMeldekort.fraOgMed,
+                            dag = ikkeUtfyltMeldekort.fraOgMed!!,
                             status = IKKE_RETT_TIL_TILTAKSPENGER,
                         ),
                     ),
@@ -84,7 +84,7 @@ class OppdaterMeldekortServiceTest {
                     innvilgelsesperiode = Periode(3.januar(2023), 31.januar(2023)),
                 )
                 val ikkeUtfyltMeldekort = sak.meldekortbehandlinger.meldekortbehandlingerUnderBehandling.single()
-                val førsteDag = ikkeUtfyltMeldekort.fraOgMed.minusDays(1)
+                val førsteDag = ikkeUtfyltMeldekort.fraOgMed!!.minusDays(1)
                 val dager = OppdaterMeldekortbehandlingKommando.OppdatertMeldeperiode(
                     dager = dager(
                         førsteDag,
@@ -137,7 +137,7 @@ class OppdaterMeldekortServiceTest {
                     innvilgelsesperiode = Periode(3.januar(2023), 31.januar(2023)),
                 )
                 val ikkeUtfyltMeldekort = sak.meldekortbehandlinger.meldekortbehandlingerUnderBehandling.single()
-                val førsteDag = ikkeUtfyltMeldekort.fraOgMed
+                val førsteDag = ikkeUtfyltMeldekort.fraOgMed!!
                 val dager = OppdaterMeldekortbehandlingKommando.OppdatertMeldeperiode(
                     dager = dager(
                         førsteDag,
@@ -191,7 +191,7 @@ class OppdaterMeldekortServiceTest {
                     innvilgelsesperiode = Periode(3.januar(2023), 31.januar(2023)),
                 )
                 val ikkeUtfyltMeldekort = sak.meldekortbehandlinger.meldekortbehandlingerUnderBehandling.single()
-                val førsteDag = ikkeUtfyltMeldekort.fraOgMed
+                val førsteDag = ikkeUtfyltMeldekort.fraOgMed!!
                 val dager = OppdaterMeldekortbehandlingKommando.OppdatertMeldeperiode(
                     dager = dager(
                         førsteDag,
@@ -244,7 +244,7 @@ class OppdaterMeldekortServiceTest {
                     innvilgelsesperiode = Periode(3.januar(2023), 31.januar(2023)),
                 )
                 val ikkeUtfyltMeldekort = sak.meldekortbehandlinger.meldekortbehandlingerUnderBehandling.single()
-                val førsteDag = ikkeUtfyltMeldekort.fraOgMed
+                val førsteDag = ikkeUtfyltMeldekort.fraOgMed!!
                 val dager = OppdaterMeldekortbehandlingKommando.OppdatertMeldeperiode(
                     dager = dager(
                         førsteDag,
@@ -298,7 +298,7 @@ class OppdaterMeldekortServiceTest {
                     innvilgelsesperiode = Periode(3.januar(2023), 31.januar(2023)),
                 )
                 val ikkeUtfyltMeldekort = sak.meldekortbehandlinger.meldekortbehandlingerUnderBehandling.single()
-                val førsteDag = ikkeUtfyltMeldekort.fraOgMed
+                val førsteDag = ikkeUtfyltMeldekort.fraOgMed!!
                 tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
                     OppdaterMeldekortbehandlingKommando(
                         sakId = sak.id,

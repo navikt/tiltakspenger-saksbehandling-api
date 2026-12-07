@@ -56,8 +56,8 @@ data class MeldekortbehandlingDTO(
     val begrunnelse: SladdbarVerdi<String?>,
     val attesteringer: List<AttesteringDTO>,
     val utbetalingsstatus: UtbetalingsstatusDTO,
-    /** Sammenhengende totalperiode på tvers av alle [meldeperioder]. */
-    val periode: PeriodeDTO,
+    /** Sammenhengende totalperiode på tvers av alle [meldeperioder], eller null dersom behandlingen ikke har noen meldeperioder. */
+    val periode: PeriodeDTO?,
     /**
      * Én eller flere meldeperioder.
      * Sortert kronologisk på fra-og-med.
@@ -132,7 +132,7 @@ fun Meldekortbehandling.tilMeldekortbehandlingDTO(
         begrunnelse = begrunnelse?.verdi.ikkeSladdet(),
         attesteringer = attesteringer.toAttesteringDTO(),
         utbetalingsstatus = vedtak?.utbetaling?.status?.toUtbetalingsstatusDTO() ?: this.tilUtbetalingsstatusDTO(),
-        periode = meldeperioder.totalPeriode.toDTO(),
+        periode = meldeperioder.totalPeriode?.toDTO(),
         meldeperioder = meldeperioder.meldeperioderMedBeregninger.map { it.tilMeldeperiodebehandlingDTO() },
         avbrutt = avbrutt?.toAvbruttDTO(),
         simulertBeregning = this.toSimulertBeregning(beregninger)?.toSimulertBeregningDTO(),

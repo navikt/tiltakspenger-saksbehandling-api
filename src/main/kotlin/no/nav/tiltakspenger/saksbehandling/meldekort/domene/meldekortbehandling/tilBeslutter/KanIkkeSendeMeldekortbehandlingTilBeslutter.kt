@@ -23,6 +23,9 @@ sealed interface KanIkkeSendeMeldekortbehandlingTilBeslutter {
 
     data object MeldeperiodeneErIkkeFullstendigUtfylt : KanIkkeSendeMeldekortbehandlingTilBeslutter
 
+    /** Behandlingen må ha minst én meldeperiode for å kunne sendes til beslutter. */
+    data object IngenMeldeperioder : KanIkkeSendeMeldekortbehandlingTilBeslutter
+
     /** Notatet som journalføres er begrunnelsen, så den kan ikke være tom når saksbehandler har valgt å journalføre. */
     data object MåHaBegrunnelseForÅJournalføreNotat : KanIkkeSendeMeldekortbehandlingTilBeslutter
 }

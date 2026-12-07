@@ -1,12 +1,10 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling
 
 import arrow.core.Either
-import arrow.core.NonEmptyList
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.nonEmptyListOf
 import arrow.core.right
-import arrow.core.toNonEmptyListOrThrow
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
@@ -109,7 +107,8 @@ data class MeldekortUnderBehandling(
         // TODO jah: I første omgang kjører vi simulering som best effort.
         // Men dersom den feiler, er det viktig at vi nuller den ut.
         // Også kan vi senere tvinge den på, evt. kunne ha et flagg som dropper kjøre simulering.
-        val simuleringMedMetadata = simuler(oppdatertBehandling).getOrElse { null }
+        // En behandling uten meldeperioder har ingen beregning å simulere.
+        val simuleringMedMetadata = if (oppdatertePerioder.erTom) null else simuler(oppdatertBehandling).getOrElse { null }
 
         return Pair(
             oppdatertBehandling.oppdaterSimulering(simulering = simuleringMedMetadata?.simulering) as MeldekortUnderBehandling,
@@ -121,6 +120,10 @@ data class MeldekortUnderBehandling(
         kommando: SendMeldekortbehandlingTilBeslutterKommando,
         clock: Clock,
     ): Either<KanIkkeSendeMeldekortbehandlingTilBeslutter, MeldekortbehandlingManuell> {
+        if (meldeperioder.erTom) {
+            return KanIkkeSendeMeldekortbehandlingTilBeslutter.IngenMeldeperioder.left()
+        }
+
         validerSaksbehandlerOgTilstand(kommando.saksbehandler, this.meldeperioder, clock).onLeft {
             return it.tilKanIkkeSendeMeldekortTilBeslutter().left()
         }
@@ -213,8 +216,10 @@ data class MeldekortUnderBehandling(
         return Unit.right()
     }
 
+    /** En behandling uten meldeperioder har ingen dager å fylle ut, og regnes som klar. */
     fun erKlarTilUtfylling(clock: Clock): Boolean {
-        return !LocalDate.now(clock).isBefore(periode.fraOgMed)
+        val fraOgMed = fraOgMed ?: return true
+        return !LocalDate.now(clock).isBefore(fraOgMed)
     }
 
     override fun oppdaterSimulering(simulering: Simulering?): Meldekortbehandling {
@@ -266,14 +271,15 @@ fun Sak.opprettManuellMeldekortbehandling(
 }
 
 /**
- * Oppretter en manuell meldekortbehandling som omfatter én eller flere meldeperiodekjeder.
+ * Oppretter en manuell meldekortbehandling som omfatter null, én eller flere meldeperiodekjeder.
+ * Uten kjeder blir behandlingen tom, og saksbehandler legger til meldeperioder etter at den er opprettet.
  * Meldeperiodene sorteres etter periode, og hver kjede får sin egen [MeldeperiodebehandlingType] basert på om kjeden er behandlet fra før.
  * Hver meldeperiode knyttes til de ubehandlede meldekortene fra bruker på kjeden, se [ubehandledeBrukersMeldekort].
  * Behandlingen arver prioriteringen til en korrigering fra bruker som venter på behandling av en av kjedene, se [prioriteringFraKorrigeringSomVenterPåBehandling].
  * Krever at [saksbehandler] har rollen saksbehandler eller beslutter, og kaster [no.nav.tiltakspenger.saksbehandling.felles.exceptions.TilgangException] ellers.
  */
 fun Sak.opprettManuellMeldekortbehandling(
-    kjedeIder: NonEmptyList<MeldeperiodeKjedeId>,
+    kjedeIder: List<MeldeperiodeKjedeId>,
     navkontor: Navkontor,
     saksbehandler: Saksbehandler,
     klagebehandlingId: KlagebehandlingId?,
@@ -305,7 +311,7 @@ fun Sak.opprettManuellMeldekortbehandling(
                 meldekortbehandlingId = meldekortId,
                 brukersMeldekort = this.ubehandledeBrukersMeldekort(kjedeId),
             )
-    }.sortedBy { it.periode.fraOgMed }.toNonEmptyListOrThrow()
+    }.sortedBy { it.periode.fraOgMed }
 
     val nå = nå(clock)
 

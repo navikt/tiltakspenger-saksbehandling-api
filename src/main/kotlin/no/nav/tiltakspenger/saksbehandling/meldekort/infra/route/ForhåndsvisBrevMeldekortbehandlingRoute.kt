@@ -111,6 +111,14 @@ private fun KunneIkkeForhåndsviseBrevMeldekortbehandling.tilStatusOgErrorJson()
             ),
         )
 
+        KunneIkkeForhåndsviseBrevMeldekortbehandling.IngenMeldeperioder -> Pair(
+            HttpStatusCode.BadRequest,
+            ErrorJson(
+                "Kan ikke forhåndsvise vedtaksbrev for en behandling uten meldeperioder.",
+                "ingen_meldeperioder",
+            ),
+        )
+
         KunneIkkeForhåndsviseBrevMeldekortbehandling.FantIkkeMeldekortbehandling -> Pair(
             HttpStatusCode.NotFound,
             ErrorJson(

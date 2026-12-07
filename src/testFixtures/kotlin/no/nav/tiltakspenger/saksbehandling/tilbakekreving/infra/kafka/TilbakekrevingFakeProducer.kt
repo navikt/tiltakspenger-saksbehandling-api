@@ -76,7 +76,7 @@ class TilbakekrevingFakeProducer(
             }
 
             is MeldekortId -> hentMeldekortbehandling(behandlingId)?.let {
-                it.periode to it.simulering
+                it.periode!! to it.simulering
             }
 
             else -> throw IllegalArgumentException()

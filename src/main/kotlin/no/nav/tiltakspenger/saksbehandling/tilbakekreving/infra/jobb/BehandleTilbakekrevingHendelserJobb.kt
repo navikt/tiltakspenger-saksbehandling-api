@@ -243,7 +243,7 @@ class BehandleTilbakekrevingHendelserJobb(
     }
 
     private fun Meldekortbehandling.tilSvarDTO(behov: TilbakekrevingInfoBehovHendelse): TilbakekrevingInfoSvarDTO {
-        require(this.erGodkjent) {
+        require(this.erGodkjent && this is Meldekortbehandling.Behandlet) {
             "Meldekortet må være godkjent for å produsere svar på info-behov - id: $id, status: $status"
         }
 
@@ -267,8 +267,8 @@ class BehandleTilbakekrevingHendelserJobb(
             utvidPerioder = listOf(
                 TilbakekrevingUtvidPeriode(
                     kravgrunnlagPeriode = TilbakekrevingPeriodeDTO(
-                        fom = this.beregning!!.fraOgMed,
-                        tom = this.beregning!!.tilOgMed,
+                        fom = this.beregning.fraOgMed,
+                        tom = this.beregning.tilOgMed,
                     ),
                     vedtaksperiode = TilbakekrevingPeriodeDTO(
                         fom = this.periode.fraOgMed,

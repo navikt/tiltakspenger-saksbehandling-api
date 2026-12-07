@@ -17,7 +17,7 @@ class MeldeperiodebehandlingerTest {
         val meldekort = ObjectMother.meldekortUnderBehandling()
         val beregning = ObjectMother.meldekortBeregning(
             meldekortId = meldekort.id,
-            startDato = meldekort.fraOgMed,
+            startDato = meldekort.fraOgMed!!,
             kjedeId = meldekort.meldeperioder.first().kjedeId,
         )
 
@@ -51,7 +51,7 @@ class MeldeperiodebehandlingerTest {
         val meldekort = ObjectMother.meldekortUnderBehandling()
         val beregningForBehandlingen = ObjectMother.meldekortBeregning(
             meldekortId = meldekort.id,
-            startDato = meldekort.fraOgMed,
+            startDato = meldekort.fraOgMed!!,
             kjedeId = meldekort.meldeperioder.first().kjedeId,
         )
         // Representerer en påfølgende periode som ikke er en del av behandlingen.

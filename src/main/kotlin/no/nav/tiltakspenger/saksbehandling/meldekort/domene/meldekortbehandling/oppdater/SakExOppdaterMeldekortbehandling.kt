@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling
 
 import arrow.core.Either
 import arrow.core.left
+import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.saksbehandling.beregning.beregnMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortUnderBehandling
@@ -42,11 +43,14 @@ suspend fun Sak.oppdaterMeldekort(
         it.tilUtfyltMeldeperiode(meldeperiode)
     }
 
-    val beregning = this.beregnMeldekort(
-        meldekortIdSomBeregnes = meldekortbehandling.id,
-        meldeperioderSomBeregnes = meldeperioder,
-        beregningstidspunkt = nå(clock),
-    )
+    // En behandling uten meldeperioder har ingenting å beregne.
+    val beregning = meldeperioder.toNonEmptyListOrNull()?.let {
+        this.beregnMeldekort(
+            meldekortIdSomBeregnes = meldekortbehandling.id,
+            meldeperioderSomBeregnes = it,
+            beregningstidspunkt = nå(clock),
+        )
+    }
 
     return meldekortbehandling.oppdater(
         kommando = kommando,

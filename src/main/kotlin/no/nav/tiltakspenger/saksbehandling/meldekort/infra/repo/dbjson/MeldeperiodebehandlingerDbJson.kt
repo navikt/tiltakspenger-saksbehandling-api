@@ -1,6 +1,5 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo.dbjson
 
-import arrow.core.toNonEmptyListOrThrow
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.json.deserializeList
 import no.nav.tiltakspenger.libs.json.serialize
@@ -81,7 +80,7 @@ fun String.tilMeldeperiodebehandlinger(
         )
     }
     return Meldeperiodebehandlinger(
-        meldeperioder = meldeperioder.toNonEmptyListOrThrow(),
+        meldeperioder = meldeperioder,
         beregning = beregning,
     )
 }

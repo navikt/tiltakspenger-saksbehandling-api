@@ -1,7 +1,5 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling
 
-import arrow.core.NonEmptyList
-import arrow.core.NonEmptySet
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
@@ -80,14 +78,18 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
 
     val beregning: Beregning? get() = meldeperioder.beregning
 
-    val periode: Periode get() = meldeperioder.totalPeriode
-    val fraOgMed: LocalDate get() = periode.fraOgMed
-    val tilOgMed: LocalDate get() = periode.tilOgMed
+    /**
+     * Null dersom behandlingen ikke har noen meldeperioder.
+     * Det kan bare skje før behandlingen er sendt til beslutter, se [Behandlet.periode].
+     */
+    val periode: Periode? get() = meldeperioder.totalPeriode
+    val fraOgMed: LocalDate? get() = periode?.fraOgMed
+    val tilOgMed: LocalDate? get() = periode?.tilOgMed
 
     val ingenDagerGirRett: Boolean get() = meldeperioder.ingenDagerGirRett
     val erFullstendigUtfylt: Boolean get() = meldeperioder.erFullstendigUtfylt
 
-    val kjedeIder: NonEmptySet<MeldeperiodeKjedeId> get() = meldeperioder.kjedeIder
+    val kjedeIder: Set<MeldeperiodeKjedeId> get() = meldeperioder.kjedeIder
 
     val erSattPåVent: Boolean get() = ventestatus.erSattPåVent
 
@@ -112,7 +114,7 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
     override val erAvbrutt: Boolean
         get() = avbrutt != null
 
-    val rammevedtakIder: NonEmptyList<VedtakId> get() = meldeperioder.rammevedtakIder
+    val rammevedtakIder: List<VedtakId> get() = meldeperioder.rammevedtakIder
 
     val harKorrigering: Boolean get() = meldeperioder.any { it.type == MeldeperiodebehandlingType.KORRIGERING }
     val erAutomatiskBehandling: Boolean get() = this is MeldekortBehandletAutomatisk
@@ -279,6 +281,13 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
         override val beløpTotal: Int get() = beregning.totalBeløp
         override val ordinærBeløp: Int get() = beregning.ordinærBeløp
         override val barnetilleggBeløp: Int get() = beregning.barnetilleggBeløp
+
+        /** En behandlet meldekortbehandling har alltid minst én meldeperiode. */
+        override val periode: Periode get() = requireNotNull(meldeperioder.totalPeriode) {
+            "Behandlet meldekortbehandling $id mangler meldeperioder"
+        }
+        override val fraOgMed: LocalDate get() = periode.fraOgMed
+        override val tilOgMed: LocalDate get() = periode.tilOgMed
 
         override fun toSimulertBeregning(beregninger: MeldeperiodeBeregningerVedtatt): SimulertBeregning {
             return super<BeregningMedSimulering>.toSimulertBeregning(beregninger)
