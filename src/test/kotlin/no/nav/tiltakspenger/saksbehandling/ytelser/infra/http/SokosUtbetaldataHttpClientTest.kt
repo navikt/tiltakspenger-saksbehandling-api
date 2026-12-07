@@ -24,9 +24,7 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.person.Fødselsnumre
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.request.SokosHentUtbetalingsinformasjonRequest
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.SokosUtbetalingResponse
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.SokosUtbetalingResponse
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
@@ -278,7 +276,7 @@ class SokosUtbetaldataHttpClientTest {
     /**
      * Pinner requesten utbetaldata faktisk får.
      *
-     * `rolle` og `periodetype` har defaultverdier i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.request.SokosHentUtbetalingsinformasjonRequest] og er derfor usynlige på kallstedet.
+     * `rolle` og `periodetype` har defaultverdier i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.request.SokosHentUtbetalingsinformasjonRequest] og er derfor usynlige på kallstedet.
      * Endres en av dem, endres hvilke rader vi får tilbake — uten at noen mapping feiler.
      */
     @Test
