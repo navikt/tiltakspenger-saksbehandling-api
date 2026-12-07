@@ -10,6 +10,7 @@ import arrow.core.toNonEmptyListOrNull
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
+import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.BehandlingUtbetaling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.ManueltBehandlesGrunn
@@ -178,6 +179,9 @@ class DelautomatiskRevurderingSteg(
     /**
      * Validerer den utfylte revurderingen og sender den til beslutning, uten å lagre noe.
      * Gir alle grunnene til at revurderingen må behandles manuelt dersom den ikke kan sendes til beslutning.
+     *
+     * Har bruker tiltak som fratar rett og som kan overlappe med det som er innvilget etter revurderingen, overlates revurderingen også til saksbehandler.
+     * Jobben for tiltaksdeltakelser følger ikke opp et slikt tiltak når saken har en åpen behandling, siden den forventer at behandlingen fanger det opp.
      */
     fun sendTilBeslutning(
         sak: Sak,
@@ -186,6 +190,8 @@ class DelautomatiskRevurderingSteg(
         grunner: GrunnerVedSendTilBeslutning,
     ): Either<NonEmptyList<ManueltBehandlesGrunn>, Revurdering> {
         val manueltBehandlesGrunner = mutableListOf<ManueltBehandlesGrunn>()
+
+        manueltBehandlesGrunner.addAll(utfylt.saksopplysninger.grunnerForTiltakSomFratarRett(sak.innvilgelsesperioderEtter(utfylt)))
 
         utfylt.validerKanIverksetteUtbetaling().onLeft {
             it.logg(log) { "Utbetalingen på automatisk revurdering kan ikke iverksettes - ${utfylt.loggkontekst(correlationId)}" }
@@ -281,6 +287,16 @@ data class SimulertUtbetaling(
     val utbetalingskontroll: Utbetalingskontroll,
     val simuleringMedMetadata: SimuleringMedMetadata,
 )
+
+/**
+ * De innvilgede periodene på saken etter at [utfylt] er iverksatt.
+ * Revurderingen erstatter det som er innvilget i vedtaksperioden med sine egne innvilgelsesperioder.
+ */
+private fun Sak.innvilgelsesperioderEtter(utfylt: Rammebehandling): List<Periode> {
+    val gjeldende = rammevedtaksliste.innvilgelsesperioder.perioder
+    val utenforVedtaksperioden = utfylt.vedtaksperiode?.let { vedtaksperiode -> gjeldende.flatMap { it.trekkFra(vedtaksperiode) } } ?: gjeldende
+    return utenforVedtaksperioden + utfylt.innvilgelsesperioder?.perioder.orEmpty()
+}
 
 /**
  * Grunnene som lagres når en automatisk revurdering ikke kan sendes til beslutning, slik at saksbehandler ser hvilken type revurdering det gjaldt.

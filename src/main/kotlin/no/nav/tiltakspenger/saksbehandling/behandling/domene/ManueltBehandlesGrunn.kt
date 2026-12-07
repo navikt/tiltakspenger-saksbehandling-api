@@ -18,11 +18,11 @@ enum class ManueltBehandlesGrunn {
     SAKSOPPLYSNING_OVERLAPPENDE_TILTAK,
     SAKSOPPLYSNING_MINDRE_ENN_14_DAGER_MELLOM_TILTAK_OG_SOKNAD,
 
-    /** Bruker har lønnstilskudd i søknadsperioden, som fratar rett til tiltakspenger. */
+    /** Bruker har lønnstilskudd i perioden som behandles, som fratar rett til tiltakspenger. */
     SAKSOPPLYSNING_HAR_LONNSTILSKUDD,
 
     /**
-     * Bruker har et annet tiltak enn lønnstilskudd i søknadsperioden som fratar rett til tiltakspenger.
+     * Bruker har et annet tiltak enn lønnstilskudd i perioden som behandles, som fratar rett til tiltakspenger.
      * Alle tiltak som fratar rett er i dag lønnstilskudd, så denne er forberedt på at det kommer flere typer.
      */
     SAKSOPPLYSNING_HAR_TILTAK_SOM_FRATAR_RETT,

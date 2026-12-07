@@ -23,15 +23,16 @@ private val statuserSomKanFåNyeEndringer = setOf(
 
 /**
  * Plukker ut innslagene for tiltaksdeltakelsene i behandlingens saksopplysninger, innhentet fra behandlingen ble opprettet til den ble iverksatt eller avbrutt.
- * Innslaget som utløste en automatisk opprettet behandling tas alltid med.
+ * Innslag for tiltak som fratar rett tas med fra samme tidsrom, siden de sjelden er blant saksopplysningenes tiltaksdeltakelser, og jobben overlater dem til en åpen behandling.
+ * Innslagene som er knyttet til behandlingen, som det som utløste en automatisk opprettet behandling og senere grunner i en ubestemt revurdering, tas alltid med.
  */
 fun List<Tiltakshistorikkinnslag>.forBehandling(behandling: Rammebehandling): TiltakshistorikkForBehandling {
     val deltakelser = behandling.saksopplysninger.tiltaksdeltakelser.map { it.internDeltakelseId }.toSet()
     val avsluttet = behandling.iverksattTidspunkt ?: behandling.avbrutt?.tidspunkt
     val utløsende = this.find { it.behandlingId == behandling.id }
     val innslag = this.filter { innslag ->
-        innslag == utløsende || (
-            innslag.tiltaksdeltakerId in deltakelser &&
+        innslag.behandlingId == behandling.id || (
+            (innslag.tiltaksdeltakerId in deltakelser || innslag.verdi is LesbarNåtilstand.FratarRett) &&
                 !innslag.innhentet.isBefore(behandling.opprettet) &&
                 (avsluttet == null || !innslag.innhentet.isAfter(avsluttet))
             )
