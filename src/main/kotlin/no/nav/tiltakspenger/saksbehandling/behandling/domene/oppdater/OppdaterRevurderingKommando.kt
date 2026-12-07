@@ -99,7 +99,7 @@ sealed interface OppdaterRevurderingKommando : OppdaterBehandlingKommando {
      * Saksbehandler velger periodene for tiltaksdeltakelsene vedtaket forlenges for, og antall dager per meldeperiode, som ved en innvilgelse.
      * Resten utledes fra vedtaket som forlenges, se [no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.utledForlengelse].
      *
-     * @param innvilgelsesperioder Må starte dagen etter vedtaket som forlenges, og kan ikke ha hull.
+     * @param innvilgelsesperioder Må starte på den første dagen som forlenges, og kan ha hull, som ved en innvilgelse.
      * @param barnetillegg Null betyr at barnetillegget utledes på nytt fra vedtaket som forlenges.
      */
     data class Forlengelse(

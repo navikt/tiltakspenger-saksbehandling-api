@@ -22,10 +22,10 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
     data class MåStarte(val fraOgMed: LocalDate) : KanIkkeForlenge
 
     /**
-     * Tiltaksdeltakelsen må forlenges sammenhengende fra og med [forlengesFraOgMed], som er dagen etter at den sist var innvilget i vedtaket.
-     * Den kan verken forlenges fra en annen dag eller ha hull i forlengelsen.
+     * Tiltaksdeltakelsen må forlenges fra og med [forlengesFraOgMed], som er dagen etter at den sist var innvilget i vedtaket.
+     * Den kan ha hull senere i forlengelsen, men ikke forlenges fra en annen dag.
      */
-    data class MåForlengesSammenhengendeFra(
+    data class MåForlengesFra(
         val tiltaksdeltakerId: TiltaksdeltakerId,
         val forlengesFraOgMed: LocalDate,
     ) : KanIkkeForlenge
@@ -41,9 +41,6 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
      * Antall dager per meldeperiode kan endres der, men ikke barnetillegget.
      */
     data class MåVidereføreBarnetillegget(val periode: Periode) : KanIkkeForlenge
-
-    /** Det finnes dager i [forlengelsesperiode] uten innvilgelsesperiode. */
-    data class KanIkkeHaHull(val forlengelsesperiode: Periode) : KanIkkeForlenge
 
     /** Bare tiltaksdeltakelser med gyldig deltakelse kan forlenges. */
     data object KanIkkeHaReversertOpphør : KanIkkeForlenge

@@ -7,8 +7,11 @@ import arrow.core.nonEmptyListOf
 import arrow.core.right
 import no.nav.tiltakspenger.libs.dato.norskDatoFormatter
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.libs.periode.leggSammen
 import no.nav.tiltakspenger.libs.periode.til
+import no.nav.tiltakspenger.libs.periodisering.IkkeTomPeriodisering
 import no.nav.tiltakspenger.libs.periodisering.SammenhengendePeriodisering
+import no.nav.tiltakspenger.libs.periodisering.tilIkkeTomPeriodisering
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.Barnetillegg
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.BarnetilleggV1
@@ -26,7 +29,8 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import java.time.LocalDate
 
 /**
- * Utleder barnetillegget i forlengelsen [innvilgelsesperiode] fra det gjeldende barnetillegget i vedtaket som forlenges.
+ * Utleder barnetillegget i forlengelsen [innvilgelsesperioder] fra det gjeldende barnetillegget i vedtaket som forlenges.
+ * Dagene mellom innvilgelsesperiodene har ikke barnetillegg.
  *
  * Er det gjeldende barnetillegget [BarnetilleggV2], videreføres barna som har barnetillegg i delen av vedtaket som videreføres, for hele forlengelsen.
  * Delen som videreføres, er fra og med første dag i forlengelsen til og med [sisteInnvilgedeDag], eller bare [sisteInnvilgedeDag] når forlengelsen starter dagen etter vedtaket.
@@ -42,8 +46,9 @@ import java.time.LocalDate
 fun Sak.utledBarnetilleggForForlengelse(
     tiltaksdeltakerIder: NonEmptyList<TiltaksdeltakerId>,
     sisteInnvilgedeDag: LocalDate,
-    innvilgelsesperiode: Periode,
+    innvilgelsesperioder: NonEmptyList<Periode>,
 ): Either<ManueltBehandlesGrunn, Barnetillegg> {
+    val innvilgelsesperiode = innvilgelsesperioder.first().fraOgMed til innvilgelsesperioder.last().tilOgMed
     val gjeldendeBarnetillegg = rammevedtaksliste.innvilgetTidslinje.hentVerdiForDag(sisteInnvilgedeDag)?.barnetillegg
     if (gjeldendeBarnetillegg is BarnetilleggV2) {
         val videreførtFraVedtaket = minOf(innvilgelsesperiode.fraOgMed, sisteInnvilgedeDag) til sisteInnvilgedeDag
@@ -63,14 +68,14 @@ fun Sak.utledBarnetilleggForForlengelse(
 
         val barnetillegg = BarnetilleggV2(
             barn = barnMedBarnetillegg
-                .filter { it.periodeMedRett.overlapperMed(innvilgelsesperiode) }
+                .filter { it.periodeMedRett.overlappendePerioder(innvilgelsesperioder).isNotEmpty() }
                 .map { it.copy(perioder = null) },
             begrunnelse = null,
         )
         return barnetillegg.copy(
             begrunnelse = lagBegrunnelseBarnetillegg(
                 antallBarnIVedtaket = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(videreførtFraVedtaket.fraOgMed) ?: AntallBarn.ZERO,
-                antallBarn = barnetillegg.periodisering(nonEmptyListOf(innvilgelsesperiode)) as SammenhengendePeriodisering,
+                antallBarn = barnetillegg.periodisering(innvilgelsesperioder),
             ),
         ).right()
     }
@@ -85,7 +90,8 @@ fun Sak.utledBarnetilleggForForlengelse(
         sisteInnvilgedeDag = sisteInnvilgedeDag,
         antallBarnIVedtaket = antallBarnIVedtaket,
         innvilgelsesperiode = innvilgelsesperiode,
-    ).map { antallBarn ->
+    ).map { sammenhengende ->
+        val antallBarn = sammenhengende.krympTilInnvilgelsesperioder(innvilgelsesperioder)
         BarnetilleggV1(
             periodisering = antallBarn,
             begrunnelse = lagBegrunnelseBarnetillegg(antallBarnIVedtaket = antallBarnIVedtaket, antallBarn = antallBarn),
@@ -134,6 +140,10 @@ fun Sak.utledAntallBarn(
     return barnFraSøknaden.periodiserAntallBarn(innvilgelsesperiode).right()
 }
 
+/** Antall barn i [innvilgelsesperioder], uten dagene mellom dem. */
+fun SammenhengendePeriodisering<AntallBarn>.krympTilInnvilgelsesperioder(innvilgelsesperioder: NonEmptyList<Periode>): IkkeTomPeriodisering<AntallBarn> =
+    innvilgelsesperioder.leggSammen().flatMap { krymp(it).perioderMedVerdi }.tilIkkeTomPeriodisering()
+
 /**
  * Søknaden fra den siste innvilgede søknadsbehandlingen av en av [tiltaksdeltakerIder], eller null om den ikke finnes.
  * Barna i søknaden gjelder søkeren og ikke tiltaket, så den siste søknaden er den mest oppdaterte når flere tiltaksdeltakelser forlenges.
@@ -150,7 +160,7 @@ private fun Sak.søknadenSomErInnvilget(tiltaksdeltakerIder: NonEmptyList<Tiltak
  */
 fun lagBegrunnelseBarnetillegg(
     antallBarnIVedtaket: AntallBarn,
-    antallBarn: SammenhengendePeriodisering<AntallBarn>,
+    antallBarn: IkkeTomPeriodisering<AntallBarn>,
 ): Begrunnelse? = when {
     antallBarn.inneholderKun(AntallBarn.ZERO) -> null
 

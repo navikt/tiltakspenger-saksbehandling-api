@@ -14,7 +14,7 @@ import java.time.LocalDate
  * @param innvilgetIVedtaket Periodene tiltaksdeltakelsen er innvilget for i vedtaket og fortsatt er gjeldende i slutten av vedtaket.
  * Overlapper forlengelsen disse periodene, videreføres de uendret i forlengelsen.
  * @param forlengesFraOgMed Dagen etter at tiltaksdeltakelsen sist var innvilget i vedtaket.
- * Tiltaksdeltakelsen forlenges sammenhengende fra og med denne dagen, også når dagen er innenfor vedtaket.
+ * Tiltaksdeltakelsen forlenges fra og med denne dagen, også når dagen er innenfor vedtaket.
  * @param kanForlenges Om tiltaksdeltakelsen i saksopplysningene kan innvilges og varer [forlengesFraOgMed].
  * En deltakelse som for eksempel er feilregistrert eller ikke lenger aktuell, kan ikke forlenges selv om datoene dekker forlengelsen.
  */

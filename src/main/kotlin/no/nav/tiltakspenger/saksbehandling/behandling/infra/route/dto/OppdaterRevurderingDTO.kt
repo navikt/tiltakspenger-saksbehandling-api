@@ -63,7 +63,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
 
     /**
      * @param innvilgelsesperioder Periodene for tiltaksdeltakelsene vedtaket forlenges for, som ved en innvilgelse.
-     * Må starte dagen etter vedtaket som forlenges, og kan ikke ha hull.
+     * Må starte på den første dagen som forlenges, og kan ha hull.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
      */
     data class Forlengelse(

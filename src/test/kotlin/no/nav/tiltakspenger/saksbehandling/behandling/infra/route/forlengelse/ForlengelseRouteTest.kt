@@ -24,6 +24,7 @@ import no.nav.tiltakspenger.libs.periodisering.tilIkkeTomPeriodisering
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.BarnMedBarnetillegg
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.Barnetillegg
+import no.nav.tiltakspenger.saksbehandling.barnetillegg.BarnetilleggV1
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.BarnetilleggV2
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.lagreBarnetilleggSomV1
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.AntallDagerForMeldeperiode
@@ -375,7 +376,7 @@ class ForlengelseRouteTest {
     }
 
     @Test
-    fun `hver tiltaksdeltakelse forlenges sammenhengende fra dagen etter at den sist var innvilget, og kan deles opp for å endre antall dager`() {
+    fun `hver tiltaksdeltakelse forlenges fra dagen etter at den sist var innvilget, og kan deles opp for å endre antall dager`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, vedtak, deltakelser) = iverksettVedtakMedToTiltaksdeltakelser(tac)
             val (kortDeltakelse, langDeltakelse) = deltakelser
@@ -394,20 +395,10 @@ class ForlengelseRouteTest {
                 ).third
 
             oppdaterMedPerioder(
-                listOf(1.april(2025) til 10.april(2025)),
-                listOf(21.april(2025) til 31.mai(2025)),
-                listOf((1.april(2025) til 10.april(2025)) to 8, (21.april(2025) til 31.mai(2025)) to 8),
-            ).skalHaFeilkode("forlengelse_kan_ikke_ha_hull")
-            oppdaterMedPerioder(
-                listOf(1.april(2025) til 30.april(2025)),
-                listOf(1.april(2025) til 10.april(2025), 21.april(2025) til 31.mai(2025)),
-                listOf((1.april(2025) til 31.mai(2025)) to 8),
-            ).skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_sammenhengende")
-            oppdaterMedPerioder(
                 listOf(1.april(2025) til 30.april(2025)),
                 listOf(11.april(2025) til 31.mai(2025)),
                 listOf((1.april(2025) til 31.mai(2025)) to 8),
-            ).skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_sammenhengende")
+            ).skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_fra")
 
             val (_, oppdatert, json) = oppdaterForlengelse(
                 tac = tac,
@@ -433,6 +424,109 @@ class ForlengelseRouteTest {
             val (_, forlengelsesvedtak) = iverksettForBehandlingId(tac, sak.id, forlengelse.id)!!
             forlengelsesvedtak.periode shouldBe (1.april(2025) til 31.mai(2025))
             forlengelsesvedtak.rammebehandling.tiltakOgAntallDager() shouldBe forventet
+        }
+    }
+
+    @Test
+    fun `forlengelsen kan ha hull, både samlet og for hver tiltaksdeltakelse, og dagene i hullene innvilges ikke`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, vedtak, deltakelser) = iverksettVedtakMedToTiltaksdeltakelser(tac)
+            val (kortDeltakelse, langDeltakelse) = deltakelser
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            val (_, oppdatert) = oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(
+                        kortDeltakelse to listOf(1.april(2025) til 10.april(2025)),
+                        langDeltakelse to listOf(1.april(2025) til 10.april(2025), 21.april(2025) til 31.mai(2025), 16.juni(2025) til 30.juni(2025)),
+                    ),
+                    antallDager = listOf(
+                        (1.april(2025) til 10.april(2025)) to 8,
+                        (21.april(2025) til 31.mai(2025)) to 8,
+                        (16.juni(2025) til 30.juni(2025)) to 6,
+                    ),
+                ),
+            )
+
+            val forventet = listOf(
+                Triple(1.april(2025) til 10.april(2025), setOf(kortDeltakelse, langDeltakelse), 8),
+                Triple(21.april(2025) til 31.mai(2025), setOf(langDeltakelse), 8),
+                Triple(16.juni(2025) til 30.juni(2025), setOf(langDeltakelse), 6),
+            )
+            oppdatert.tiltakOgAntallDager() shouldBe forventet
+
+            sendTilBeslutningOgTa(tac, sak.id, oppdatert)
+            val (_, forlengelsesvedtak) = iverksettForBehandlingId(tac, sak.id, forlengelse.id)!!
+            forlengelsesvedtak.periode shouldBe (1.april(2025) til 30.juni(2025))
+            forlengelsesvedtak.rammebehandling.tiltakOgAntallDager() shouldBe forventet
+        }
+    }
+
+    @Test
+    fun `barnetillegget utledes bare for dagene forlengelsen innvilger, når den har hull`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, vedtak) = iverksettVedtakDerEttAvToBarnFyller16IForlengelsen(tac)
+            val (oppdatertSak, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+            val tiltaksdeltakerId = oppdatertSak.tiltaksdeltakelsenSomForlenges(forlengelse.id)
+            val perioder = listOf(1.april(2025) til 20.april(2025), 11.mai(2025) til 31.mai(2025))
+
+            val (_, oppdatert, json) = oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(tiltaksdeltakerId to perioder),
+                    antallDager = perioder.map { it to 10 },
+                ),
+            )
+
+            JSONObject(json).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe false
+            oppdatert.barnetilleggsperioder() shouldBe listOf(
+                PeriodeMedVerdi(AntallBarn(2), 1.april(2025) til 20.april(2025)),
+                PeriodeMedVerdi(AntallBarn(1), 11.mai(2025) til 31.mai(2025)),
+            )
+            sendTilBeslutningOgTa(tac, sak.id, oppdatert)
+            iverksettForBehandlingId(tac, sak.id, forlengelse.id).shouldNotBeNull()
+        }
+    }
+
+    @Test
+    fun `barnetillegget i eldre vedtak utledes eller videreføres bare for dagene forlengelsen innvilger, når den har hull`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val perioder = listOf(1.april(2025) til 20.april(2025), 11.mai(2025) til 31.mai(2025))
+
+            suspend fun forlengMedHull(sak: Sak, vedtak: Rammevedtak): Pair<Rammebehandling, String> {
+                tac.lagreBarnetilleggSomV1(vedtak.rammebehandling.id)
+                val (oppdatertSak, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+                val (_, oppdatert, json) = oppdaterForlengelse(
+                    tac = tac,
+                    sakId = sak.id,
+                    behandlingId = forlengelse.id,
+                    innvilgelsesperioder = forlengelsesperioder(
+                        tiltak = listOf(oppdatertSak.tiltaksdeltakelsenSomForlenges(forlengelse.id) to perioder),
+                        antallDager = perioder.map { it to 10 },
+                    ),
+                )
+                return oppdatert to json
+            }
+
+            val (utledet, utledetJson) = iverksettVedtakDerEttAvToBarnFyller16IForlengelsen(tac).let { (sak, vedtak) -> forlengMedHull(sak, vedtak) }
+            JSONObject(utledetJson).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe false
+            utledet.barnetillegg.shouldBeInstanceOf<BarnetilleggV1>()
+            utledet.barnetilleggsperioder() shouldBe listOf(
+                PeriodeMedVerdi(AntallBarn(2), 1.april(2025) til 20.april(2025)),
+                PeriodeMedVerdi(AntallBarn(1), 11.mai(2025) til 31.mai(2025)),
+            )
+
+            val (videreførtSak, videreførtVedtak) = iverksettVedtakSomKanForlenges(tac, barnetillegg = barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)))
+            val (videreført, videreførtJson) = forlengMedHull(videreførtSak, videreførtVedtak)
+            JSONObject(videreførtJson).getBoolean("kanIkkeUtledeBarnetillegg") shouldBe true
+            videreført.barnetilleggsperioder() shouldBe perioder.map { PeriodeMedVerdi(AntallBarn(1), it) }
+            sendTilBeslutningOgTa(tac, videreførtSak.id, videreført)
+            iverksettForBehandlingId(tac, videreførtSak.id, videreført.id).shouldNotBeNull()
         }
     }
 
@@ -463,7 +557,7 @@ class ForlengelseRouteTest {
             oppdater(a to (1.april(2025) til 31.mai(2025)), b to (1.mars(2025) til 31.mai(2025)), forventet = feil(400))
                 .third.skalHaFeilkode("forlengelse_må_videreføre_vedtaket")
             oppdater(a to (1.mars(2025) til 31.mai(2025)), b to (2.mars(2025) til 31.mai(2025)), forventet = feil(400))
-                .third.skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_sammenhengende")
+                .third.skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_fra")
             oppdater(a to (1.februar(2025) til 31.mai(2025)), b to (1.mars(2025) til 31.mai(2025)), forventet = feil(400))
                 .third.skalHaFeilkode("forlengelse_må_starte_første_dag_som_forlenges")
 
@@ -595,7 +689,7 @@ class ForlengelseRouteTest {
                     antallDager = listOf((1.februar(2025) til 31.mai(2025)) to 10),
                 ),
                 forventet = feil(400),
-            ).third.skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_sammenhengende")
+            ).third.skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_fra")
         }
     }
 
@@ -1009,8 +1103,7 @@ class ForlengelseRouteTest {
                 ).third
 
             oppdaterMedPerioder(31.mars(2025) til 31.mai(2025)).skalHaFeilkode("forlengelse_må_starte_første_dag_som_forlenges")
-            oppdaterMedPerioder(2.april(2025) til 31.mai(2025)).skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_sammenhengende")
-            oppdaterMedPerioder(1.april(2025) til 30.april(2025), 2.mai(2025) til 31.mai(2025)).skalHaFeilkode("forlengelse_kan_ikke_ha_hull")
+            oppdaterMedPerioder(2.april(2025) til 31.mai(2025)).skalHaFeilkode("tiltaksdeltakelsen_må_forlenges_fra")
             oppdaterMedPerioder(1.april(2025) til 31.mai(2025), erReversertOpphør = true).skalHaFeilkode("forlengelse_kan_ikke_ha_reversert_opphør")
             oppdater(1.juli(2025)).skalHaFeilkode("tiltaksdeltakelsen_dekker_ikke_forlengelsen")
             oppdaterForlengelse(tac, sak.id, forlengelse.id, tilOgMed = 31.mai(2025), tiltaksdeltakerId = TiltaksdeltakerId.random(), forventet = feil(400))

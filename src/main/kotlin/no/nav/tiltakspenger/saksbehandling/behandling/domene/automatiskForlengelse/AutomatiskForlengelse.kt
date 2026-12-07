@@ -173,7 +173,7 @@ fun Sak.utledAutomatiskForlengelse(
         utledBarnetilleggForForlengelse(
             tiltaksdeltakerIder = nonEmptyListOf(tiltaksdeltakerId),
             sisteInnvilgedeDag = sisteInnvilgedeDag!!,
-            innvilgelsesperiode = it,
+            innvilgelsesperioder = nonEmptyListOf(it),
         ).onLeft { grunn -> grunner.add(grunn) }.getOrNull()
     }
 

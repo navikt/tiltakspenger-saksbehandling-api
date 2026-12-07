@@ -1,14 +1,15 @@
 package no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse
 
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.left
-import arrow.core.nonEmptyListOf
 import arrow.core.right
 import arrow.core.toNonEmptyListOrThrow
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.leggSammen
+import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.periodisering.IkkeTomPeriodisering
 import no.nav.tiltakspenger.libs.periodisering.SammenhengendePeriodisering
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
@@ -45,8 +46,9 @@ data class UtledetForlengelse(
  *
  * Saksbehandler velger periodene for hver tiltaksdeltakelse og antall dager per meldeperiode, på samme måte som ved en innvilgelse.
  * Tiltaksdeltakelsene må være blant [tiltaksdeltakelserIForlengetVedtak].
- * Hver av dem forlenges sammenhengende fra dagen etter at den sist var innvilget i vedtaket, og kan bare deles opp for å endre antall dager.
- * Forlengelsen starter på den første dagen som forlenges, eller dagen etter vedtaket om ingen tiltaksdeltakelser forlenges tidligere, og kan ikke ha hull.
+ * Hver av dem forlenges fra dagen etter at den sist var innvilget i vedtaket, og kan ha hull senere i forlengelsen.
+ * Forlengelsen starter på den første dagen som forlenges, eller dagen etter vedtaket om ingen tiltaksdeltakelser forlenges tidligere.
+ * Dagene i hullene innvilges ikke, som ved en innvilgelse.
  * Starter den inne i vedtaket, omgjør den slutten av vedtaket, og tiltaksdeltakelsene som er innvilget der, må videreføres.
  * Hver tiltaksdeltakelse i saksopplysningene må dekke periodene den innvilges for i forlengelsen.
  * Forlengelsen kan ikke overlappe andre vedtak, og kan ikke ha reversert opphør.
@@ -77,9 +79,6 @@ fun Sak.utledForlengelse(
     }
 
     val forlengelsesperiode = innvilgelsesperioder.totalPeriode
-    if (!innvilgelsesperioder.erSammenhengende) {
-        return KanIkkeForlenge.KanIkkeHaHull(forlengelsesperiode).left()
-    }
 
     val tiltaksdeltakelserIVedtaket = tiltaksdeltakelserIForlengetVedtak(forlenger, revurdering.saksopplysninger)
     val nyePerioderPerTiltaksdeltakelse = innvilgelsesperioder.perioderMedVerdi.toList().flatMap { (innvilgelsesperiode, periode) ->
@@ -104,10 +103,10 @@ fun Sak.utledForlengelse(
         }
     }.groupBy({ it.first }, { it.second }).mapValues { (_, perioder) -> perioder.flatten().leggSammen() }
 
-    // Hver tiltaksdeltakelse forlenges sammenhengende fra dagen etter at den sist var innvilget i vedtaket.
+    // Hver tiltaksdeltakelse forlenges fra dagen etter at den sist var innvilget i vedtaket.
     nyePerioderPerTiltaksdeltakelse.forEach { (tiltaksdeltakelse, nyePerioder) ->
-        if (nyePerioder.isNotEmpty() && (nyePerioder.size > 1 || nyePerioder.first().fraOgMed != tiltaksdeltakelse.forlengesFraOgMed)) {
-            return KanIkkeForlenge.MåForlengesSammenhengendeFra(tiltaksdeltakelse.internDeltakelseId, tiltaksdeltakelse.forlengesFraOgMed).left()
+        if (nyePerioder.isNotEmpty() && nyePerioder.first().fraOgMed != tiltaksdeltakelse.forlengesFraOgMed) {
+            return KanIkkeForlenge.MåForlengesFra(tiltaksdeltakelse.internDeltakelseId, tiltaksdeltakelse.forlengesFraOgMed).left()
         }
     }
     val nyePerioder = nyePerioderPerTiltaksdeltakelse.values.flatten()
@@ -140,7 +139,7 @@ fun Sak.utledForlengelse(
     }
 
     val valgtBarnetillegg = barnetillegg?.let {
-        it.tilBarnetillegg(nonEmptyListOf(forlengelsesperiode)).getOrElse { feil -> return KanIkkeForlenge.UgyldigBarnetillegg(feil).left() }
+        it.tilBarnetillegg(innvilgelsesperioder.perioder).getOrElse { feil -> return KanIkkeForlenge.UgyldigBarnetillegg(feil).left() }
     }
     if (valgtBarnetillegg != null && videreførtPeriode != null && !erLiktVedtaket(valgtBarnetillegg.periodisering(innvilgelsesperioder.perioder), videreførtPeriode)) {
         return KanIkkeForlenge.MåVidereføreBarnetillegget(videreførtPeriode).left()
@@ -149,7 +148,7 @@ fun Sak.utledForlengelse(
     val utledetBarnetillegg = utledBarnetilleggForForlengelse(
         tiltaksdeltakerIder = innvilgelsesperioder.verdier.flatMap { it.internDeltakelseIder }.distinct().toNonEmptyListOrThrow(),
         sisteInnvilgedeDag = forlenger.sisteInnvilgedeDag,
-        innvilgelsesperiode = forlengelsesperiode,
+        innvilgelsesperioder = innvilgelsesperioder.perioder,
     ).flatMap { utledet ->
         when {
             videreførtPeriode == null || erLiktVedtaket(utledet.periodisering(innvilgelsesperioder.perioder), videreførtPeriode) -> utledet.right()
@@ -160,7 +159,7 @@ fun Sak.utledForlengelse(
     return UtledetForlengelse(
         innvilgelsesperioder = innvilgelsesperioder,
         barnetillegg = valgtBarnetillegg ?: utledetBarnetillegg.getOrElse {
-            videreførBarnetillegg(forlenger, forlengelsesperiode, videreførtPeriode)
+            videreførBarnetillegg(forlenger, innvilgelsesperioder.perioder, videreførtPeriode)
         },
         kanIkkeUtledeBarnetillegg = utledetBarnetillegg.isLeft(),
         omgjørRammevedtak = omgjørRammevedtak,
@@ -177,13 +176,15 @@ private fun Sak.erLiktVedtaket(antallBarn: IkkeTomPeriodisering<AntallBarn>, vid
 /**
  * Barnetillegget når det ikke kan utledes fra vedtaket som forlenges.
  * Antall barn i vedtaket videreføres uendret i [videreførtPeriode], og antall barn på siste innvilgede dag i vedtaket i resten av forlengelsen.
+ * Dagene mellom [innvilgelsesperioder] har ikke barnetillegg.
  */
 private fun Sak.videreførBarnetillegg(
     forlenger: ForlengerRammevedtak,
-    forlengelsesperiode: Periode,
+    innvilgelsesperioder: NonEmptyList<Periode>,
     videreførtPeriode: Periode?,
 ): BarnetilleggV1 {
     val antallBarnPåSisteInnvilgedeDag = rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(forlenger.sisteInnvilgedeDag) ?: AntallBarn.ZERO
+    val forlengelsesperiode = innvilgelsesperioder.first().fraOgMed til innvilgelsesperioder.last().tilOgMed
     val antallBarn = SammenhengendePeriodisering(antallBarnPåSisteInnvilgedeDag, forlengelsesperiode).let { utenVidereført ->
         when (videreførtPeriode) {
             null -> utenVidereført
@@ -191,7 +192,7 @@ private fun Sak.videreførBarnetillegg(
             else -> rammevedtaksliste.barnetilleggsperioder.krymp(videreførtPeriode).perioderMedVerdi
                 .fold(utenVidereført) { acc, (antall, periode) -> acc.setVerdiForDelperiode(antall, periode) as SammenhengendePeriodisering }
         }
-    }
+    }.krympTilInnvilgelsesperioder(innvilgelsesperioder)
     return BarnetilleggV1(
         periodisering = antallBarn,
         begrunnelse = lagBegrunnelseBarnetillegg(antallBarnIVedtaket = antallBarnPåSisteInnvilgedeDag, antallBarn = antallBarn),

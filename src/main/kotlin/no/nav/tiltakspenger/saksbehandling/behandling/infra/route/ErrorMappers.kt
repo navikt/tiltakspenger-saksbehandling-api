@@ -92,9 +92,9 @@ fun KanIkkeOppdatereBehandling.tilStatusOgErrorJson(): Pair<HttpStatusCode, Erro
         "forlengelse_må_starte_første_dag_som_forlenges",
     )
 
-    is KanIkkeForlenge.MåForlengesSammenhengendeFra -> HttpStatusCode.BadRequest to ErrorJson(
-        "Tiltaksdeltakelsen ${this.tiltaksdeltakerId} må forlenges sammenhengende fra ${this.forlengesFraOgMed}, som er dagen etter at den sist var innvilget i vedtaket",
-        "tiltaksdeltakelsen_må_forlenges_sammenhengende",
+    is KanIkkeForlenge.MåForlengesFra -> HttpStatusCode.BadRequest to ErrorJson(
+        "Tiltaksdeltakelsen ${this.tiltaksdeltakerId} må forlenges fra ${this.forlengesFraOgMed}, som er dagen etter at den sist var innvilget i vedtaket",
+        "tiltaksdeltakelsen_må_forlenges_fra",
     )
 
     is KanIkkeForlenge.MåVidereføreVedtaket -> HttpStatusCode.BadRequest to ErrorJson(
@@ -105,11 +105,6 @@ fun KanIkkeOppdatereBehandling.tilStatusOgErrorJson(): Pair<HttpStatusCode, Erro
     is KanIkkeForlenge.MåVidereføreBarnetillegget -> HttpStatusCode.BadRequest to ErrorJson(
         "Forlengelsen må videreføre barnetillegget i ${this.periode} fra vedtaket som forlenges",
         "forlengelse_må_videreføre_barnetillegget",
-    )
-
-    is KanIkkeForlenge.KanIkkeHaHull -> HttpStatusCode.BadRequest to ErrorJson(
-        "Forlengelsen ${this.forlengelsesperiode} kan ikke ha hull",
-        "forlengelse_kan_ikke_ha_hull",
     )
 
     KanIkkeForlenge.KanIkkeHaReversertOpphør -> HttpStatusCode.BadRequest to ErrorJson(

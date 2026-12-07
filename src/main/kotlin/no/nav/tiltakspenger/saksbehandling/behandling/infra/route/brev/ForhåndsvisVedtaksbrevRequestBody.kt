@@ -192,7 +192,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
     }
 
     /**
-     * @param innvilgelsesperioder Må starte dagen etter vedtaket som forlenges, og kan ikke ha hull.
+     * @param innvilgelsesperioder Må starte på den første dagen som forlenges, og kan ha hull.
      * @param barnetillegg Null betyr at barnetillegget utledes fra vedtaket som forlenges.
      */
     data class Forlengelse(
