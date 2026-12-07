@@ -21,7 +21,7 @@ data class Tiltakshistorikkinnslag(
     val tiltaksdeltakerId: TiltaksdeltakerId,
     val eksternDeltakerId: String,
     val innhentet: LocalDateTime,
-    val verdi: LesbarNåtilstand,
+    val verdi: TiltaksdeltakelseRelevant,
     val endring: TiltaksdeltakerEndring?,
     val behandlingId: RammebehandlingId?,
     val oppgaveId: OppgaveId?,

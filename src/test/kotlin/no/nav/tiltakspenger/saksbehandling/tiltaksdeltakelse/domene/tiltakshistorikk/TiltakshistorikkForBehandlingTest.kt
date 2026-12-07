@@ -21,7 +21,7 @@ class TiltakshistorikkForBehandlingTest {
         tiltaksdeltakerId: TiltaksdeltakerId = saksopplysninger.tiltaksdeltakelser.single().internDeltakelseId,
         endring: TiltaksdeltakerEndring? = TiltaksdeltakerEndring.AvbruttDeltakelse,
         behandlingId: RammebehandlingId? = null,
-        verdi: LesbarNåtilstand? = null,
+        verdi: TiltaksdeltakelseRelevant? = null,
     ): Tiltakshistorikkinnslag {
         val deltakelse = saksopplysninger.tiltaksdeltakelser.single()
         return Tiltakshistorikkinnslag(
@@ -30,7 +30,7 @@ class TiltakshistorikkForBehandlingTest {
             tiltaksdeltakerId = tiltaksdeltakerId,
             eksternDeltakerId = deltakelse.eksternDeltakelseId,
             innhentet = innhentet,
-            verdi = verdi ?: LesbarNåtilstand.GirRett(deltakelse.tilLibsDeltakelse()),
+            verdi = verdi ?: TiltaksdeltakelseRelevant.GirRett(deltakelse.tilLibsDeltakelse()),
             endring = endring,
             behandlingId = behandlingId,
             oppgaveId = null,
@@ -140,7 +140,7 @@ class TiltakshistorikkForBehandlingTest {
             behandling.sistEndret.plusSeconds(1),
             tiltaksdeltakerId = TiltaksdeltakerId.random(),
             endring = TiltaksdeltakerEndring.HarTiltakSomFratarRett,
-            verdi = LesbarNåtilstand.FratarRett(lønnstilskudd),
+            verdi = TiltaksdeltakelseRelevant.FratarRett(lønnstilskudd),
         )
 
         listOf(fratarRett).forBehandling(behandling) shouldBe TiltakshistorikkForBehandling(

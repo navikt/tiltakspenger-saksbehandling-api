@@ -52,8 +52,8 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.Tiltaksd
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.OppdatertTiltaksdeltakelseJobb
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet.EndretUtenOppfølging
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet.IngenLesbarNåtilstand
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet.IngenRelevantEndring
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet.IngenRelevantTiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet.RevurderingOpprettet
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakerEndring
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.repo.hentTiltakshistorikk
@@ -208,7 +208,7 @@ class OppdatertTiltaksdeltakelseJobbTest {
                         deltakelseStatus = TiltakDeltakerstatus.Deltar,
                     )
                 },
-                forventetResultat = if (nåtilstandMangler) IngenLesbarNåtilstand::class else IngenRelevantEndring::class,
+                forventetResultat = if (nåtilstandMangler) IngenRelevantTiltaksdeltakelse::class else IngenRelevantEndring::class,
             )
 
             val senesteVenterTil = nå(tac.clock).plusSeconds(1).withNano(0)

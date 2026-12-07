@@ -16,7 +16,7 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIntern
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.utenTittelOgArrangør
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.medPeriode
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.tilLibsDeltakelse
@@ -132,7 +132,7 @@ class TiltaksdeltakelseNåtilstandDbJsonTest {
     /** Tiltakstypen finnes bare for deltakelser som gir rett, så en deltakelse som fratar rett lagres uten. */
     @Test
     fun `deltakelse i tiltak som fratar rett lagres uten tiltakstype, og leses tilbake`() {
-        val nåtilstand = LesbarNåtilstand.FratarRett(
+        val nåtilstand = TiltaksdeltakelseRelevant.FratarRett(
             testdeltakelse(
                 id = "ekstern-id",
                 kildestatus = TeamTiltakstatus.Kjent(TeamTiltakstatus.Type.GJENNOMFORES),
@@ -172,7 +172,7 @@ class TiltaksdeltakelseNåtilstandDbJsonTest {
     @ParameterizedTest
     @MethodSource("nåtilstanderSomLesesTilbake")
     fun `nå-tilstanden leses tilbake slik den ble lagret, uten tittel og arrangør`(nåtilstand: Tiltaksdeltakelse.GirRett) {
-        nåtilstand.tilNåtilstandDbJson().tilDomene() shouldBe LesbarNåtilstand.GirRett(nåtilstand).utenTittelOgArrangør()
+        nåtilstand.tilNåtilstandDbJson().tilDomene() shouldBe TiltaksdeltakelseRelevant.GirRett(nåtilstand).utenTittelOgArrangør()
     }
 
     @Test

@@ -15,7 +15,7 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
 import no.nav.tiltakspenger.saksbehandling.felles.lukketEllerÅpenPeriode
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilLokalKilde
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -56,9 +56,9 @@ data class TiltaksdeltakelseNåtilstandDbJson(
     )
 }
 
-fun LesbarNåtilstand.tilNåtilstandDbJson(): TiltaksdeltakelseNåtilstandDbJson = when (this) {
-    is LesbarNåtilstand.GirRett -> deltakelse.tilNåtilstandDbJson()
-    is LesbarNåtilstand.FratarRett -> deltakelse.tilNåtilstandDbJson(tiltakstype = null)
+fun TiltaksdeltakelseRelevant.tilNåtilstandDbJson(): TiltaksdeltakelseNåtilstandDbJson = when (this) {
+    is TiltaksdeltakelseRelevant.GirRett -> deltakelse.tilNåtilstandDbJson()
+    is TiltaksdeltakelseRelevant.FratarRett -> deltakelse.tilNåtilstandDbJson(tiltakstype = null)
 }
 
 fun Tiltaksdeltakelse.GirRett.tilNåtilstandDbJson(): TiltaksdeltakelseNåtilstandDbJson = tilNåtilstandDbJson(tiltakstype = tiltakstype.name)
@@ -92,7 +92,7 @@ private fun Kildestatus.tilDbJson(): TiltaksdeltakelseNåtilstandDbJson.Kildesta
  * Tittel, arrangør og gjennomføringsnavn lagres ikke, og leses derfor tilbake som ukjente.
  * Kildestatusen gjenskapes fra koden i kontrakten, og blir en ukjent kildeverdi dersom vi ikke lenger kjenner koden igjen.
  */
-fun TiltaksdeltakelseNåtilstandDbJson.tilDomene(): LesbarNåtilstand {
+fun TiltaksdeltakelseNåtilstandDbJson.tilDomene(): TiltaksdeltakelseRelevant {
     val id = EksternDeltakelseId(eksternDeltakelseId)
     val kildestatus = kildestatus.tilDomene()
     val arrangør = Arrangør(hovedenhet = null, underenhet = null)
@@ -104,7 +104,7 @@ fun TiltaksdeltakelseNåtilstandDbJson.tilDomene(): LesbarNåtilstand {
     val gjennomføringId = gjennomføringId?.let { GjennomføringId(it) }
     val periode = lukketEllerÅpenPeriode(fraOgMed?.let(LocalDate::parse), tilOgMed?.let(LocalDate::parse))
     if (tiltakstype == null) {
-        return LesbarNåtilstand.FratarRett(
+        return TiltaksdeltakelseRelevant.FratarRett(
             Tiltaksdeltakelse.FratarRett(
                 id = id,
                 kildestatus = kildestatus,
@@ -120,7 +120,7 @@ fun TiltaksdeltakelseNåtilstandDbJson.tilDomene(): LesbarNåtilstand {
         )
     }
     val tiltakstype = TiltakstypeSomGirRett.valueOf(tiltakstype)
-    return LesbarNåtilstand.GirRett(
+    return TiltaksdeltakelseRelevant.GirRett(
         when (periode) {
             is Periode -> Tiltaksdeltakelse.GirRett.MedPeriode(
                 id = id,

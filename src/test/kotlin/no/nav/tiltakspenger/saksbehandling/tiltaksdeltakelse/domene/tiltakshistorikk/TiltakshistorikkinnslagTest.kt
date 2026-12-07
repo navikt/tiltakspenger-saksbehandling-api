@@ -13,19 +13,19 @@ import java.time.LocalDate
 
 class TiltakshistorikkinnslagTest {
 
-    private fun nåtilstand(tilOgMed: LocalDate? = LocalDate.of(2026, 3, 31)): LesbarNåtilstand.GirRett =
+    private fun nåtilstand(tilOgMed: LocalDate? = LocalDate.of(2026, 3, 31)): TiltaksdeltakelseRelevant.GirRett =
         ObjectMother.tiltaksdeltakelseTac(
             eksternTiltaksdeltakelseId = "ekstern-id",
             fom = LocalDate.of(2026, 1, 1),
             tom = LocalDate.of(2026, 3, 31),
-        ).medPeriode(fraOgMed = LocalDate.of(2026, 1, 1), tilOgMed = tilOgMed).tilLibsDeltakelse().let { LesbarNåtilstand.GirRett(it) }
+        ).medPeriode(fraOgMed = LocalDate.of(2026, 1, 1), tilOgMed = tilOgMed).tilLibsDeltakelse().let { TiltaksdeltakelseRelevant.GirRett(it) }
 
-    private fun LesbarNåtilstand.GirRett.medTittelOgArrangør(): LesbarNåtilstand.GirRett {
+    private fun TiltaksdeltakelseRelevant.GirRett.medTittelOgArrangør(): TiltaksdeltakelseRelevant.GirRett {
         val tittel = Tilknytningstittel("Kurs i sveising")
         val arrangør = Arrangør(hovedenhet = Virksomhetsnavn("Hovedenhet AS"), underenhet = Virksomhetsnavn("Underenhet AS"))
         return when (val deltakelse = deltakelse) {
-            is Tiltaksdeltakelse.GirRett.MedPeriode -> LesbarNåtilstand.GirRett(deltakelse.copy(tittel = tittel, arrangør = arrangør))
-            is Tiltaksdeltakelse.GirRett.UtenPeriode -> LesbarNåtilstand.GirRett(deltakelse.copy(tittel = tittel, arrangør = arrangør))
+            is Tiltaksdeltakelse.GirRett.MedPeriode -> TiltaksdeltakelseRelevant.GirRett(deltakelse.copy(tittel = tittel, arrangør = arrangør))
+            is Tiltaksdeltakelse.GirRett.UtenPeriode -> TiltaksdeltakelseRelevant.GirRett(deltakelse.copy(tittel = tittel, arrangør = arrangør))
         }
     }
 

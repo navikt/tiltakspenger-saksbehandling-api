@@ -16,7 +16,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverkse
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.Tiltakshistorikkinnslag
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.utenTittelOgArrangør
@@ -120,11 +120,11 @@ class TiltakshistorikkPostgresRepoTest {
         withTestApplicationContextAndPostgres { tac ->
             val sak = opprettSak(tac)
             val repo = tac.tiltakContext.tiltakshistorikkRepo
-            val lesbart = tac.innslag(sak, nåtilstand(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31)))
-            tac.sessionFactory.withTransactionContext { tx -> repo.lagre(lesbart, tx) }
+            val relevant = tac.innslag(sak, nåtilstand(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 3, 31)))
+            tac.sessionFactory.withTransactionContext { tx -> repo.lagre(relevant, tx) }
             tac.lagreInnslagIUtdatertFormat(sak)
 
-            val forventet = listOf(lesbart.copy(verdi = lesbart.verdi.tilNåtilstandDbJson().tilDomene()))
+            val forventet = listOf(relevant.copy(verdi = relevant.verdi.tilNåtilstandDbJson().tilDomene()))
             repo.hentForSakId(sak.id) shouldBe forventet
             tac.sakContext.sakRepo.hentForSakId(sak.id)!!.tiltakshistorikk shouldBe forventet
         }
@@ -168,7 +168,7 @@ class TiltakshistorikkPostgresRepoTest {
     private suspend fun ApplicationTestBuilder.opprettSak(tac: TestApplicationContextMedPostgres): Sak =
         iverksettSøknadsbehandling(tac = tac).first
 
-    private fun nåtilstand(fraOgMed: LocalDate?, tilOgMed: LocalDate?): LesbarNåtilstand.GirRett =
+    private fun nåtilstand(fraOgMed: LocalDate?, tilOgMed: LocalDate?): TiltaksdeltakelseRelevant.GirRett =
         ObjectMother.tiltaksdeltakelseTac(
             eksternTiltaksdeltakelseId = "ekstern-id",
             tiltakstype = TiltakstypeSomGirRett.ARBEIDSMARKEDSOPPLAERING,
@@ -181,9 +181,9 @@ class TiltakshistorikkPostgresRepoTest {
             prosent = 50f,
             kilde = Tiltakskilde.Komet,
             deltidsprosentGjennomforing = 80.0,
-        ).medPeriode(fraOgMed = fraOgMed, tilOgMed = tilOgMed).tilLibsDeltakelse().let { LesbarNåtilstand.GirRett(it) }
+        ).medPeriode(fraOgMed = fraOgMed, tilOgMed = tilOgMed).tilLibsDeltakelse().let { TiltaksdeltakelseRelevant.GirRett(it) }
 
-    private fun TestApplicationContextMedPostgres.innslag(sak: Sak, verdi: LesbarNåtilstand): Tiltakshistorikkinnslag {
+    private fun TestApplicationContextMedPostgres.innslag(sak: Sak, verdi: TiltaksdeltakelseRelevant): Tiltakshistorikkinnslag {
         val søknadstiltak = sak.søknader.single().tiltak.shouldNotBeNull()
         return Tiltakshistorikkinnslag(
             id = TiltakshistorikkId.random(),
@@ -199,7 +199,7 @@ class TiltakshistorikkPostgresRepoTest {
     }
 
     /** Lagrer et innslag for en ekte sak og deltaker, og returnerer verdien slik den ble skrevet. */
-    private fun TestApplicationContextMedPostgres.lagreOgHentVerdi(sak: Sak, verdi: LesbarNåtilstand): String {
+    private fun TestApplicationContextMedPostgres.lagreOgHentVerdi(sak: Sak, verdi: TiltaksdeltakelseRelevant): String {
         val innslag = innslag(sak, verdi)
         sessionFactory.withTransactionContext { tx -> tiltakContext.tiltakshistorikkRepo.lagre(innslag, tx) }
         return sessionFactory.hentTiltakshistorikk(innslag.tiltaksdeltakerId).single { it.id == innslag.id.toString() }.verdi

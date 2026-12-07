@@ -31,7 +31,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverkse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet.EndretUtenOppfølging
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakelseEndringBehandlet.GrunnLagtTilUbestemtRevurdering
@@ -71,7 +71,7 @@ class TeamTiltakTiltakSomFratarRettTest {
             grunn.tiltaksdeltakerId shouldBe deltaker.id
             grunn.endring shouldBe TiltaksdeltakerEndring.HarTiltakSomFratarRett
             tac.sessionFactory.withTransactionContext { tx ->
-                tac.tiltakContext.tiltakshistorikkRepo.hentSisteVerdi(deltaker.id, tx).shouldBeInstanceOf<LesbarNåtilstand.FratarRett>()
+                tac.tiltakContext.tiltakshistorikkRepo.hentSisteVerdi(deltaker.id, tx).shouldBeInstanceOf<TiltaksdeltakelseRelevant.FratarRett>()
             }
 
             val utenNyGrunn = tac.mottaOgBehandle(medRevurdering, lønnstilskudd, forventetResultat = IngenRelevantEndring::class)

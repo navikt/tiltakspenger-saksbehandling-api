@@ -26,7 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseMe
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseSomFratarRett
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import java.time.Clock
 import java.time.LocalDate
 
@@ -57,7 +57,7 @@ fun Tiltakshistorikk.tilRelevanteTiltaksdeltakelser(
 
 /**
  * Slår opp nå-tilstanden for én deltakelse på ekstern id, uten mapping eller utvalgsregler.
- * Brukes når en endring på deltakeren skal trigge et ferskt oppslag mot kilden — tolkningen gjøres av kalleren med [tilLesbarNåtilstand].
+ * Brukes når en endring på deltakeren skal trigge et ferskt oppslag mot kilden — tolkningen gjøres av kalleren med [tilTiltaksdeltakelseRelevant].
  * Gir null dersom deltakelsen ikke finnes i historikken.
  */
 fun Tiltakshistorikk.finnDeltakelse(eksternDeltakerId: String): Tiltaksdeltakelse? {
@@ -70,11 +70,11 @@ fun Tiltakshistorikk.finnDeltakelse(eksternDeltakerId: String): Tiltaksdeltakels
  * Gir null for andre deltakelser, eller deltakelser med ukjent kildestatus — disse kan ikke tolkes (varsles av klienten).
  * Statusen tolkes her, slik at et kontraktsbrudd (Komet `KLADD`) feiler høylytt allerede ved oppslaget.
  */
-fun Tiltaksdeltakelse.tilLesbarNåtilstand(clock: Clock): LesbarNåtilstand? {
+fun Tiltaksdeltakelse.tilTiltaksdeltakelseRelevant(clock: Clock): TiltaksdeltakelseRelevant? {
     val nåtilstand = when (this) {
-        is Tiltaksdeltakelse.GirRett -> LesbarNåtilstand.GirRett(this)
+        is Tiltaksdeltakelse.GirRett -> TiltaksdeltakelseRelevant.GirRett(this)
 
-        is Tiltaksdeltakelse.FratarRett -> LesbarNåtilstand.FratarRett(this)
+        is Tiltaksdeltakelse.FratarRett -> TiltaksdeltakelseRelevant.FratarRett(this)
 
         is Tiltaksdeltakelse.GirIkkeRett,
         is Tiltaksdeltakelse.UkjentTiltakstype,
@@ -87,7 +87,7 @@ fun Tiltaksdeltakelse.tilLesbarNåtilstand(clock: Clock): LesbarNåtilstand? {
 
 /**
  * Kildens status tolket til vår egen statusmodell.
- * Kaster dersom kildestatusen er ukjent; uttrekkene ([tilRelevanteTiltaksdeltakelser] og [tilLesbarNåtilstand]) slipper aldri slike gjennom.
+ * Kaster dersom kildestatusen er ukjent; uttrekkene ([tilRelevanteTiltaksdeltakelser] og [tilTiltaksdeltakelseRelevant]) slipper aldri slike gjennom.
  */
 fun Tiltaksdeltakelse.tiltakDeltakerstatus(clock: Clock): TiltakDeltakerstatus =
     checkNotNull(kildestatus.tilTiltakDeltakerstatus(fraOgMed, clock)) {

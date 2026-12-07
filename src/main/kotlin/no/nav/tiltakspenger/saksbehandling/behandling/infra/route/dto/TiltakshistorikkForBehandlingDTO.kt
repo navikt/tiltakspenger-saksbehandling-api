@@ -6,7 +6,7 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.felles.lukketEllerÅpenPeriode
 import no.nav.tiltakspenger.saksbehandling.infra.route.toÅpenPeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.infra.route.ÅpenPeriodeDTO
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkForBehandling
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.Tiltakshistorikkinnslag
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilLokalKilde
@@ -109,10 +109,10 @@ private fun Tiltakshistorikkinnslag.tilDTO(utløsteBehandlingen: Boolean): Tilta
     )
 }
 
-private fun LesbarNåtilstand.tilVerdiDTO(): TiltakshistorikkVerdiDTO = deltakelse.tilVerdiDTO(
+private fun TiltaksdeltakelseRelevant.tilVerdiDTO(): TiltakshistorikkVerdiDTO = deltakelse.tilVerdiDTO(
     tiltakstype = when (this) {
-        is LesbarNåtilstand.GirRett -> deltakelse.tiltakstype.name
-        is LesbarNåtilstand.FratarRett -> null
+        is TiltaksdeltakelseRelevant.GirRett -> deltakelse.tiltakstype.name
+        is TiltaksdeltakelseRelevant.FratarRett -> null
     },
 )
 

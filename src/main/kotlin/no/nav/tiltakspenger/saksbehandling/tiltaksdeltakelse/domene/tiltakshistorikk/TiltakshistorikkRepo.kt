@@ -17,7 +17,7 @@ interface TiltakshistorikkRepo {
     fun hentSisteVerdi(
         tiltaksdeltakerId: TiltaksdeltakerId,
         sessionContext: SessionContext,
-    ): LesbarNåtilstand?
+    ): TiltaksdeltakelseRelevant?
 
     /** Alle innslag for saken, sortert etter når de ble innhentet. */
     fun hentForSakId(sakId: SakId, sessionContext: SessionContext? = null): List<Tiltakshistorikkinnslag>

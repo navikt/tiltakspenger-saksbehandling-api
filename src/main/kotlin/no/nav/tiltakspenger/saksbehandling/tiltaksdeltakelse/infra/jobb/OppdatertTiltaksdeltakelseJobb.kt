@@ -29,14 +29,14 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltaksdeltaker
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.AutomatiskOpprettetRevurderingGrunn
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.LesbarNåtilstand
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.Tiltakshistorikkinnslag
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.erEndretFra
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.TiltaksdeltakelseKlient
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.loggFeil
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilLesbarNåtilstand
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilTiltaksdeltakelseRelevant
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -131,7 +131,7 @@ class OppdatertTiltaksdeltakelseJobb(
                     "Revurdering ${resultat.revurderingId} er ikke lenger en åpen ubestemt revurdering, prøver igjen ved neste kjøring"
                 }
 
-                is TiltaksdeltakelseEndringBehandlet.IngenLesbarNåtilstand,
+                is TiltaksdeltakelseEndringBehandlet.IngenRelevantTiltaksdeltakelse,
                 is TiltaksdeltakelseEndringBehandlet.IngenRelevantEndring,
                 is TiltaksdeltakelseEndringBehandlet.EndretUtenOppfølging,
                 -> Unit
@@ -202,17 +202,17 @@ class OppdatertTiltaksdeltakelseJobb(
             // Markøren står igjen, slik at endringen prøves på nytt ved neste kjøring.
             feil.loggFeil(log, "henting av nå-tilstand for tiltaksdeltakelse", logIder)
             return TiltaksdeltakelseEndringKunneIkkeBehandles.KunneIkkeHenteNåtilstand.left()
-        }?.tilLesbarNåtilstand(clock)
+        }?.tilTiltaksdeltakelseRelevant(clock)
 
         if (oppdatertDeltakelse == null) {
             // Enten finnes ikke deltakelsen i historikken, eller den har ukjent tiltakstype/kildestatus og kan ikke tolkes.
-            log.info { "Fant ingen lesbar nå-tilstand for deltakelsen i tiltakshistorikken: $logIder" }
-            return TiltaksdeltakelseEndringBehandlet.IngenLesbarNåtilstand.right()
+            log.info { "Fant ingen relevant tiltaksdeltakelse i tiltakshistorikken: $logIder" }
+            return TiltaksdeltakelseEndringBehandlet.IngenRelevantTiltaksdeltakelse.right()
         }
 
         val vurdering = when (oppdatertDeltakelse) {
-            is LesbarNåtilstand.GirRett -> sak.finnEndringerForDeltakelse(deltaker.id, oppdatertDeltakelse.deltakelse, clock)
-            is LesbarNåtilstand.FratarRett -> sak.vurderTiltakSomFratarRett(deltaker.id, oppdatertDeltakelse.deltakelse, clock)
+            is TiltaksdeltakelseRelevant.GirRett -> sak.finnEndringerForDeltakelse(deltaker.id, oppdatertDeltakelse.deltakelse, clock)
+            is TiltaksdeltakelseRelevant.FratarRett -> sak.vurderTiltakSomFratarRett(deltaker.id, oppdatertDeltakelse.deltakelse, clock)
         }
 
         val vurdertEndring = when (vurdering) {
@@ -293,7 +293,7 @@ class OppdatertTiltaksdeltakelseJobb(
         sak: Sak,
         revurderingSomSkalOpprettes: AutomatiskRevurderingAvEndring,
         automatiskOpprettetGrunn: AutomatiskOpprettetRevurderingGrunn,
-        oppdatertTiltaksdeltakelse: LesbarNåtilstand,
+        oppdatertTiltaksdeltakelse: TiltaksdeltakelseRelevant,
         logIder: String,
         correlationId: CorrelationId,
     ): TiltaksdeltakelseEndringBehandlet.RevurderingOpprettet {
@@ -367,30 +367,30 @@ class OppdatertTiltaksdeltakelseJobb(
  * [nåtilstand] og [endring] er det jobben vurderte, og lagres i tiltakshistorikken.
  */
 sealed interface TiltaksdeltakelseEndringBehandlet {
-    val nåtilstand: LesbarNåtilstand?
+    val nåtilstand: TiltaksdeltakelseRelevant?
     val endring: TiltaksdeltakerEndring?
 
-    data object IngenLesbarNåtilstand : TiltaksdeltakelseEndringBehandlet {
+    data object IngenRelevantTiltaksdeltakelse : TiltaksdeltakelseEndringBehandlet {
         override val nåtilstand = null
         override val endring = null
     }
 
     data class IngenRelevantEndring(
-        override val nåtilstand: LesbarNåtilstand,
+        override val nåtilstand: TiltaksdeltakelseRelevant,
     ) : TiltaksdeltakelseEndringBehandlet {
         override val endring = null
     }
 
     /** Deltakelsen er endret, men saken har en åpen behandling eller deltakelsen er avsluttet som forventet, se [AutomatiskRevurderingAvEndring]. */
     data class EndretUtenOppfølging(
-        override val nåtilstand: LesbarNåtilstand,
+        override val nåtilstand: TiltaksdeltakelseRelevant,
         override val endring: TiltaksdeltakerEndring,
     ) : TiltaksdeltakelseEndringBehandlet
 
     /** Revurderingen i [forberedtRevurdering] lagres i samme transaksjon som markøren nullstilles. */
     data class RevurderingOpprettet(
         val forberedtRevurdering: ForberedtRevurdering,
-        override val nåtilstand: LesbarNåtilstand,
+        override val nåtilstand: TiltaksdeltakelseRelevant,
         override val endring: TiltaksdeltakerEndring,
     ) : TiltaksdeltakelseEndringBehandlet {
         val revurderingId: RammebehandlingId get() = forberedtRevurdering.revurdering.id
@@ -399,7 +399,7 @@ sealed interface TiltaksdeltakelseEndringBehandlet {
     /** Revurderingen i [revurdering] har fått endringen som ny grunn, og grunnene lagres i samme transaksjon som markøren nullstilles. */
     data class GrunnLagtTilUbestemtRevurdering(
         val revurdering: Revurdering,
-        override val nåtilstand: LesbarNåtilstand,
+        override val nåtilstand: TiltaksdeltakelseRelevant,
         override val endring: TiltaksdeltakerEndring,
     ) : TiltaksdeltakelseEndringBehandlet {
         val revurderingId: RammebehandlingId get() = revurdering.id
