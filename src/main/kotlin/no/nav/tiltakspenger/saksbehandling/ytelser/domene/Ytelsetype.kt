@@ -17,7 +17,7 @@ enum class Ytelsetype {
     /**
      * Forskrift om forsøk med aktivitetspenger for unge, hjemlet i folketrygdloven § 25-13 tredje ledd: https://lovdata.no/forskrift/2026-09-27-1944
      * Nav har ikke publisert en beskrivelse av ytelsen ennå.
-     * TODO osjohans: Legg til lenke til Navs beskrivelse når den finnes.
+     * TODO osjohansen: Legg til lenke til Navs beskrivelse når den finnes.
      */
     AKTIVITETSPENGER,
 

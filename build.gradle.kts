@@ -394,6 +394,7 @@ val httpklientKlasserMedDekningskrav =
         "no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.SimuleringV3HttpKlient",
         "no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utbetalingsoversikt.UtbetalingsoversiktHttpKlient",
         "no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.TiltakshistorikkHttpKlient",
+        "no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.UngSakHttpKlient",
     )
 
 // Hele databaselaget skal ha full grendekning (CoverageUnit.BRANCH), jf. testtaksonomien i AGENTS.md.

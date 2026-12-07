@@ -8,20 +8,31 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetal
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tilYtelsetype
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.henteteYtelsestyperUngSak
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.tilYtelsetypeFraUngSak
 import org.junit.jupiter.api.Test
 
 class UtelatteYtelsestyperTest {
-    private val typerSomHentes = setOf(henteteYtelsestyperSokosUtbetal + hentYtelsestyperUngSak)
+    private val typerSomHentes = henteteYtelsestyperSokosUtbetal
 
     @Test
-    fun `alle typene har en tekst fra sokos-utbetaldata eller kommer fra en annen kilde, så en ny type ikke glemmes`() {
-        typerSomHentes.map { it.tilYtelsetype() }.toSet() shouldBe Ytelsetype.entries.toSet()
+    fun `alle typene kommer fra sokos-utbetaldata eller ung-sak, så en ny type ikke glemmes`() {
+        val fraSokos = henteteYtelsestyperSokosUtbetal.map { it.tilYtelsetype() }.toSet()
+        val fraUngSak = henteteYtelsestyperUngSak.map { it.tilYtelsetypeFraUngSak() }.toSet()
+
+        fraSokos + fraUngSak shouldBe Ytelsetype.entries.toSet()
     }
 
     @Test
     fun `begge stavemåtene av Statens pensjonskasse gir SPK`() {
         "Statens pensjonskasse".tilYtelsetype() shouldBe Ytelsetype.SPK
         "Statens pensjonkasse".tilYtelsetype() shouldBe Ytelsetype.SPK
+    }
+
+    // Fellestesten består selv om vi fjerner koblingen i Sokos, fordi ung-sak også dekker ungdomsprogramytelsen.
+    @Test
+    fun `Ungdomsprogram ytelse fra sokos-utbetaldata gir UNGDOMSPROGRAMYTELSE`() {
+        "Ungdomsprogram ytelse".tilYtelsetype() shouldBe Ytelsetype.UNGDOMSPROGRAMYTELSE
     }
 
     @Test

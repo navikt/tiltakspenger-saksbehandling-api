@@ -6,10 +6,10 @@ import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.periode.Periode
 
-interface UngSakClient {
+interface UngSakKlient {
     suspend fun hentYtelserFraUngSak(
         fnr: Fnr,
         periode: Periode,
-        correlationId: CorrelationId
+        correlationId: CorrelationId,
     ): Either<HttpKlientError, List<Ytelse>>
 }

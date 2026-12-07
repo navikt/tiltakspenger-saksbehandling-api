@@ -62,7 +62,9 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.setup.Tiltaksdeltak
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.HelvedStatusConsumer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingContext
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataHttpClient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.UngSakHttpKlient
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -180,6 +182,18 @@ open class ApplicationContext(
             ),
             clock = clock,
             meterRegistry = meterRegistry,
+        )
+    }
+
+    open val ungSakKlient: UngSakKlient by lazy {
+        UngSakHttpKlient(
+            baseUrl = Configuration.ungSakUrl,
+            authTokenProvider = TexasSystemTokenProvider(
+                texasClient = texasClient,
+                audienceTarget = Configuration.ungSakScope,
+            ),
+            meterRegistry = meterRegistry,
+            clock = clock,
         )
     }
 

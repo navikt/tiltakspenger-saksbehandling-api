@@ -90,6 +90,10 @@ data object LocalConfig : EnvironmentConfig {
     override val sokosUtbetaldataScope = "localhost"
     override val sokosUtbetaldataUrl = UBRUKT_URL
 
+    override val ungSakScope = "localhost"
+    override val ungSakUrl = WIREMOCK_URL
+
+    override val tilgangsmaskinenUrl = WIREMOCK_URL
     override val tilgangsmaskinenUrl = UBRUKT_URL
     override val tilgangsmaskinenScope = "localhost"
 
