@@ -408,10 +408,34 @@ class RammebehandlingPostgresRepo(
         }
     }
 
+    override fun tildelOgKonverterUbestemtRevurdering(
+        revurdering: Revurdering,
+        transactionContext: TransactionContext?,
+    ): Boolean {
+        return sessionFactory.withTransaction(transactionContext) { tx ->
+            tx.run(
+                sqlQuery(
+                    """
+                    $OPPDATER_RAMMEBEHANDLING
+                    where id = :id
+                        and resultat = :forventet_resultat
+                        and status = 'KLAR_TIL_BEHANDLING'
+                        and saksbehandler is null
+                        and (ventestatus->'ventestatusHendelser'->-1->>'erSattPåVent') is distinct from 'true'
+                        and automatisk_opprettet_grunn = :forventet_automatisk_opprettet_grunn::jsonb
+                    """.trimIndent(),
+                    "forventet_resultat" to Revurderingsresultat.Ubestemt.toDb(),
+                    "forventet_automatisk_opprettet_grunn" to revurdering.automatiskOpprettedeGrunner!!.toDbJson(),
+                    *revurdering.tilDbParams(),
+                ).asUpdate,
+            ) > 0
+        }
+    }
+
     companion object {
         /**
          * Felles `set`-del for oppdatering av hele rammebehandlingen.
-         * Brukes av [oppdaterRammebehandling], [lagreHvisFortsattUnderBeslutning] og [hentTilbake], som legger til hver sin `where`.
+         * Brukes av [oppdaterRammebehandling], [lagreHvisFortsattUnderBeslutning], [hentTilbake] og [tildelOgKonverterUbestemtRevurdering], som legger til hver sin `where`.
          * `automatisk_opprettet_grunn` er bevisst utelatt, se [lagreAutomatiskOpprettedeGrunner].
          */
         private const val OPPDATER_RAMMEBEHANDLING = """

@@ -88,6 +88,18 @@ interface RammebehandlingRepo {
         transactionContext: TransactionContext?,
     ): Boolean
 
+    /**
+     * Lagrer hele [revurdering], som er tildelt og konvertert fra en ubestemt revurdering i samme handling.
+     * Lagres bare hvis den lagrede revurderingen fortsatt er ubestemt, klar til behandling, ikke tildelt, ikke satt på vent og har de samme automatisk opprettede grunnene som [revurdering].
+     * Slik overskrives verken en samtidig tildeling eller saksopplysningene jobben lagrer sammen med en ny grunn.
+     *
+     * @return true dersom revurderingen ble lagret, false dersom den er endret siden den ble lastet.
+     */
+    fun tildelOgKonverterUbestemtRevurdering(
+        revurdering: Revurdering,
+        transactionContext: TransactionContext?,
+    ): Boolean
+
     /** Åpne automatiske søknadsbehandlinger som ikke venter (venter_til er null eller passert). */
     fun hentAutomatiskeSoknadsbehandlingIder(limit: Int): List<RammebehandlingId>
 

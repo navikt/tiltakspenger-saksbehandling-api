@@ -173,6 +173,24 @@ class RammebehandlingFakeRepo : RammebehandlingRepo {
         return true
     }
 
+    override fun tildelOgKonverterUbestemtRevurdering(
+        revurdering: Revurdering,
+        transactionContext: TransactionContext?,
+    ): Boolean {
+        val behandling = data.get()[revurdering.id]
+        if (behandling !is Revurdering ||
+            behandling.resultat !is Revurderingsresultat.Ubestemt ||
+            behandling.status != Rammebehandlingsstatus.KLAR_TIL_BEHANDLING ||
+            behandling.saksbehandler != null ||
+            behandling.ventestatus.erSattPåVent ||
+            behandling.automatiskOpprettedeGrunner != revurdering.automatiskOpprettedeGrunner
+        ) {
+            return false
+        }
+        data.get()[revurdering.id] = revurdering
+        return true
+    }
+
     override fun hentTilbake(
         rammebehandling: Rammebehandling,
         forventetSendtTilBeslutning: LocalDateTime?,

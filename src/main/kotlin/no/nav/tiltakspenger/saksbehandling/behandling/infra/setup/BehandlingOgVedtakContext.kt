@@ -321,6 +321,8 @@ open class BehandlingOgVedtakContext(
         KonverterRevurderingService(
             sakService = sakService,
             rammebehandlingRepo = rammebehandlingRepo,
+            sessionFactory = sessionFactory,
+            statistikkService = statistikkService,
             clock = clock,
         )
     }

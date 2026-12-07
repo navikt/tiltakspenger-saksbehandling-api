@@ -16,7 +16,7 @@ sealed interface KanIkkeKonvertereRevurdering : Loggbar {
     }
 
     data class MåVæreUnderBehandling(val status: Rammebehandlingsstatus) : KanIkkeKonvertereRevurdering {
-        override val loggkontekst = Loggkontekst(melding = "Revurderingen må være under behandling. Status er $status")
+        override val loggkontekst = Loggkontekst(melding = "Revurderingen må være under behandling, eller ubestemt og klar til behandling. Status er $status")
     }
 
     data class EiesAvAnnenSaksbehandler(val eiesAvSaksbehandler: String?) : KanIkkeKonvertereRevurdering {
@@ -45,5 +45,10 @@ sealed interface KanIkkeKonvertereRevurdering : Loggbar {
     /** Tilsvarer at [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv] er null. */
     data class VedtaketKanIkkeForlenges(val vedtakId: VedtakId) : KanIkkeKonvertereRevurdering {
         override val loggkontekst = Loggkontekst(melding = "Vedtaket $vedtakId finnes ikke på saken eller kan ikke forlenges")
+    }
+
+    /** En ubestemt revurdering som skulle tildeles, er tatt, satt på vent, avbrutt eller har fått nye grunner siden den ble lastet. */
+    data object BehandlingenErEndret : KanIkkeKonvertereRevurdering {
+        override val loggkontekst = Loggkontekst(melding = "Revurderingen er endret siden den ble lastet, og kunne ikke tildeles og konverteres")
     }
 }

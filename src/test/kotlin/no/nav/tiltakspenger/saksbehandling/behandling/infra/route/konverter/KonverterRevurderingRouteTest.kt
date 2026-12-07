@@ -193,7 +193,7 @@ class KonverterRevurderingRouteTest {
                 behandlingId = stans.id,
                 revurderingType = "OMGJØRING",
                 forventet = feil(
-                    "Revurderingen må være under behandling for å kunne konverteres. Status er KLAR_TIL_BESLUTNING.",
+                    "Revurderingen må være under behandling, eller ubestemt og klar til behandling, for å kunne konverteres. Status er KLAR_TIL_BESLUTNING.",
                     "må_være_under_behandling",
                 ),
             ).shouldBeNull()

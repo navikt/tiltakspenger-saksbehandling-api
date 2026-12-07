@@ -6,7 +6,12 @@ import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.VedtakId
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.AutomatiskOpprettedeRevurderingGrunner
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.AutomatiskOpprettetRevurderingGrunn
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakerEndring
 import org.junit.jupiter.api.Test
 
 class RevurderingKonverterExTest {
@@ -16,6 +21,35 @@ class RevurderingKonverterExTest {
     fun `tildelt saksbehandler kan konvertere en revurdering under behandling`() {
         ObjectMother.nyOpprettetRevurderingStans(saksbehandler = saksbehandler)
             .kanKonvertere(saksbehandler) shouldBe Unit.right()
+    }
+
+    /** En ubestemt revurdering slik systemet oppretter den: klar til behandling og ikke tildelt noen. */
+    private fun ubestemtKlarTilBehandling(): Revurdering {
+        val revurdering = ObjectMother.nyOpprettetRevurderingStans(saksbehandler = saksbehandler)
+        return revurdering.copy(
+            resultat = Revurderingsresultat.Ubestemt,
+            status = Rammebehandlingsstatus.KLAR_TIL_BEHANDLING,
+            saksbehandler = null,
+            automatiskOpprettedeGrunner = AutomatiskOpprettedeRevurderingGrunner(
+                AutomatiskOpprettetRevurderingGrunn(
+                    endring = TiltaksdeltakerEndring.AvbruttDeltakelse,
+                    tiltaksdeltakerId = null,
+                    lagtTil = revurdering.opprettet,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `enhver saksbehandler kan konvertere en ubestemt revurdering som ikke er tildelt noen`() {
+        ubestemtKlarTilBehandling().kanKonvertere(ObjectMother.saksbehandler(navIdent = "Z99999")) shouldBe Unit.right()
+    }
+
+    @Test
+    fun `revurdering klar til behandling som ikke er ubestemt, kan ikke konverteres`() {
+        ubestemtKlarTilBehandling().copy(resultat = Revurderingsresultat.Stans.empty)
+            .kanKonvertere(saksbehandler) shouldBe
+            KanIkkeKonvertereRevurdering.MåVæreUnderBehandling(Rammebehandlingsstatus.KLAR_TIL_BEHANDLING).left()
     }
 
     @Test

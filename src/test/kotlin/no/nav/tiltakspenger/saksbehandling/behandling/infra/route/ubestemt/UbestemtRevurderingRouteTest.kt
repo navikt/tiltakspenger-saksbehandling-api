@@ -22,7 +22,10 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverkse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.konverterRevurdering
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterRevurderingStans
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.sendRevurderingTilBeslutningForBehandlingId
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.settRammebehandlingPåVent
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.taRammebehandlinger
+import no.nav.tiltakspenger.saksbehandling.statistikk.hentSaksstatistikk
+import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.StatistikkBehandlingStatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.AutomatiskOpprettetRevurderingGrunn
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.TiltaksdeltakerEndring
 import org.json.JSONObject
@@ -35,6 +38,16 @@ class UbestemtRevurderingRouteTest {
         return (0 until behandlinger.length()).map { behandlinger.getJSONObject(it) }
             .single { it.getString("id") == id.toString() }
     }
+
+    private fun JSONObject.gyldigeKommandoer(): List<String> =
+        getJSONArray("gyldigeKommandoer").let { json -> (0 until json.length()).map { json.getString(it) } }
+
+    /** Revurderingen slik den ville blitt lagret om saksbehandler tok og konverterte den til stans i samme handling. */
+    private fun Revurdering.tildeltOgKonvertertTilStans(): Revurdering = copy(
+        saksbehandler = ObjectMother.saksbehandler().navIdent,
+        status = Rammebehandlingsstatus.UNDER_BEHANDLING,
+        resultat = Revurderingsresultat.Stans.empty,
+    )
 
     @Test
     fun `systemet oppretter en ubestemt revurdering som er klar til behandling`() {
@@ -55,14 +68,23 @@ class UbestemtRevurderingRouteTest {
     }
 
     @Test
+    fun `ubestemt revurdering tilbyr konvertering også før den er tatt`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, revurdering) = iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering(tac)
+
+            val kommandoer = hentSakForSaksnummer(tac, sak.saksnummer)!!.rammebehandling(revurdering.id).gyldigeKommandoer()
+            kommandoer shouldContain "KonverterRevurdering"
+            kommandoer shouldContain "TildelSaksbehandler"
+        }
+    }
+
+    @Test
     fun `ubestemt revurdering tilbyr konvertering og avbryting når den er tatt, og kan avbrytes`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, revurdering) = iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering(tac)
             taRammebehandlinger(tac, listOf(sak.id to revurdering.id))!!
 
-            val kommandoer = hentSakForSaksnummer(tac, sak.saksnummer)!!.rammebehandling(revurdering.id)
-                .getJSONArray("gyldigeKommandoer")
-                .let { json -> (0 until json.length()).map { json.getString(it) } }
+            val kommandoer = hentSakForSaksnummer(tac, sak.saksnummer)!!.rammebehandling(revurdering.id).gyldigeKommandoer()
             kommandoer shouldContain "KonverterRevurdering"
             kommandoer shouldContain "Avbryt"
 
@@ -92,6 +114,108 @@ class UbestemtRevurderingRouteTest {
             konvertert.resultat shouldBe Revurderingsresultat.Stans.empty
             konvertert.automatiskOpprettetGrunn shouldBe revurdering.automatiskOpprettetGrunn
             sakJson.rammebehandlingJson(revurdering.id)["resultat"].asString() shouldBe "STANS"
+        }
+    }
+
+    @Test
+    fun `ubestemt revurdering som ikke er tatt, tildeles saksbehandleren som konverterer den`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, revurdering) = iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering(tac)
+            val saksbehandler = ObjectMother.saksbehandler()
+
+            val (_, konvertert, sakJson) = konverterRevurdering(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = revurdering.id,
+                revurderingType = "STANS",
+                saksbehandler = saksbehandler,
+            )!!
+
+            konvertert.status shouldBe Rammebehandlingsstatus.UNDER_BEHANDLING
+            konvertert.saksbehandler shouldBe saksbehandler.navIdent
+            konvertert.resultat shouldBe Revurderingsresultat.Stans.empty
+            konvertert.automatiskOpprettedeGrunner shouldBe revurdering.automatiskOpprettedeGrunner
+            konvertert.saksopplysninger shouldBe revurdering.saksopplysninger
+            sakJson.rammebehandlingJson(revurdering.id).let {
+                it["resultat"].asString() shouldBe "STANS"
+                it["saksbehandler"].asString() shouldBe saksbehandler.navIdent
+            }
+            tac.sessionFactory.hentSaksstatistikk(sak.id).last().also {
+                it.hendelse shouldBe "oppdatert_saksbehandler_beslutter"
+                it.behandlingStatus shouldBe StatistikkBehandlingStatus.UNDER_BEHANDLING
+                it.saksbehandler shouldBe saksbehandler.navIdent
+            }
+        }
+    }
+
+    @Test
+    fun `ubestemt revurdering som er satt på vent, verken tildeles eller konverteres`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, revurdering) = iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering(tac)
+            taRammebehandlinger(tac, listOf(sak.id to revurdering.id))!!
+            settRammebehandlingPåVent(tac, sak.id, revurdering.id)!!
+
+            konverterRevurdering(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = revurdering.id,
+                revurderingType = "STANS",
+                forventet = ForventetRespons(
+                    status = 400,
+                    body = ForventetBody.Json("""{"melding": "Behandlingen er satt på vent.", "kode": "behandlingen_kan_ikke_være_satt_på_vent"}"""),
+                    contentType = "application/json; charset=UTF-8",
+                ),
+            ).shouldBeNull()
+            (tac.behandlingContext.rammebehandlingRepo.hent(revurdering.id) as Revurdering).let {
+                it.resultat shouldBe Revurderingsresultat.Ubestemt
+                it.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BEHANDLING
+                it.saksbehandler.shouldBeNull()
+            }
+        }
+    }
+
+    /**
+     * Tildeling og konvertering i samme handling lagres bare hvis revurderingen fortsatt er slik saksbehandler lastet den.
+     * Ellers kunne den overskrive en annen saksbehandlers tildeling, en ventestatus, eller saksopplysningene jobben lagret med en ny grunn.
+     */
+    @Test
+    fun `tildeling og konvertering lagres ikke hvis revurderingen er endret siden den ble lastet`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val repo = tac.behandlingContext.rammebehandlingRepo
+
+            val (tattSak, tatt) = iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering(tac)
+            val tattFørTildeling = repo.hent(tatt.id) as Revurdering
+            taRammebehandlinger(tac, listOf(tattSak.id to tatt.id), saksbehandler = ObjectMother.saksbehandler(navIdent = "Z999999"))!!
+            repo.tildelOgKonverterUbestemtRevurdering(tattFørTildeling.tildeltOgKonvertertTilStans(), null) shouldBe false
+            (repo.hent(tatt.id) as Revurdering).let {
+                it.saksbehandler shouldBe "Z999999"
+                it.resultat shouldBe Revurderingsresultat.Ubestemt
+            }
+
+            val (påVentSak, påVent) = iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering(tac)
+            val påVentFørTildeling = repo.hent(påVent.id) as Revurdering
+            taRammebehandlinger(tac, listOf(påVentSak.id to påVent.id))!!
+            settRammebehandlingPåVent(tac, påVentSak.id, påVent.id)!!
+            repo.tildelOgKonverterUbestemtRevurdering(påVentFørTildeling.tildeltOgKonvertertTilStans(), null) shouldBe false
+            (repo.hent(påVent.id) as Revurdering).let {
+                it.saksbehandler.shouldBeNull()
+                it.ventestatus.erSattPåVent shouldBe true
+                it.resultat shouldBe Revurderingsresultat.Ubestemt
+            }
+
+            val (_, nyGrunn) = iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering(tac)
+            val nyGrunnFørTildeling = repo.hent(nyGrunn.id) as Revurdering
+            val medNyGrunn = nyGrunnFørTildeling.leggTilAutomatiskOpprettetGrunn(
+                AutomatiskOpprettetRevurderingGrunn(
+                    endring = TiltaksdeltakerEndring.IkkeAktuellDeltakelse,
+                    tiltaksdeltakerId = nyGrunn.automatiskOpprettetGrunn!!.tiltaksdeltakerId,
+                    lagtTil = nå(tac.clock),
+                ),
+                oppdaterteSaksopplysninger = nyGrunnFørTildeling.saksopplysninger.copy(oppslagstidspunkt = nå(tac.clock)),
+            )
+            repo.lagreAutomatiskOpprettedeGrunner(medNyGrunn, null) shouldBe true
+            repo.tildelOgKonverterUbestemtRevurdering(nyGrunnFørTildeling.tildeltOgKonvertertTilStans(), null) shouldBe false
+            repo.hent(nyGrunn.id) shouldBe medNyGrunn
         }
     }
 

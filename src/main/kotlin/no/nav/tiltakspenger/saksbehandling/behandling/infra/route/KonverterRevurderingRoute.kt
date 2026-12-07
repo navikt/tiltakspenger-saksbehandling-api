@@ -68,12 +68,16 @@ fun Route.konverterRevurderingRoute(
                                 kontekst = "sakId=$sakId, behandlingId=$behandlingId, correlationId=$correlationId",
                             )
                         },
-                        ifRight = { (sak) ->
+                        ifRight = { (sak, _, _, bleTildelt) ->
                             auditService.logMedRammebehandlingId(
                                 behandlingId = behandlingId,
                                 navIdent = saksbehandler.navIdent,
                                 action = AuditLogEvent.Action.UPDATE,
-                                contextMessage = "Konverterer revurderingen til ${body.revurderingType}",
+                                contextMessage = if (bleTildelt) {
+                                    "Tildeler seg og konverterer revurderingen til ${body.revurderingType}"
+                                } else {
+                                    "Konverterer revurderingen til ${body.revurderingType}"
+                                },
                                 correlationId = correlationId,
                             )
                             call.respondJson(value = sak.toSakDTO(saksbehandler, clock))
@@ -97,7 +101,7 @@ fun KanIkkeKonvertereRevurdering.tilStatusOgErrorJson(): Pair<HttpStatusCode, Er
     )
 
     is KanIkkeKonvertereRevurdering.MåVæreUnderBehandling -> HttpStatusCode.BadRequest to ErrorJson(
-        "Revurderingen må være under behandling for å kunne konverteres. Status er $status.",
+        "Revurderingen må være under behandling, eller ubestemt og klar til behandling, for å kunne konverteres. Status er $status.",
         "må_være_under_behandling",
     )
 
@@ -125,5 +129,10 @@ fun KanIkkeKonvertereRevurdering.tilStatusOgErrorJson(): Pair<HttpStatusCode, Er
     is KanIkkeKonvertereRevurdering.VedtaketKanIkkeForlenges -> HttpStatusCode.BadRequest to ErrorJson(
         "Vedtaket kan ikke forlenges fordi det ikke er innvilget helt frem til slutten av vedtaksperioden, eller fordi dagen etter dekkes av et annet vedtak.",
         "vedtak_kan_ikke_forlenges",
+    )
+
+    KanIkkeKonvertereRevurdering.BehandlingenErEndret -> HttpStatusCode.Conflict to ErrorJson(
+        "Behandlingen er endret av noen andre. Last siden på nytt.",
+        "behandlingen_er_endret",
     )
 }
