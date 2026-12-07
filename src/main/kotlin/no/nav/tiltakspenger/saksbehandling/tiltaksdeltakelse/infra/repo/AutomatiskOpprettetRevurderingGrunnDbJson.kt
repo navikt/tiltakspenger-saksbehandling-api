@@ -46,6 +46,7 @@ private enum class TiltaksdeltakerEndringTypeDb {
     AVSLUTTET_SOM_FORVENTET,
     AVBRUTT_DELTAKELSE,
     IKKE_AKTUELL_DELTAKELSE,
+    HAR_TILTAK_SOM_FRATAR_RETT,
     FORLENGELSE,
     AVKORTET,
     ENDRET_SLUTTDATO,
@@ -107,6 +108,8 @@ private fun TiltaksdeltakerEndring.tilEndringerDbJson(): List<TiltaksdeltakerEnd
 
     is TiltaksdeltakerEndring.IkkeAktuellDeltakelse -> listOf(TiltaksdeltakerEndringDbJson(type = TiltaksdeltakerEndringTypeDb.IKKE_AKTUELL_DELTAKELSE))
 
+    is TiltaksdeltakerEndring.HarTiltakSomFratarRett -> listOf(TiltaksdeltakerEndringDbJson(type = TiltaksdeltakerEndringTypeDb.HAR_TILTAK_SOM_FRATAR_RETT))
+
     is TiltaksdeltakerEndring.Forlengelse -> listOfNotNull(
         endretDeltakelsesmengde?.toDbJson(),
         TiltaksdeltakerEndringDbJson(type = TiltaksdeltakerEndringTypeDb.FORLENGELSE, nySluttdato = nySluttdato.toString()),
@@ -142,6 +145,8 @@ private fun List<TiltaksdeltakerEndringDbJson>.toDomain(): TiltaksdeltakerEndrin
         finn(TiltaksdeltakerEndringTypeDb.AVBRUTT_DELTAKELSE) != null -> TiltaksdeltakerEndring.AvbruttDeltakelse
 
         finn(TiltaksdeltakerEndringTypeDb.IKKE_AKTUELL_DELTAKELSE) != null -> TiltaksdeltakerEndring.IkkeAktuellDeltakelse
+
+        finn(TiltaksdeltakerEndringTypeDb.HAR_TILTAK_SOM_FRATAR_RETT) != null -> TiltaksdeltakerEndring.HarTiltakSomFratarRett
 
         forlengelse != null -> TiltaksdeltakerEndring.Forlengelse(
             nySluttdato = LocalDate.parse(forlengelse.nySluttdato!!),

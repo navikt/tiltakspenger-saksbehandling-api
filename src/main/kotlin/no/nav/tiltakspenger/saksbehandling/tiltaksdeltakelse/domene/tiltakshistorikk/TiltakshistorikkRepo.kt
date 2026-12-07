@@ -2,7 +2,6 @@ package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshist
 
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.persistering.domene.SessionContext
-import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 
 /** Tiltakshistorikken som er hentet for tiltaksdeltakere når endringer i deltakelsen behandles. */
@@ -18,7 +17,7 @@ interface TiltakshistorikkRepo {
     fun hentSisteVerdi(
         tiltaksdeltakerId: TiltaksdeltakerId,
         sessionContext: SessionContext,
-    ): Tiltaksdeltakelse.GirRett?
+    ): TiltaksdeltakelseRelevant?
 
     /** Alle innslag for saken, sortert etter når de ble innhentet. */
     fun hentForSakId(sakId: SakId, sessionContext: SessionContext? = null): List<Tiltakshistorikkinnslag>

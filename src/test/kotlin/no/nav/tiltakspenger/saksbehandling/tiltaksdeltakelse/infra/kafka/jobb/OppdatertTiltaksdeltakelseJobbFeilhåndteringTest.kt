@@ -122,7 +122,7 @@ class OppdatertTiltaksdeltakelseJobbFeilhåndteringTest {
                 uleseligDeltakelse.right()
             }
 
-            tac.jobb(klient = klient).behandleDeltaker(deltaker).getOrFail() shouldBe TiltaksdeltakelseEndringBehandlet.IngenLesbarNåtilstand
+            tac.jobb(klient = klient).behandleDeltaker(deltaker).getOrFail() shouldBe TiltaksdeltakelseEndringBehandlet.IngenRelevantTiltaksdeltakelse
 
             oppslag shouldBe listOf(sak.fnr to deltakelse.eksternDeltakelseId)
             tac.sakContext.sakRepo.hentForSakId(sak.id)!!.rammebehandlinger.map { it.id } shouldBe sak.rammebehandlinger.map { it.id }

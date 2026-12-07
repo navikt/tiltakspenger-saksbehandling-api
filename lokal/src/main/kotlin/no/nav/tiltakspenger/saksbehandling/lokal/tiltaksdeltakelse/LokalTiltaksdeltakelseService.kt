@@ -7,6 +7,7 @@ import arrow.core.right
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.persistering.domene.TransactionContext
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
 import no.nav.tiltakspenger.libs.tiltak.TiltakResponsDTO
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
@@ -15,6 +16,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.felles.lukketEllerÅpenPeriode
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.http.TiltaksdeltakelseFakeLokalKlient
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.repo.LokalTiltaksdeltakelsePostgresRepo
+import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIntern
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseSomFratarRett
@@ -22,8 +24,10 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.OppdatertTiltaksdeltakelseJobb
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.kanPåvirkesAvNyDeltakelseSomFratarRett
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.random.Random
 
@@ -32,6 +36,9 @@ import kotlin.random.Random
  * En eksisterende deltakelse finnes på ekstern id, og kun feltene som er satt i kommandoen endres.
  * Finnes den ikke, opprettes en ny på saken i kommandoen, med generert ekstern id dersom den mangler.
  * Nye deltakelser kan være tiltakstyper som gir eller fratar rett, slik at visningen av deltakelser som fratar rett (lønnstilskudd) kan testes lokalt.
+ *
+ * Endringer registreres på deltakeren slik Kafka-consumerne ville gjort, og plukkes opp av [OppdatertTiltaksdeltakelseJobb].
+ * En deltakelse i et tiltak som fratar rett lagres som deltaker på samme vilkår som i Team Tiltak-consumeren, se [skalLagresSomNyDeltaker].
  */
 class LokalTiltaksdeltakelseService(
     private val tiltaksdeltakelseKlient: TiltaksdeltakelseFakeLokalKlient,
@@ -70,19 +77,15 @@ class LokalTiltaksdeltakelseService(
 
         val nå = nå(clock)
         val deltaker = tiltaksdeltakerRepo.hentTiltaksdeltaker(oppdatert.eksternDeltakelseId)
+        val sakForNyDeltaker = if (deltaker == null) sakRepo.hentForFnr(fnr)?.takeIf { oppdatert.skalLagresSomNyDeltaker(it) } else null
         sessionFactory.withTransactionContext { tx ->
             sessionFactory.withTransaction(tx) { session ->
                 LokalTiltaksdeltakelsePostgresRepo.lagre(fnr, oppdatert, nå, session)
             }
-            // Kafka-consumerne registrerer kun endringer på deltakere vi kjenner, og deltakelser som fratar rett lagres aldri som deltaker.
-            // Tilbakedatert med forsinkelsen, slik at endringen plukkes opp ved neste kjøring av jobben i stedet for om et kvarter.
-            if (deltaker != null) {
-                tiltaksdeltakerRepo.registrerUbehandletEndring(
-                    id = deltaker.id,
-                    sakId = deltaker.sakId,
-                    tidspunkt = nå.minusMinutes(OppdatertTiltaksdeltakelseJobb.MINUTTER_FORSINKELSE),
-                    sessionContext = tx,
-                )
+            // Kafka-consumerne registrerer kun endringer på deltakere vi kjenner, eller som lagres som nye deltakere.
+            when {
+                deltaker != null -> registrerUbehandletEndring(deltaker.id, deltaker.sakId, nå, tx)
+                sakForNyDeltaker != null -> lagreNyDeltakerOgRegistrerEndring(oppdatert, sakForNyDeltaker.id, nå, tx)
             }
         }
         return LagretLokalTiltaksdeltakelse(oppdatert, opprettet = false).right()
@@ -143,6 +146,8 @@ class LokalTiltaksdeltakelseService(
         }
         valider(ny).getOrElse { return it.left() }
 
+        val nå = nå(clock)
+        val skalLagresSomNyDeltaker = deltaker == null && sakRepo.hentForSakId(sakId)?.let { ny.skalLagresSomNyDeltaker(it) } == true
         val lagret = sessionFactory.withTransactionContext { tx ->
             val medInternId = when (ny) {
                 is LokalTiltaksdeltakelse.GirRett -> ny.copy(
@@ -159,11 +164,54 @@ class LokalTiltaksdeltakelseService(
                 is LokalTiltaksdeltakelse.FratarRett -> ny
             }
             sessionFactory.withTransaction(tx) { session ->
-                LokalTiltaksdeltakelsePostgresRepo.lagre(fnr, medInternId, nå(clock), session)
+                LokalTiltaksdeltakelsePostgresRepo.lagre(fnr, medInternId, nå, session)
+            }
+            if (skalLagresSomNyDeltaker) {
+                lagreNyDeltakerOgRegistrerEndring(medInternId, sakId, nå, tx)
             }
             medInternId
         }
         return LagretLokalTiltaksdeltakelse(lagret, opprettet = true).right()
+    }
+
+    /**
+     * Speiler Team Tiltak-consumeren: en deltakelse i et tiltak som fratar rett, som vi ikke har lagret som deltaker fra før, lagres bare når den kommer fra Team Tiltak, gjennomføres og kan påvirke saken.
+     * Deltakelser som fratar rett fra Arena lagres ikke, siden vi ikke fanger dem opp fra Arena.
+     */
+    private fun LokalTiltaksdeltakelse.skalLagresSomNyDeltaker(sak: Sak): Boolean = when (this) {
+        is LokalTiltaksdeltakelse.GirRett -> false
+
+        is LokalTiltaksdeltakelse.FratarRett ->
+            kilde == Tiltakskilde.TeamTiltak &&
+                deltakelse.deltakelseStatus == TiltakDeltakerstatus.Deltar &&
+                sak.kanPåvirkesAvNyDeltakelseSomFratarRett(deltakelse.periode)
+    }
+
+    private fun lagreNyDeltakerOgRegistrerEndring(
+        deltakelse: LokalTiltaksdeltakelse,
+        sakId: SakId,
+        nå: LocalDateTime,
+        tx: TransactionContext,
+    ) {
+        val id = tiltaksdeltakerRepo.hentEllerLagre(
+            eksternId = deltakelse.eksternDeltakelseId,
+            tiltakskode = deltakelse.tiltakskode,
+            sakId = sakId,
+            sessionContext = tx,
+        )
+        registrerUbehandletEndring(id, sakId, nå, tx)
+    }
+
+    /**
+     * Tilbakedatert med forsinkelsen, slik at endringen plukkes opp ved neste kjøring av jobben i stedet for om et kvarter.
+     */
+    private fun registrerUbehandletEndring(id: TiltaksdeltakerId, sakId: SakId, nå: LocalDateTime, tx: TransactionContext) {
+        tiltaksdeltakerRepo.registrerUbehandletEndring(
+            id = id,
+            sakId = sakId,
+            tidspunkt = nå.minusMinutes(OppdatertTiltaksdeltakelseJobb.MINUTTER_FORSINKELSE),
+            sessionContext = tx,
+        )
     }
 
     /**
@@ -227,6 +275,7 @@ class LokalTiltaksdeltakelseService(
         val teamTiltaknavn = mapOf(
             "MIDLERTIDIG_LONNSTILSKUDD" to "Midlertidig lønnstilskudd",
             "VARIG_LONNSTILSKUDD" to "Varig lønnstilskudd",
+            "FIREARIG_LONNSTILSKUDD" to "Forskrift om forsøk med fireårig lønnstilskudd for unge",
         )
     }
 }

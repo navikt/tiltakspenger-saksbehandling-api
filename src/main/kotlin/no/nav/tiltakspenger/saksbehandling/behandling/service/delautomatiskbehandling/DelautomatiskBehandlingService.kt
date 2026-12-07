@@ -344,13 +344,7 @@ class DelautomatiskBehandlingService(
         }
 
         val periodeDetErSøktOm = behandling.søknad.tiltaksdeltakelseperiodeDetErSøktOm()
-        val tiltakSomFratarRett = behandling.saksopplysninger.tiltaksdeltakelserSomFratarRettSomOverlapper(periodeDetErSøktOm)
-        if (tiltakSomFratarRett.any { it.erLønnstilskudd }) {
-            manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SAKSOPPLYSNING_HAR_LONNSTILSKUDD)
-        }
-        if (tiltakSomFratarRett.any { !it.erLønnstilskudd }) {
-            manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SAKSOPPLYSNING_HAR_TILTAK_SOM_FRATAR_RETT)
-        }
+        manueltBehandlesGrunner.addAll(behandling.saksopplysninger.grunnerForTiltakSomFratarRett(listOf(periodeDetErSøktOm)))
 
         if (behandling.saksopplysninger.harAndreYtelserEnnTiltakspengerSomOverlapper(periodeDetErSøktOm.medPaddingForAndreYtelser())) {
             manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SAKSOPPLYSNING_ANDRE_YTELSER)

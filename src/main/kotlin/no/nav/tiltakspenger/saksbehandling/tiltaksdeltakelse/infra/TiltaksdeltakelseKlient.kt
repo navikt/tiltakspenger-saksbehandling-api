@@ -40,7 +40,7 @@ interface TiltaksdeltakelseKlient {
 
     /**
      * Henter nå-tilstanden for én tiltaksdeltakelse, slik den ser ut hos kilden — uten mapping til vår interne modell.
-     * Tolkningen gjøres av kalleren ([no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilLesbarNåtilstand]).
+     * Tolkningen gjøres av kalleren ([no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilTiltaksdeltakelseRelevant]).
      * Returnerer null dersom deltakelsen ikke finnes i historikken.
      */
     suspend fun hentTiltaksdeltakelse(

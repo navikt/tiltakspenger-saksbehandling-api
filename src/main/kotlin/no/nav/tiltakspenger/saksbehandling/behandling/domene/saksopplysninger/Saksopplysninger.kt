@@ -5,6 +5,7 @@ import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.periode.Overlapp
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.ManueltBehandlesGrunn
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIntern
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseSomFratarRett
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
@@ -23,7 +24,7 @@ import java.time.LocalDateTime
  * Er null dersom tiltaksdeltakelsesperioden er null.
  * @param tiltaksdeltakelserSomFratarRett tiltaksdeltakelser som fratar rett til tiltakspenger, og som vises til saksbehandler (i første omgang lønnstilskudd).
  * Inneholder de som overlapper med [periode], inkludert tvilstilfellene der manglende datoer gjør at vi ikke kan si sikkert.
- * Brukes aldri som grunnlag for beregning, men sender søknaden til manuell behandling i den del-automatiske behandlingen.
+ * Brukes aldri som grunnlag for beregning, men sender behandlingen til manuell behandling i den del-automatiske behandlingen.
  */
 data class Saksopplysninger(
     val fødselsdato: LocalDate,
@@ -57,6 +58,17 @@ data class Saksopplysninger(
      */
     fun tiltaksdeltakelserSomFratarRettSomOverlapper(periode: Periode): List<TiltaksdeltakelseSomFratarRett> {
         return tiltaksdeltakelserSomFratarRett.filter { it.overlapperMed(periode) != Overlapp.Nei }
+    }
+
+    /**
+     * Grunnene til at behandlingen må behandles manuelt fordi bruker har tiltak som fratar rett, og som kan overlappe med noen av [perioder].
+     */
+    fun grunnerForTiltakSomFratarRett(perioder: List<Periode>): List<ManueltBehandlesGrunn> {
+        val overlappende = perioder.flatMap { tiltaksdeltakelserSomFratarRettSomOverlapper(it) }
+        return listOfNotNull(
+            ManueltBehandlesGrunn.SAKSOPPLYSNING_HAR_LONNSTILSKUDD.takeIf { overlappende.any { it.erLønnstilskudd } },
+            ManueltBehandlesGrunn.SAKSOPPLYSNING_HAR_TILTAK_SOM_FRATAR_RETT.takeIf { overlappende.any { !it.erLønnstilskudd } },
+        )
     }
 
     /**

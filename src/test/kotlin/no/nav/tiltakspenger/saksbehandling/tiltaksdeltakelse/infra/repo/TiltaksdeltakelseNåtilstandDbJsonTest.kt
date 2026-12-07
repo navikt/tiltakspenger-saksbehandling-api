@@ -9,11 +9,14 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Kometstatus
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Kometårsak
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TeamTiltakstatus
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltakstype
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.testdeltakelse
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIntern
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.utenTittelOgArrangør
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.medPeriode
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.tilLibsDeltakelse
@@ -126,6 +129,24 @@ class TiltaksdeltakelseNåtilstandDbJsonTest {
             """{"eksternDeltakelseId":"ekstern-id","gjennomføringId":null,"tiltakstype":"GRUPPE_AMO","tiltakstypenavn":"Gruppe AMO","tiltakskodeFraKilden":"GRUPPE_AMO","fraOgMed":null,"tilOgMed":null,"kildestatus":{"kilde":"Komet","kodeIKontrakten":"VENTER_PA_OPPSTART","årsak":null,"opprettet":"2026-01-02T13:14:15"},"deltakelsesprosent":null,"dagerPerUke":null,"deltidsprosentPåGjennomføring":null}"""
     }
 
+    /** Tiltakstypen finnes bare for deltakelser som gir rett, så en deltakelse som fratar rett lagres uten. */
+    @Test
+    fun `deltakelse i tiltak som fratar rett lagres uten tiltakstype, og leses tilbake`() {
+        val nåtilstand = TiltaksdeltakelseRelevant.FratarRett(
+            testdeltakelse(
+                id = "ekstern-id",
+                kildestatus = TeamTiltakstatus.Kjent(TeamTiltakstatus.Type.GJENNOMFORES),
+                tiltakstype = Tiltakstype.SomFratarRett(tiltakskodeFraKilden = "MIDLERTIDIG_LONNSTILSKUDD"),
+                fraOgMed = LocalDate.of(2026, 1, 1),
+                tilOgMed = LocalDate.of(2026, 3, 31),
+            ) as Tiltaksdeltakelse.FratarRett,
+        )
+
+        serialize(nåtilstand.tilNåtilstandDbJson()) shouldBe
+            """{"eksternDeltakelseId":"ekstern-id","gjennomføringId":null,"tiltakstype":null,"tiltakstypenavn":"Oppfølging","tiltakskodeFraKilden":"MIDLERTIDIG_LONNSTILSKUDD","fraOgMed":"2026-01-01","tilOgMed":"2026-03-31","kildestatus":{"kilde":"TeamTiltak","kodeIKontrakten":"GJENNOMFORES","årsak":null,"opprettet":null},"deltakelsesprosent":60.0,"dagerPerUke":3.0,"deltidsprosentPåGjennomføring":null}"""
+        nåtilstand.tilNåtilstandDbJson().tilDomene() shouldBe nåtilstand.utenTittelOgArrangør()
+    }
+
     fun nåtilstanderSomLesesTilbake(): List<Arguments> {
         val medPeriode = deltakelse().tilLibsDeltakelse()
         val utenDatoer = deltakelse().medPeriode(fraOgMed = null, tilOgMed = null).copy(
@@ -151,7 +172,7 @@ class TiltaksdeltakelseNåtilstandDbJsonTest {
     @ParameterizedTest
     @MethodSource("nåtilstanderSomLesesTilbake")
     fun `nå-tilstanden leses tilbake slik den ble lagret, uten tittel og arrangør`(nåtilstand: Tiltaksdeltakelse.GirRett) {
-        nåtilstand.tilNåtilstandDbJson().tilDomene() shouldBe nåtilstand.utenTittelOgArrangør()
+        nåtilstand.tilNåtilstandDbJson().tilDomene() shouldBe TiltaksdeltakelseRelevant.GirRett(nåtilstand).utenTittelOgArrangør()
     }
 
     @Test

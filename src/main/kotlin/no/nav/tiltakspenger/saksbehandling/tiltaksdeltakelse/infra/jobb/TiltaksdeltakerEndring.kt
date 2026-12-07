@@ -16,6 +16,7 @@ sealed interface TiltaksdeltakerEndring {
 
             AvbruttDeltakelse,
             IkkeAktuellDeltakelse,
+            HarTiltakSomFratarRett,
             is Forlengelse,
             is Avkortet,
             is AndreEndringer,
@@ -31,6 +32,12 @@ sealed interface TiltaksdeltakerEndring {
     data object AvbruttDeltakelse : TiltaksdeltakerEndring
 
     data object IkkeAktuellDeltakelse : TiltaksdeltakerEndring
+
+    /**
+     * Brukeren deltar i et tiltak som fratar retten til tiltakspenger (lønnstilskudd), som kan overlappe med en innvilgelse eller en åpen behandling.
+     * Det er deltakelsen i tiltaket som fratar retten som er endret, ikke en deltakelse det er søkt tiltakspenger for.
+     */
+    data object HarTiltakSomFratarRett : TiltaksdeltakerEndring
 
     /**
      * Sluttdatoen er flyttet frem, med samme startdato.

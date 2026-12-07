@@ -68,6 +68,7 @@ class AutomatiskOpprettetRevurderingGrunnDbJsonTest {
             Arguments.of(TiltaksdeltakerEndring.AvsluttetSomForventet, json(endringJson("AVSLUTTET_SOM_FORVENTET"))),
             Arguments.of(TiltaksdeltakerEndring.AvbruttDeltakelse, json(endringJson("AVBRUTT_DELTAKELSE"))),
             Arguments.of(TiltaksdeltakerEndring.IkkeAktuellDeltakelse, json(endringJson("IKKE_AKTUELL_DELTAKELSE"))),
+            Arguments.of(TiltaksdeltakerEndring.HarTiltakSomFratarRett, json(endringJson("HAR_TILTAK_SOM_FRATAR_RETT"))),
             Arguments.of(
                 TiltaksdeltakerEndring.Forlengelse(nySluttdato = 31.mars(2025)),
                 json(endringJson("FORLENGELSE", nySluttdato = "2025-03-31")),

@@ -20,6 +20,9 @@ import no.nav.tiltakspenger.libs.dato.mai
 import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltakstype
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.testdeltakelse
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.domene.ArenaTPVedtak
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.BarnMedBarnetillegg
@@ -386,6 +389,26 @@ class DelautomatiskForlengelseServiceTest {
                     )
                 },
             ).skalVæreOverlattTilSaksbehandler(ManueltBehandlesGrunn.FORLENGELSE_ANDRE_YTELSER)
+        }
+    }
+
+    @Test
+    fun `bruker har fått lønnstilskudd i forlengelsen før behandlingen - overlates til saksbehandler`() {
+        withTestApplicationContextAndPostgres { tac ->
+            forlengOgBehandleAutomatisk(
+                tac,
+                førBehandling = { sak ->
+                    tac.leggTilTiltaksdeltakelseSomFratarRett(
+                        fnr = sak.fnr,
+                        deltakelse = testdeltakelse(
+                            id = "TA7654321",
+                            tiltakstype = Tiltakstype.SomFratarRett(tiltakskodeFraKilden = "MIDLONTIL"),
+                            fraOgMed = 1.juni(2025),
+                            tilOgMed = 30.juni(2025),
+                        ) as Tiltaksdeltakelse.FratarRett,
+                    )
+                },
+            ).skalVæreOverlattTilSaksbehandler(ManueltBehandlesGrunn.SAKSOPPLYSNING_HAR_LONNSTILSKUDD)
         }
     }
 

@@ -32,6 +32,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIn
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseSomFratarRett
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltakskilde
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.medPeriode
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.tilLibsDeltakelse
 import org.junit.jupiter.api.Test
@@ -174,23 +175,23 @@ class TiltakshistorikkTilRegisterMapperTest {
     }
 
     @Test
-    fun `lesbar nå-tilstand - kun deltakelser som gir rett og har kjent kildestatus`() {
+    fun `relevant tiltaksdeltakelse - kun deltakelser som gir eller fratar rett og har kjent kildestatus`() {
         val girRett = testdeltakelse(id = "TA1")
         val girIkkeRett = testdeltakelse(id = "TA2", tiltakstype = Tiltakstype.SomIkkeGirRett(tiltakskodeFraKilden = "MENTOR"))
         val ukjentStatus = testdeltakelse(id = "TA3", kildestatus = Arenastatus.Ukjent("HELT_NY_STATUS"))
         val fratarRett = fratarRett(id = "TA4")
 
-        girRett.tilLesbarNåtilstand(fixedClock) shouldBe girRett
-        girIkkeRett.tilLesbarNåtilstand(fixedClock).shouldBeNull()
-        fratarRett.tilLesbarNåtilstand(fixedClock).shouldBeNull()
-        ukjentStatus.tilLesbarNåtilstand(fixedClock).shouldBeNull()
+        girRett.tilTiltaksdeltakelseRelevant(fixedClock) shouldBe TiltaksdeltakelseRelevant.GirRett(girRett as Tiltaksdeltakelse.GirRett)
+        girIkkeRett.tilTiltaksdeltakelseRelevant(fixedClock).shouldBeNull()
+        fratarRett.tilTiltaksdeltakelseRelevant(fixedClock) shouldBe TiltaksdeltakelseRelevant.FratarRett(fratarRett)
+        ukjentStatus.tilTiltaksdeltakelseRelevant(fixedClock).shouldBeNull()
     }
 
     @Test
-    fun `lesbar nå-tilstand - Komet KLADD kaster`() {
+    fun `relevant tiltaksdeltakelse - Komet KLADD kaster`() {
         val kladd = testdeltakelse(id = "TA1", kildestatus = kometstatus(Kometstatus.Type.KLADD))
 
-        shouldThrow<IllegalStateException> { kladd.tilLesbarNåtilstand(fixedClock) }
+        shouldThrow<IllegalStateException> { kladd.tilTiltaksdeltakelseRelevant(fixedClock) }
     }
 
     @Test

@@ -16,6 +16,7 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.testdeltakelse
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
+import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltaksdeltakelseRelevant
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkForBehandling
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.Tiltakshistorikkinnslag
@@ -130,7 +131,7 @@ class TiltakshistorikkForBehandlingDTOTest {
         tiltaksdeltakerId = TiltaksdeltakerId.random(),
         eksternDeltakerId = verdi.id.verdi,
         innhentet = innhentet,
-        verdi = verdi,
+        verdi = TiltaksdeltakelseRelevant.GirRett(verdi),
         endring = endring,
         behandlingId = null,
         oppgaveId = null,

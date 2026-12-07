@@ -362,6 +362,7 @@ private fun andreEndringer(
  * Det gjelder også et avbrudd med endret startdato eller deltakelsesmengde, og da berøres også vedtakene som innvilger dagene fra avbruddet.
  * - Ren statusendring gir også omgjøring.
  * - Ikke aktuell gir en ubestemt revurdering, der saksbehandler velger typen revurdering.
+ * - Tiltak som fratar rett gir også en ubestemt revurdering, men vurderes ikke her, se [vurderTiltakSomFratarRett].
  * - Avsluttet som forventet følges ikke opp.
  *
  * Bortsett fra ved avkortet sluttdato og opphør etter avbrudd forhåndsutfylles omgjøringen bare når endringen berører nøyaktig ett gjeldende vedtak.
@@ -411,7 +412,9 @@ private fun Sak.vurderAutomatiskRevurdering(
 
         is TiltaksdeltakerEndring.AndreEndringer -> omgjøringAv(gjeldendeInnvilgelse.vedtakBerørtAv(endring, iDag))
 
-        is TiltaksdeltakerEndring.IkkeAktuellDeltakelse -> AutomatiskRevurderingAvEndring.Ubestemt
+        is TiltaksdeltakerEndring.IkkeAktuellDeltakelse,
+        is TiltaksdeltakerEndring.HarTiltakSomFratarRett,
+        -> AutomatiskRevurderingAvEndring.Ubestemt
 
         is TiltaksdeltakerEndring.AvsluttetSomForventet -> null
     }

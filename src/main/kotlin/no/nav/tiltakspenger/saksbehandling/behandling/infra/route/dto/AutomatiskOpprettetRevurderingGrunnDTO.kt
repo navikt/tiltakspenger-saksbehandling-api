@@ -22,6 +22,7 @@ data class AutomatiskOpprettetRevurderingGrunnDTO(
     JsonSubTypes.Type(value = TiltaksdeltakerEndringDTO.AvsluttetSomForventet::class, name = "AVSLUTTET_SOM_FORVENTET"),
     JsonSubTypes.Type(value = TiltaksdeltakerEndringDTO.AvbruttDeltakelse::class, name = "AVBRUTT_DELTAKELSE"),
     JsonSubTypes.Type(value = TiltaksdeltakerEndringDTO.IkkeAktuellDeltakelse::class, name = "IKKE_AKTUELL_DELTAKELSE"),
+    JsonSubTypes.Type(value = TiltaksdeltakerEndringDTO.HarTiltakSomFratarRett::class, name = "HAR_TILTAK_SOM_FRATAR_RETT"),
     JsonSubTypes.Type(value = TiltaksdeltakerEndringDTO.Forlengelse::class, name = "FORLENGELSE"),
     JsonSubTypes.Type(value = TiltaksdeltakerEndringDTO.Avkortet::class, name = "AVKORTET"),
     JsonSubTypes.Type(value = TiltaksdeltakerEndringDTO.EndretSluttdato::class, name = "ENDRET_SLUTTDATO"),
@@ -36,6 +37,8 @@ sealed interface TiltaksdeltakerEndringDTO {
     data object AvbruttDeltakelse : TiltaksdeltakerEndringDTO
 
     data object IkkeAktuellDeltakelse : TiltaksdeltakerEndringDTO
+
+    data object HarTiltakSomFratarRett : TiltaksdeltakerEndringDTO
 
     data class Forlengelse(val nySluttdato: LocalDate) : TiltaksdeltakerEndringDTO
 
@@ -71,6 +74,8 @@ fun TiltaksdeltakerEndring.toDTO(): List<TiltaksdeltakerEndringDTO> = when (this
     is TiltaksdeltakerEndring.AvbruttDeltakelse -> listOf(TiltaksdeltakerEndringDTO.AvbruttDeltakelse)
 
     is TiltaksdeltakerEndring.IkkeAktuellDeltakelse -> listOf(TiltaksdeltakerEndringDTO.IkkeAktuellDeltakelse)
+
+    is TiltaksdeltakerEndring.HarTiltakSomFratarRett -> listOf(TiltaksdeltakerEndringDTO.HarTiltakSomFratarRett)
 
     is TiltaksdeltakerEndring.Forlengelse -> listOfNotNull(
         endretDeltakelsesmengde?.toDTO(),

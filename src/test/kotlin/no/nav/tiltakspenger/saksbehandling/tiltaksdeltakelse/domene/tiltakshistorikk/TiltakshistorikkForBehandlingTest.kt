@@ -3,6 +3,9 @@ package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshist
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltakstype
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.testdeltakelse
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
@@ -18,6 +21,7 @@ class TiltakshistorikkForBehandlingTest {
         tiltaksdeltakerId: TiltaksdeltakerId = saksopplysninger.tiltaksdeltakelser.single().internDeltakelseId,
         endring: TiltaksdeltakerEndring? = TiltaksdeltakerEndring.AvbruttDeltakelse,
         behandlingId: RammebehandlingId? = null,
+        verdi: TiltaksdeltakelseRelevant? = null,
     ): Tiltakshistorikkinnslag {
         val deltakelse = saksopplysninger.tiltaksdeltakelser.single()
         return Tiltakshistorikkinnslag(
@@ -26,7 +30,7 @@ class TiltakshistorikkForBehandlingTest {
             tiltaksdeltakerId = tiltaksdeltakerId,
             eksternDeltakerId = deltakelse.eksternDeltakelseId,
             innhentet = innhentet,
-            verdi = deltakelse.tilLibsDeltakelse(),
+            verdi = verdi ?: TiltaksdeltakelseRelevant.GirRett(deltakelse.tilLibsDeltakelse()),
             endring = endring,
             behandlingId = behandlingId,
             oppgaveId = null,
@@ -106,5 +110,43 @@ class TiltakshistorikkForBehandlingTest {
         val etterAvbrudd = behandling.innslag(avbrutt.plusSeconds(1))
 
         listOf(etterAvbrudd).forBehandling(behandling).innslag shouldBe emptyList()
+    }
+
+    @Test
+    fun `tar med alle innslag knyttet til behandlingen, men bare det første er utløsende`() {
+        val behandling = ObjectMother.nyOpprettetSøknadsbehandling()
+        val utløsende = behandling.innslag(behandling.sistEndret.plusSeconds(1), behandlingId = behandling.id)
+        val senereGrunn = behandling.innslag(
+            behandling.sistEndret.plusSeconds(2),
+            tiltaksdeltakerId = TiltaksdeltakerId.random(),
+            behandlingId = behandling.id,
+        )
+
+        listOf(utløsende, senereGrunn).forBehandling(behandling) shouldBe TiltakshistorikkForBehandling(
+            innslag = listOf(utløsende, senereGrunn),
+            utløsendeInnslag = utløsende,
+            harEndringEtterSistEndret = true,
+        )
+    }
+
+    @Test
+    fun `tar med og varsler om tiltak som fratar rett, selv om de ikke er blant saksopplysningenes deltakelser`() {
+        val behandling = ObjectMother.nyOpprettetSøknadsbehandling()
+        val lønnstilskudd = testdeltakelse(
+            id = "TA7654321",
+            tiltakstype = Tiltakstype.SomFratarRett(tiltakskodeFraKilden = "MIDLONTIL"),
+        ) as Tiltaksdeltakelse.FratarRett
+        val fratarRett = behandling.innslag(
+            behandling.sistEndret.plusSeconds(1),
+            tiltaksdeltakerId = TiltaksdeltakerId.random(),
+            endring = TiltaksdeltakerEndring.HarTiltakSomFratarRett,
+            verdi = TiltaksdeltakelseRelevant.FratarRett(lønnstilskudd),
+        )
+
+        listOf(fratarRett).forBehandling(behandling) shouldBe TiltakshistorikkForBehandling(
+            innslag = listOf(fratarRett),
+            utløsendeInnslag = null,
+            harEndringEtterSistEndret = true,
+        )
     }
 }
