@@ -70,6 +70,11 @@ data class Meldeperiodebehandlinger(
         return copy(meldeperioder = meldeperioder.map { it.markerBrukersMeldekortSomBehandlet() })
     }
 
+    /** Kobler meldekortene fra bruker fra behandlingen, slik at de igjen venter på behandling. */
+    fun fjernBrukersMeldekort(): Meldeperiodebehandlinger {
+        return copy(meldeperioder = meldeperioder.map { it.fjernBrukersMeldekort() })
+    }
+
     val ingenDagerGirRett: Boolean by lazy { this.all { it.meldeperiode.ingenDagerGirRett } }
 
     /**
