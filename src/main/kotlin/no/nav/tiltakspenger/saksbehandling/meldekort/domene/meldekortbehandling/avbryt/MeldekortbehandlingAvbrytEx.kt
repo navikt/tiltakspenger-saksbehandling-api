@@ -17,7 +17,8 @@ import java.time.LocalDateTime
 
 /**
  * Saksbehandler avbryter en meldekortbehandling.
- * Meldekortene fra bruker som behandlingen er knyttet til, markeres som behandlet av den, se [no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.behandlingId].
+ * Meldekortene fra bruker som behandlingen er knyttet til, markeres som behandlet av den dersom [AvbrytMeldekortbehandlingKommando.markerMeldekortSomBehandlet] er satt, se [no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.behandlingId].
+ * Ellers kobles meldekortene fra behandlingen, slik at de igjen venter på behandling.
  */
 fun Meldekortbehandling.avbryt(
     kommando: AvbrytMeldekortbehandlingKommando,
@@ -31,6 +32,7 @@ fun Meldekortbehandling.avbryt(
         saksbehandlerIdent = avbruttAv,
         avbruttBegrunnelse = kommando.begrunnelse,
         tidspunkt = tidspunkt,
+        markerMeldekortSomBehandlet = kommando.markerMeldekortSomBehandlet,
     )
 
     val oppdatertMeldekort = avbruttMeldekort.klagebehandling?.let { kl ->
@@ -97,6 +99,7 @@ fun Meldekortbehandling.avbrytIkkeRettTilTiltakspenger(
         saksbehandlerIdent = AUTOMATISK_SAKSBEHANDLER_ID,
         avbruttBegrunnelse = "Ikke rett til tiltakspenger".toNonBlankString(),
         tidspunkt = tidspunkt,
+        markerMeldekortSomBehandlet = true,
     )
 }
 
@@ -104,6 +107,7 @@ private fun Meldekortbehandling.avbryt(
     saksbehandlerIdent: String,
     avbruttBegrunnelse: NonBlankString,
     tidspunkt: LocalDateTime,
+    markerMeldekortSomBehandlet: Boolean,
 ): MeldekortbehandlingAvbrutt {
     when (status) {
         MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING,
@@ -136,7 +140,11 @@ private fun Meldekortbehandling.avbryt(
         ),
         sistEndret = tidspunkt,
         fritekstTilVedtaksbrev = fritekstTilVedtaksbrev,
-        meldeperioder = meldeperioder?.markerBrukersMeldekortSomBehandlet(),
+        meldeperioder = if (markerMeldekortSomBehandlet) {
+            meldeperioder?.markerBrukersMeldekortSomBehandlet()
+        } else {
+            meldeperioder?.fjernBrukersMeldekort()
+        },
         skalJournalføreVedtaksbrev = skalJournalføreVedtaksbrev,
         skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
         skalJournalføreNotat = skalJournalføreNotat,

@@ -398,6 +398,7 @@ class OppdaterMeldekortServiceTest {
                         sakId = sak.id,
                         meldekortId = avbrutt.id,
                         begrunnelse = "Behandles ikke".toNonBlankString(),
+                        markerMeldekortSomBehandlet = true,
                         saksbehandler = ObjectMother.saksbehandler(),
                         correlationId = CorrelationId.generate(),
                     ),

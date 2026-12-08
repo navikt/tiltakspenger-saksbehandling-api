@@ -120,6 +120,8 @@ interface AvbrytMeldekortbehandlingBuilder {
         begrunnelse: String = "begrunnelse for avbrytelse",
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
+        /** Sendes ikke med når den er null, slik at standardverdien i ruten brukes. */
+        markerMeldekortSomBehandlet: Boolean? = null,
     ): Triple<Sak, MeldekortbehandlingAvbrutt, MeldekortbehandlingDTOJson>? {
         val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
@@ -128,7 +130,10 @@ interface AvbrytMeldekortbehandlingBuilder {
             "/sak/$sakId/meldekort/$meldekortId/avbryt",
             jwt = jwt,
             forventet = forventet,
-            body = """{"begrunnelse":"$begrunnelse"}""",
+            body = when (markerMeldekortSomBehandlet) {
+                null -> """{"begrunnelse":"$begrunnelse"}"""
+                else -> """{"begrunnelse":"$begrunnelse","markerMeldekortSomBehandlet":$markerMeldekortSomBehandlet}"""
+            },
         ).apply {
             val bodyAsText = this.body
             if (statusCode != 200) return null

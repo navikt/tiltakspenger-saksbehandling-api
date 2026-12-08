@@ -2113,6 +2113,7 @@ class AutomatiskMeldekortbehandlingJobbTest {
                         sakId = sak.id,
                         meldekortId = behandling.id,
                         begrunnelse = "Behandles ikke".toNonBlankString(),
+                        markerMeldekortSomBehandlet = true,
                         saksbehandler = ObjectMother.saksbehandler(),
                         correlationId = CorrelationId.generate(),
                     ),

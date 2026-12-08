@@ -16,6 +16,7 @@ data class Meldeperiodebehandling(
      * Meldekortene fra bruker som denne meldeperiodebehandlingen behandler, sortert eldst først.
      * En manuell behandling knyttes til de ubehandlede meldekortene på kjeden når den opprettes og lagres, se [ubehandledeBrukersMeldekort].
      * Når behandlingen iverksettes eller avbrytes, markeres meldekortene som behandlet av den, se [BrukersMeldekort.behandlingId].
+     * Saksbehandler kan velge å avbryte uten å markere dem, og da fjernes de fra behandlingen, se [fjernBrukersMeldekort].
      * Tom liste betyr at behandlingen ikke er knyttet til noe meldekort fra bruker.
      */
     val brukersMeldekort: List<BrukersMeldekort>,
@@ -38,6 +39,10 @@ data class Meldeperiodebehandling(
 
     fun markerBrukersMeldekortSomBehandlet(): Meldeperiodebehandling {
         return copy(brukersMeldekort = brukersMeldekort.map { it.markerSomBehandlet(meldekortbehandlingId) })
+    }
+
+    fun fjernBrukersMeldekort(): Meldeperiodebehandling {
+        return copy(brukersMeldekort = emptyList())
     }
 
     init {

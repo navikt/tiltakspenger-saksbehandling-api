@@ -27,8 +27,12 @@ import java.time.Clock
 
 private const val AVBRYT_MELDEKORTBEHANDLING_PATH = "/sak/{sakId}/meldekort/{meldekortId}/avbryt"
 
+/**
+ * @param markerMeldekortSomBehandlet Standardverdien `true` gir samme oppførsel som før flagget fantes.
+ */
 data class AvbrytMeldekortbehandlingBody(
     val begrunnelse: String,
+    val markerMeldekortSomBehandlet: Boolean = true,
 )
 
 fun Route.avbrytMeldekortbehandlingRoute(
@@ -55,6 +59,7 @@ fun Route.avbrytMeldekortbehandlingRoute(
                             saksbehandler = saksbehandler,
                             correlationId = correlationId,
                             begrunnelse = body.begrunnelse.toNonBlankString(),
+                            markerMeldekortSomBehandlet = body.markerMeldekortSomBehandlet,
                         ),
                     ).fold(
                         {
