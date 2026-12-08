@@ -1,12 +1,11 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling
 
 import arrow.core.Either
-import arrow.core.NonEmptyList
 import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.nonEmptyListOf
 import arrow.core.right
-import arrow.core.toNonEmptyListOrThrow
+import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
@@ -39,7 +38,6 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KunneIkkeSimulere
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simulering
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.SimuleringMedMetadata
 import java.time.Clock
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -69,7 +67,7 @@ data class MeldekortUnderBehandling(
     override val skalJournalføreNotat: Boolean,
     override val beslutterEndringer: MeldekortbehandlingBeslutterEndringer,
     override val prioritering: Prioritering?,
-    override val meldeperioder: Meldeperiodebehandlinger,
+    override val meldeperioder: Meldeperiodebehandlinger?,
     override val ventestatus: Ventestatus,
     override val klagebehandling: Klagebehandling?,
 ) : Meldekortbehandling {
@@ -83,7 +81,7 @@ data class MeldekortUnderBehandling(
 
     suspend fun oppdater(
         kommando: OppdaterMeldekortbehandlingKommando,
-        oppdatertePerioder: Meldeperiodebehandlinger,
+        oppdatertePerioder: Meldeperiodebehandlinger?,
         simuler: suspend (Meldekortbehandling) -> Either<KunneIkkeSimulere, SimuleringMedMetadata>,
         clock: Clock,
     ): Either<KanIkkeOppdatereMeldekortbehandling, Pair<MeldekortUnderBehandling, SimuleringMedMetadata?>> {
@@ -109,7 +107,8 @@ data class MeldekortUnderBehandling(
         // TODO jah: I første omgang kjører vi simulering som best effort.
         // Men dersom den feiler, er det viktig at vi nuller den ut.
         // Også kan vi senere tvinge den på, evt. kunne ha et flagg som dropper kjøre simulering.
-        val simuleringMedMetadata = simuler(oppdatertBehandling).getOrElse { null }
+        // En behandling uten meldeperioder har ingen beregning å simulere.
+        val simuleringMedMetadata = if (oppdatertePerioder == null) null else simuler(oppdatertBehandling).getOrElse { null }
 
         return Pair(
             oppdatertBehandling.oppdaterSimulering(simulering = simuleringMedMetadata?.simulering) as MeldekortUnderBehandling,
@@ -121,7 +120,10 @@ data class MeldekortUnderBehandling(
         kommando: SendMeldekortbehandlingTilBeslutterKommando,
         clock: Clock,
     ): Either<KanIkkeSendeMeldekortbehandlingTilBeslutter, MeldekortbehandlingManuell> {
-        validerSaksbehandlerOgTilstand(kommando.saksbehandler, this.meldeperioder, clock).onLeft {
+        val meldeperioder = this.meldeperioder
+            ?: return KanIkkeSendeMeldekortbehandlingTilBeslutter.IngenMeldeperioder.left()
+
+        validerSaksbehandlerOgTilstand(kommando.saksbehandler, meldeperioder, clock).onLeft {
             return it.tilKanIkkeSendeMeldekortTilBeslutter().left()
         }
 
@@ -161,7 +163,7 @@ data class MeldekortUnderBehandling(
                 skalDistribuereVedtaksbrev = null,
             ),
             prioritering = prioritering,
-            meldeperioder = this.meldeperioder,
+            meldeperioder = meldeperioder,
             ventestatus = ventestatus,
             klagebehandling = klagebehandling,
         ).right()
@@ -190,13 +192,13 @@ data class MeldekortUnderBehandling(
 
     private fun validerSaksbehandlerOgTilstand(
         saksbehandler: Saksbehandler,
-        perioder: Meldeperiodebehandlinger,
+        perioder: Meldeperiodebehandlinger?,
         clock: Clock,
     ): Either<TilgangEllerTilstandsfeil, Unit> {
         krevSaksbehandlerRolle(saksbehandler)
         require(saksbehandler.navIdent == this.saksbehandler)
 
-        if (perioder.ingenDagerGirRett) {
+        if (perioder?.ingenDagerGirRett == true) {
             return TilgangEllerTilstandsfeil.IngenDagerGirRett.left()
         }
 
@@ -204,17 +206,13 @@ data class MeldekortUnderBehandling(
             throw IllegalStateException("Status må være UNDER_BEHANDLING. Kan ikke oppdatere meldekortbehandling når behandlingen har status ${this.status}. Utøvende saksbehandler: $saksbehandler.")
         }
 
-        if (!erKlarTilUtfylling(clock)) {
+        if (perioder != null && !perioder.erKlarTilUtfylling(clock)) {
             // John har avklart med Sølvi og Taulant at vi bør ha en begrensning på at vi kan fylle ut et meldekort hvis dagens dato er innenfor meldekortperioden eller senere.
             // Dette kan endres på ved behov.
             return TilgangEllerTilstandsfeil.MeldekortperiodenKanIkkeVæreFremITid.left()
         }
 
         return Unit.right()
-    }
-
-    fun erKlarTilUtfylling(clock: Clock): Boolean {
-        return !LocalDate.now(clock).isBefore(periode.fraOgMed)
     }
 
     override fun oppdaterSimulering(simulering: Simulering?): Meldekortbehandling {
@@ -266,14 +264,15 @@ fun Sak.opprettManuellMeldekortbehandling(
 }
 
 /**
- * Oppretter en manuell meldekortbehandling som omfatter én eller flere meldeperiodekjeder.
+ * Oppretter en manuell meldekortbehandling som omfatter null, én eller flere meldeperiodekjeder.
+ * Uten kjeder blir behandlingen tom, og saksbehandler legger til meldeperioder etter at den er opprettet.
  * Meldeperiodene sorteres etter periode, og hver kjede får sin egen [MeldeperiodebehandlingType] basert på om kjeden er behandlet fra før.
  * Hver meldeperiode knyttes til de ubehandlede meldekortene fra bruker på kjeden, se [ubehandledeBrukersMeldekort].
  * Behandlingen arver prioriteringen til en korrigering fra bruker som venter på behandling av en av kjedene, se [prioriteringFraKorrigeringSomVenterPåBehandling].
  * Krever at [saksbehandler] har rollen saksbehandler eller beslutter, og kaster [no.nav.tiltakspenger.saksbehandling.felles.exceptions.TilgangException] ellers.
  */
 fun Sak.opprettManuellMeldekortbehandling(
-    kjedeIder: NonEmptyList<MeldeperiodeKjedeId>,
+    kjedeIder: List<MeldeperiodeKjedeId>,
     navkontor: Navkontor,
     saksbehandler: Saksbehandler,
     klagebehandlingId: KlagebehandlingId?,
@@ -305,7 +304,7 @@ fun Sak.opprettManuellMeldekortbehandling(
                 meldekortbehandlingId = meldekortId,
                 brukersMeldekort = this.ubehandledeBrukersMeldekort(kjedeId),
             )
-    }.sortedBy { it.periode.fraOgMed }.toNonEmptyListOrThrow()
+    }.sortedBy { it.periode.fraOgMed }
 
     val nå = nå(clock)
 
@@ -326,10 +325,9 @@ fun Sak.opprettManuellMeldekortbehandling(
         status = MeldekortbehandlingStatus.UNDER_BEHANDLING,
         sistEndret = nå,
         fritekstTilVedtaksbrev = null,
-        meldeperioder = Meldeperiodebehandlinger(
-            meldeperioder = meldeperiodebehandlinger,
-            beregning = null,
-        ),
+        meldeperioder = meldeperiodebehandlinger.toNonEmptyListOrNull()?.let {
+            Meldeperiodebehandlinger(meldeperioder = it, beregning = null)
+        },
         skalJournalføreVedtaksbrev = true,
         skalDistribuereVedtaksbrev = false,
         skalJournalføreNotat = false,

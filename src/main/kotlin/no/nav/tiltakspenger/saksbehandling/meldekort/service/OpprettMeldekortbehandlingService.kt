@@ -5,7 +5,6 @@ import arrow.core.NonEmptyList
 import arrow.core.NonEmptySet
 import arrow.core.getOrElse
 import arrow.core.left
-import arrow.core.nonEmptyListOf
 import arrow.core.right
 import arrow.core.toNonEmptyListOrThrow
 import arrow.core.toNonEmptySetOrThrow
@@ -42,9 +41,10 @@ class OpprettMeldekortbehandlingService(
 ) {
     private val logger = KotlinLogging.logger {}
 
+    /** Uten [kjedeIder] opprettes en tom behandling, som saksbehandler legger til meldeperioder i etterpå. */
     data class OpprettMeldekortbehandlingKommando(
         val sakId: SakId,
-        val kjedeIder: NonEmptyList<MeldeperiodeKjedeId>,
+        val kjedeIder: List<MeldeperiodeKjedeId>,
         val saksbehandler: Saksbehandler,
         val klagebehandlingId: KlagebehandlingId? = null,
         val correlationId: CorrelationId = CorrelationId.generate(),
@@ -57,7 +57,7 @@ class OpprettMeldekortbehandlingService(
             correlationId: CorrelationId = CorrelationId.generate(),
         ) : this(
             sakId = sakId,
-            kjedeIder = nonEmptyListOf(kjedeId),
+            kjedeIder = listOf(kjedeId),
             saksbehandler = saksbehandler,
             klagebehandlingId = klagebehandlingId,
             correlationId = correlationId,
@@ -102,7 +102,7 @@ class OpprettMeldekortbehandlingService(
 
     private suspend fun forberedBehandling(
         sakId: SakId,
-        kjedeIder: NonEmptyList<MeldeperiodeKjedeId>,
+        kjedeIder: List<MeldeperiodeKjedeId>,
         saksbehandler: Saksbehandler,
         klagebehandlingId: KlagebehandlingId?,
     ): Either<KanIkkeOppretteMeldekortbehandling, OpprettetBehandling> {

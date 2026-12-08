@@ -32,11 +32,13 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgels
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.tiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.objectmothers.tilOppdatertMeldeperiodeDTO
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.avbrytMeldekortbehandling
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.defaultMeldeperioderBasertPåMeldekort
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.hentSakForSaksnummer
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettRevurderingStans
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgOppdaterMeldekortbehandling
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgOpprettMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgRevurderingInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterMeldekortbehandling
@@ -140,6 +142,40 @@ class OppdaterMeldekortbehandlingRouteTest {
                     it harKode "meldekortperioden_kan_ikke_være_frem_i_tid"
                 },
             )
+        }
+    }
+
+    /**
+     * Sjekken gjelder meldeperiodene som sendes inn, ikke de som er lagret på behandlingen fra før.
+     */
+    @Test
+    fun `meldeperioder frem i tid kan fjernes, men ikke legges til igjen`() {
+        val clock = TikkendeKlokke(fixedClockAt(1.januar(2025)))
+        withTestApplicationContext(clock = clock) { tac ->
+            val (sak, _, _, meldekortbehandling) = this.iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(
+                tac = tac,
+                vedtaksperiode = 1.januar(2030) til 31.januar(2030),
+            )!!
+            val meldeperioderFremITid = defaultMeldeperioderBasertPåMeldekort(tac, sak.id, meldekortbehandling.id)
+
+            val (_, tom, _) = oppdaterMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = meldekortbehandling.id,
+                meldeperioder = emptyList(),
+            )!!
+            tom.meldeperioder shouldBe null
+
+            oppdaterMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = meldekortbehandling.id,
+                meldeperioder = meldeperioderFremITid,
+                forventet = ForventetRespons(400, contentType = "application/json; charset=UTF-8"),
+                medJsonBody = {
+                    it harKode "meldekortperioden_kan_ikke_være_frem_i_tid"
+                },
+            ).shouldBeNull()
         }
     }
 
@@ -258,7 +294,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 meldeperioder = toMeldeperioder,
             )!!
 
-            oppdatertMeldekortbehandling.meldeperioder.meldeperioder.size shouldBe 2
+            oppdatertMeldekortbehandling.meldeperioder!!.meldeperioder.size shouldBe 2
             oppdatertMeldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
             oppdatertMeldekortbehandling.beløpTotal!! shouldBeGreaterThan 0
             oppdatertMeldekortbehandling.periode shouldBe (30.mars(2026) til 26.april(2026))
@@ -291,7 +327,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 meldeperioder = treMeldeperioder,
             )!!
 
-            oppdatertMeldekortbehandling.meldeperioder.meldeperioder.size shouldBe 3
+            oppdatertMeldekortbehandling.meldeperioder!!.meldeperioder.size shouldBe 3
             oppdatertMeldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
             oppdatertMeldekortbehandling.beløpTotal!! shouldBeGreaterThan 0
             oppdatertMeldekortbehandling.periode shouldBe (30.mars(2026) til 10.mai(2026))
@@ -327,7 +363,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 meldeperioder = ikkeSammenhengendeMeldeperioder,
             )!!
 
-            oppdatertMeldekortbehandling.meldeperioder.meldeperioder.size shouldBe 2
+            oppdatertMeldekortbehandling.meldeperioder!!.meldeperioder.size shouldBe 2
             oppdatertMeldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
             // Totalperioden spenner over hele intervallet, inkludert hullet i midten.
             oppdatertMeldekortbehandling.periode shouldBe (30.mars(2026) til 10.mai(2026))
@@ -414,7 +450,7 @@ class OppdaterMeldekortbehandlingRouteTest {
             )!!
 
             // Behandlingen eier kun kjede 0 og 2
-            korrigering.meldeperioder.meldeperioder.size shouldBe 2
+            korrigering.meldeperioder!!.meldeperioder.size shouldBe 2
 
             // Men beregningen inkluderer også den uendrede kjede 1 i midten, for å unngå hull
             korrigering.beregning!!.beregninger.map { it.kjedeId } shouldBe listOf(kjede0, kjede1, kjede2)
@@ -564,7 +600,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 },
             )!!
 
-            oppdatertEldsteBehandling.meldeperioder.meldeperioder.map { it.kjedeId to it.type } shouldBe listOf(
+            oppdatertEldsteBehandling.meldeperioder!!.meldeperioder.map { it.kjedeId to it.type } shouldBe listOf(
                 førsteKjede to MeldeperiodebehandlingType.FØRSTE_BEHANDLING,
                 andreKjede to MeldeperiodebehandlingType.KORRIGERING,
             )
@@ -678,7 +714,7 @@ class OppdaterMeldekortbehandlingRouteTest {
                 sakId = sak.id,
                 meldekortId = avbruttBehandling.id,
             )!!
-            avbrutt.meldeperioder.brukersMeldekort.map { it.id to it.behandlingId } shouldBe listOf(korrigering.id to avbruttBehandling.id)
+            avbrutt.meldeperioder!!.brukersMeldekort.map { it.id to it.behandlingId } shouldBe listOf(korrigering.id to avbruttBehandling.id)
 
             val mottattEtterAvbrytelse = mottaMeldekortFraBruker(tac, sak, kjedeIndeks = 0)
             val (_, nyBehandling, _) = opprettOgOppdaterMeldekortbehandling(
@@ -779,7 +815,7 @@ class OppdaterMeldekortbehandlingRouteTest {
         meldekortContext.brukersMeldekortRepo.hentForMeldekortId(meldekortId)!!.behandlingId
 
     private fun Meldekortbehandling.brukersMeldekortIderPerKjede(): Map<MeldeperiodeKjedeId, List<MeldekortId>> =
-        meldeperioder.associate { meldeperiode -> meldeperiode.kjedeId to meldeperiode.brukersMeldekort.map { it.id } }
+        meldeperioder!!.associate { meldeperiode -> meldeperiode.kjedeId to meldeperiode.brukersMeldekort.map { it.id } }
 
     private suspend fun ApplicationTestBuilder.mottaMeldekortFraBruker(
         tac: TestApplicationContext,

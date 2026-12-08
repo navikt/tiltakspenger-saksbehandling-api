@@ -70,6 +70,20 @@ class MeldeperiodebehandlingerDbJsonTest {
             meldekortbehandlingId = meldekortbehandlingId,
         )
 
-        lest.single().brukersMeldekort shouldBe listOf(brukersMeldekort)
+        lest!!.single().brukersMeldekort shouldBe listOf(brukersMeldekort)
+    }
+
+    @Test
+    fun `behandling uten meldeperioder lagres som tom liste og leses tilbake som null`() {
+        val meldeperiodebehandlinger: Meldeperiodebehandlinger? = null
+        val lagret = meldeperiodebehandlinger.tilDbJson()
+
+        lagret shouldBe "[]"
+        lagret.tilMeldeperiodebehandlinger(
+            beregning = null,
+            hentMeldeperiode = { throw IllegalStateException("Skal ikke hente meldeperiode for en tom liste") },
+            hentBrukersMeldekort = { throw IllegalStateException("Skal ikke hente meldekort fra bruker for en tom liste") },
+            meldekortbehandlingId = MeldekortId.random(),
+        ) shouldBe null
     }
 }

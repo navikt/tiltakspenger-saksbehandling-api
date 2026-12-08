@@ -85,6 +85,11 @@ fun Route.sendMeldekortTilBeslutningRoute(
                                 kode = "meldeperiodene_er_ikke_utfylt",
                             )
 
+                            KanIkkeSendeMeldekortbehandlingTilBeslutter.IngenMeldeperioder -> call.respond400BadRequest(
+                                melding = "Behandlingen må ha minst én meldeperiode for å kunne sendes til beslutter.",
+                                kode = "ingen_meldeperioder",
+                            )
+
                             KanIkkeSendeMeldekortbehandlingTilBeslutter.MåHaBegrunnelseForÅJournalføreNotat -> call.respondJson(
                                 statusAndValue = HttpStatusCode.BadRequest to Standardfeil.måHaBegrunnelseForÅJournalføreNotat(),
                             )

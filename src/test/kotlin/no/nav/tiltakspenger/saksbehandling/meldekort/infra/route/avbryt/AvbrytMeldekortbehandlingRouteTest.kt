@@ -37,7 +37,7 @@ class AvbrytMeldekortbehandlingRouteTest {
                 tac = tac,
             )!!
             val sakId = sakMedFørsteAvbrutteMeldekortbehandling.id
-            val kjedeId = avbruttMeldekortbehandling.meldeperioder.first().meldeperiode.kjedeId
+            val kjedeId = avbruttMeldekortbehandling.meldeperioder!!.first().meldeperiode.kjedeId
             val (oppdatertSak) = this.opprettOgAvbrytMeldekortbehandling(
                 tac = tac,
                 sakId = sakId,

@@ -32,9 +32,10 @@ fun Sak.genererSaksstatistikk(
     val brukersMeldekort = meldekortbehandling.kjedeIder.toList().flatMap { finnBrukersMeldekortFor(meldekortbehandling, it) }
     val mottattTidspunkt = brukersMeldekort.minOfOrNull { it.tidspunktTilManuellBehandling(meldekortbehandling.opprettet) }
         ?: meldekortbehandling.opprettet
-    val relatertBehandlingId = hentRammevedtakForId(
-        meldekortbehandling.meldeperioder.first().meldeperiode.rammevedtak.verdier.first(),
-    ).rammebehandling.id.toString()
+    // En behandling uten meldeperioder er ikke knyttet til noe rammevedtak ennå.
+    val relatertBehandlingId = meldekortbehandling.meldeperioder?.first()?.let {
+        hentRammevedtakForId(it.meldeperiode.rammevedtak.verdier.first()).rammebehandling.id.toString()
+    }
 
     return GenererSaksstatistikk { skjermingsoppslag, versjon ->
         val ansvar = skjermingsoppslag.ansvar(fnr = meldekortbehandling.fnr, saksbehandler = meldekortbehandling.saksbehandler, ansvarligBeslutter = meldekortbehandling.beslutter)
@@ -69,7 +70,7 @@ fun Sak.genererSaksstatistikk(
             funksjonellPeriodeTom = null,
             versjon = versjon,
             hendelse = hendelse.value,
-            behandlingAarsak = if (meldekortbehandling.meldeperioder.all { it.erKorrigering }) {
+            behandlingAarsak = if (meldekortbehandling.meldeperioder?.all { it.erKorrigering } == true) {
                 StatistikkBehandlingAarsak.KORRIGERING
             } else {
                 StatistikkBehandlingAarsak.MELDEKORT

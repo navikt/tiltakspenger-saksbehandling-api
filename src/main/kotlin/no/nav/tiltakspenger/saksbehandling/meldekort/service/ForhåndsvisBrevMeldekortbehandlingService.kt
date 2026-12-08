@@ -2,7 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.meldekort.service
 
 import arrow.core.Either
 import arrow.core.left
-import arrow.core.toNonEmptyListOrThrow
+import arrow.core.toNonEmptyListOrNull
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.MeldekortId
@@ -40,17 +40,18 @@ class ForhåndsvisBrevMeldekortbehandlingService(
         val meldekortbehandling = meldekortbehandlingRepo.hent(kommando.meldekortbehandlingId)
             ?: return KunneIkkeForhåndsviseBrevMeldekortbehandling.FantIkkeMeldekortbehandling.left()
 
+        val meldeperioder = kommando.meldeperioder.toNonEmptyListOrNull()
+            ?: return KunneIkkeForhåndsviseBrevMeldekortbehandling.IngenMeldeperioder.left()
+
         val sak = sakService.hentForSakId(meldekortbehandling.sakId)
+
+        val sisteMeldeperioder = meldeperioder.map { sak.meldeperiodeKjeder.hentSisteMeldeperiodeForKjede(it.kjedeId) }
 
         val beregning = sak.beregnMeldekort(
             meldekortIdSomBeregnes = meldekortbehandling.id,
-            meldeperioderSomBeregnes = kommando.meldeperioder
-                .map {
-                    it.tilUtfyltMeldeperiode(
-                        sak.meldeperiodeKjeder.hentSisteMeldeperiodeForKjede(it.kjedeId),
-                    )
-                }
-                .toNonEmptyListOrThrow(),
+            meldeperioderSomBeregnes = meldeperioder.zip(sisteMeldeperioder) { meldeperiode, sisteMeldeperiode ->
+                meldeperiode.tilUtfyltMeldeperiode(sisteMeldeperiode)
+            },
             beregningstidspunkt = nå(clock),
         )
 
@@ -77,7 +78,8 @@ class ForhåndsvisBrevMeldekortbehandlingService(
                 tilOgMed = it.maxOf { it.tilOgMed },
             )
         }
-        val tiltaksdeltakelser = meldekortbehandling.rammevedtakIder.let {
+        // Tiltakene hentes fra meldeperiodene i forhåndsvisningen, som kan avvike fra de lagrede på behandlingen.
+        val tiltaksdeltakelser = sisteMeldeperioder.toList().flatMap { it.rammevedtak.verdier }.distinct().let {
             sak.hentNyesteTiltaksdeltakelserForRammevedtakIder(it)
         }
 
@@ -113,6 +115,9 @@ class ForhåndsvisBrevMeldekortbehandlingService(
 
 sealed interface KunneIkkeForhåndsviseBrevMeldekortbehandling {
     object FantIkkeMeldekortbehandling : KunneIkkeForhåndsviseBrevMeldekortbehandling
+
+    /** Det finnes ikke noe vedtaksbrev å forhåndsvise for en behandling uten meldeperioder. */
+    data object IngenMeldeperioder : KunneIkkeForhåndsviseBrevMeldekortbehandling
 
     data class FeilVedGenereringAvPdf(val feil: KunneIkkeGenererePdf) : KunneIkkeForhåndsviseBrevMeldekortbehandling
 }

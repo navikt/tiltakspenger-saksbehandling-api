@@ -1,13 +1,11 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route
 
-import arrow.core.toNonEmptyListOrNull
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
-import no.nav.tiltakspenger.libs.ktor.common.respond400BadRequest
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.libs.ktor.common.withSakId
@@ -43,11 +41,8 @@ fun Route.opprettMeldekortbehandlingRoute(
         val saksbehandler = call.saksbehandler(autoriserteBrukerroller()) ?: return@post
         call.withSakId { sakId ->
             call.withBody<OpprettMeldekortbehandlingBody> { body ->
-                val kjedeIder = body.kjedeIder.map { MeldeperiodeKjedeId(it) }.toNonEmptyListOrNull()
-                    ?: return@withBody call.respond400BadRequest(
-                        melding = "kjedeIder må inneholde minst én meldeperiodekjede",
-                        kode = "kjedeider_mangler",
-                    )
+                // En tom liste gir en tom behandling, som saksbehandler legger til meldeperioder i etterpå.
+                val kjedeIder = body.kjedeIder.map { MeldeperiodeKjedeId(it) }
 
                 val correlationId = call.correlationId()
                 krevSaksbehandlerEllerBeslutterRolle(saksbehandler)

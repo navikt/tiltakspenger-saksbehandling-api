@@ -33,6 +33,30 @@ class SendMeldekortbehandlingTilBeslutningRouteTest {
     }
 
     @Test
+    fun `kan ikke sende meldekortbehandling uten meldeperioder til beslutter`() {
+        runTest {
+            withTestApplicationContext { tac ->
+                val (sak) = iverksettSøknadsbehandling(tac = tac)
+                val (_, meldekortbehandling) = this.opprettMeldekortbehandlingForSakId(
+                    tac = tac,
+                    sakId = sak.id,
+                    kjedeIder = emptyList(),
+                )!!
+
+                this.sendMeldekortbehandlingTilBeslutning(
+                    tac = tac,
+                    sakId = sak.id,
+                    meldekortId = meldekortbehandling.id,
+                    forventet = ForventetRespons(400, contentType = "application/json; charset=UTF-8"),
+                    medJsonBody = {
+                        it harKode "ingen_meldeperioder"
+                    },
+                )
+            }
+        }
+    }
+
+    @Test
     fun `kan ikke sende meldekortbehandling til beslutter hvis ingen dager gir rett`() {
         runTest {
             withTestApplicationContext { tac ->

@@ -59,7 +59,7 @@ data class OppdaterMeldekortbehandlingDTO(
                         )
                     }.toNonEmptyListOrThrow(),
                 )
-            }.toNonEmptyListOrThrow(),
+            },
             meldekortId = meldekortId,
             begrunnelse = begrunnelse?.let { Begrunnelse.create(it) },
             fritekstTilVedtaksbrev = tekstTilVedtaksbrev?.toFritekstTilVedtaksbrev(),

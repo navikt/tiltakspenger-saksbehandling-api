@@ -30,7 +30,7 @@ fun Sak.venterPåBehandling(brukersMeldekort: BrukersMeldekort): Boolean {
         return false
     }
     val åpenBehandling = meldekortbehandlinger.hentÅpenBehandlingForKjede(brukersMeldekort.kjedeId) ?: return true
-    return åpenBehandling.meldeperioder.brukersMeldekort.none { it.id == brukersMeldekort.id }
+    return åpenBehandling.meldeperioder?.brukersMeldekort.orEmpty().none { it.id == brukersMeldekort.id }
 }
 
 /**

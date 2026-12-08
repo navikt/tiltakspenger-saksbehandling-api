@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling
 
 import arrow.core.Either
 import arrow.core.left
+import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.saksbehandling.beregning.beregnMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortUnderBehandling
@@ -42,16 +43,10 @@ suspend fun Sak.oppdaterMeldekort(
         it.tilUtfyltMeldeperiode(meldeperiode)
     }
 
-    val beregning = this.beregnMeldekort(
-        meldekortIdSomBeregnes = meldekortbehandling.id,
-        meldeperioderSomBeregnes = meldeperioder,
-        beregningstidspunkt = nå(clock),
-    )
-
-    return meldekortbehandling.oppdater(
-        kommando = kommando,
-        oppdatertePerioder = Meldeperiodebehandlinger(
-            meldeperioder = meldeperioder.map { utfylt ->
+    // En behandling uten meldeperioder har ingenting å beregne.
+    val oppdatertePerioder = meldeperioder.toNonEmptyListOrNull()?.let { utfylteMeldeperioder ->
+        Meldeperiodebehandlinger(
+            meldeperioder = utfylteMeldeperioder.map { utfylt ->
                 val kjedeId = utfylt.meldeperiode.kjedeId
                 val tidligereBehandlingerForKjede = this.meldekortbehandlinger
                     .hentIkkeAvbrutteBehandlingerForKjede(kjedeId)
@@ -68,8 +63,17 @@ suspend fun Sak.oppdaterMeldekort(
                     meldekortbehandlingId = meldekortbehandling.id,
                 )
             },
-            beregning = beregning,
-        ),
+            beregning = this.beregnMeldekort(
+                meldekortIdSomBeregnes = meldekortbehandling.id,
+                meldeperioderSomBeregnes = utfylteMeldeperioder,
+                beregningstidspunkt = nå(clock),
+            ),
+        )
+    }
+
+    return meldekortbehandling.oppdater(
+        kommando = kommando,
+        oppdatertePerioder = oppdatertePerioder,
         simuler = simuler,
         clock = clock,
     ).map { (meldekortbehandling, simulering) ->

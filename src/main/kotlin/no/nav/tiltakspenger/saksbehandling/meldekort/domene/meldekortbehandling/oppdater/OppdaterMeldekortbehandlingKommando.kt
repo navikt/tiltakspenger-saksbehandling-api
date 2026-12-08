@@ -28,7 +28,8 @@ class OppdaterMeldekortbehandlingKommando(
     val sakId: SakId,
     val meldekortId: MeldekortId,
     val saksbehandler: Saksbehandler,
-    val meldeperioder: NonEmptyList<OppdatertMeldeperiode>,
+    /** Kan være tom, slik at saksbehandler kan lagre en behandling uten meldeperioder. */
+    val meldeperioder: List<OppdatertMeldeperiode>,
     val begrunnelse: Begrunnelse?,
     val fritekstTilVedtaksbrev: FritekstTilVedtaksbrev?,
     val skalJournalføreVedtaksbrev: Boolean,
@@ -37,10 +38,12 @@ class OppdaterMeldekortbehandlingKommando(
     val prioritering: Prioritering?,
     val correlationId: CorrelationId,
 ) {
-    val periode: Periode = Periode(
-        meldeperioder.first().first().dag,
-        meldeperioder.last().last().dag,
-    )
+    /** Null dersom kommandoen ikke har noen meldeperioder. */
+    val periode: Periode? = if (meldeperioder.isEmpty()) {
+        null
+    } else {
+        Periode(meldeperioder.first().first().dag, meldeperioder.last().last().dag)
+    }
 
     data class OppdatertMeldeperiode(
         val dager: NonEmptyList<OppdatertDag>,

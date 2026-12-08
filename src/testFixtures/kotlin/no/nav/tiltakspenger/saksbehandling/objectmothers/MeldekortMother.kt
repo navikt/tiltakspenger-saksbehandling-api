@@ -674,7 +674,7 @@ interface MeldekortMother : MotherOfAllMothers {
                 fnr = fnr,
                 saksnummer = saksnummer,
                 kommando = kommandoer.first(),
-                kjedeId = MeldeperiodeKjedeId.fraPeriode(kommandoer.first().periode),
+                kjedeId = MeldeperiodeKjedeId.fraPeriode(kommandoer.first().periode!!),
                 beslutter = beslutter,
                 opprettet = opprettet,
             ).first,
@@ -703,7 +703,7 @@ interface MeldekortMother : MotherOfAllMothers {
         fnr: Fnr = Fnr.random(),
         opprettet: LocalDateTime = nå(clock),
         status: MeldekortbehandlingStatus = MeldekortbehandlingStatus.UNDER_BEHANDLING,
-        kjedeId: MeldeperiodeKjedeId = MeldeperiodeKjedeId.fraPeriode(kommando.periode),
+        kjedeId: MeldeperiodeKjedeId = MeldeperiodeKjedeId.fraPeriode(kommando.periode!!),
         navkontor: Navkontor = ObjectMother.navkontor(),
         barnetilleggsPerioder: Periodisering<AntallBarn> = Periodisering.empty(),
         girRett: Map<LocalDate, Boolean> = kommando.meldeperioder.flatMap { it.dager }
@@ -722,7 +722,7 @@ interface MeldekortMother : MotherOfAllMothers {
     ): Pair<Meldekortbehandlinger, MeldekortbehandlingManuell> {
         val meldeperiode = meldeperiode(
             clock = clock,
-            periode = kommando.periode,
+            periode = kommando.periode!!,
             kjedeId = kjedeId,
             sakId = sakId,
             saksnummer = saksnummer,
@@ -787,11 +787,11 @@ interface MeldekortMother : MotherOfAllMothers {
                     type = MeldeperiodebehandlingType.FØRSTE_BEHANDLING,
                     meldekortbehandlingId = meldekortId,
                 )
-            },
+            }.toNonEmptyListOrNull()!!,
             beregning = Beregning(
                 beregninger = beregnMeldekort(
                     meldekortIdSomBeregnes = meldekortId,
-                    meldeperioderSomBeregnes = kommando.meldeperioder.map { it.tilUtfyltMeldeperiode(meldeperiode) },
+                    meldeperioderSomBeregnes = kommando.meldeperioder.map { it.tilUtfyltMeldeperiode(meldeperiode) }.toNonEmptyListOrNull()!!,
                     barnetilleggsPerioder = barnetilleggsPerioder,
                     hentInnvilgelse = innvilgelsesperioder::hentVerdiForDag,
                     gjeldendeBeregninger = meldekortvedtaksliste.tilMeldeperiodeBeregninger(),
@@ -807,9 +807,9 @@ interface MeldekortMother : MotherOfAllMothers {
             simuler = {
                 ObjectMother.simuleringMedMetadata(
                     simulering = ObjectMother.simulering(
-                        periode = it.periode,
-                        meldeperiodeKjedeId = it.meldeperioder.first().kjedeId,
-                        meldeperiode = it.meldeperioder.first().meldeperiode,
+                        periode = it.periode!!,
+                        meldeperiodeKjedeId = it.meldeperioder!!.first().kjedeId,
+                        meldeperiode = it.meldeperioder!!.first().meldeperiode,
                         clock = clock,
                     ),
                     originalJson = "{}",
@@ -840,7 +840,7 @@ interface MeldekortMother : MotherOfAllMothers {
         fnr: Fnr,
         clock: Clock = TikkendeKlokke(),
         saksnummer: Saksnummer = ObjectMother.nesteSaksnummer(),
-        kjedeId: MeldeperiodeKjedeId = MeldeperiodeKjedeId.fraPeriode(kommando.periode),
+        kjedeId: MeldeperiodeKjedeId = MeldeperiodeKjedeId.fraPeriode(kommando.periode!!),
         navkontor: Navkontor = ObjectMother.navkontor(),
         opprettet: LocalDateTime = nå(clock),
         barnetilleggsPerioder: Periodisering<AntallBarn>,
@@ -861,7 +861,7 @@ interface MeldekortMother : MotherOfAllMothers {
         val sakId = kommando.sakId
         val meldeperiode = meldeperiode(
             clock = clock,
-            periode = kommando.periode,
+            periode = kommando.periode!!,
             kjedeId = kjedeId,
             sakId = sakId,
             saksnummer = saksnummer,
@@ -931,11 +931,11 @@ interface MeldekortMother : MotherOfAllMothers {
                     type = type,
                     meldekortbehandlingId = meldekortId,
                 )
-            },
+            }.toNonEmptyListOrNull()!!,
             beregning = Beregning(
                 beregninger = beregnMeldekort(
                     meldekortIdSomBeregnes = meldekortId,
-                    meldeperioderSomBeregnes = kommando.meldeperioder.map { it.tilUtfyltMeldeperiode(meldeperiode) },
+                    meldeperioderSomBeregnes = kommando.meldeperioder.map { it.tilUtfyltMeldeperiode(meldeperiode) }.toNonEmptyListOrNull()!!,
                     barnetilleggsPerioder = barnetilleggsPerioder,
                     hentInnvilgelse = innvilgelsesperioder::hentVerdiForDag,
                     gjeldendeBeregninger = meldekortvedtaksliste.tilMeldeperiodeBeregninger(),
@@ -951,9 +951,9 @@ interface MeldekortMother : MotherOfAllMothers {
             simuler = {
                 ObjectMother.simuleringMedMetadata(
                     simulering = ObjectMother.simulering(
-                        periode = it.periode,
-                        meldeperiodeKjedeId = it.meldeperioder.first().kjedeId,
-                        meldeperiode = it.meldeperioder.first().meldeperiode,
+                        periode = it.periode!!,
+                        meldeperiodeKjedeId = it.meldeperioder!!.first().kjedeId,
+                        meldeperiode = it.meldeperioder!!.first().meldeperiode,
                         clock = clock,
                     ),
                     originalJson = "{}",
@@ -1098,7 +1098,7 @@ interface MeldekortMother : MotherOfAllMothers {
         begrunnelse: Begrunnelse? = null,
         correlationId: CorrelationId = CorrelationId.generate(),
         dager: OppdatertMeldeperiode? = null,
-        meldeperioder: NonEmptyList<OppdatertMeldeperiode> = nonEmptyListOf(
+        meldeperioder: List<OppdatertMeldeperiode> = listOf(
             dager ?: throw IllegalArgumentException("Enten dager eller meldeperioder må angis"),
         ),
         fritekstTilVedtaksbrev: FritekstTilVedtaksbrev? = null,
@@ -1147,7 +1147,7 @@ fun Meldekortbehandling.tilOppdaterMeldekortKommando(
         sakId = sakId,
         meldekortId = id,
         saksbehandler = saksbehandler,
-        meldeperioder = meldeperioder.map { it.tilOppdatertMeldeperiode() }.toNonEmptyListOrNull()!!,
+        meldeperioder = meldeperioder.orEmpty().map { it.tilOppdatertMeldeperiode() },
     )
 }
 

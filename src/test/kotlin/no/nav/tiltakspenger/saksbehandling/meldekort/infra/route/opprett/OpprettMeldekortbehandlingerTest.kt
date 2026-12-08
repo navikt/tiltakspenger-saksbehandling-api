@@ -38,8 +38,8 @@ class OpprettMeldekortbehandlingerTest {
             opprettede.map { (sak) -> sak.id } shouldBe listOf(sakA.id, sakB.id)
             val (oppdatertSakA, behandlingA) = opprettede[0]
             val (oppdatertSakB, behandlingB) = opprettede[1]
-            behandlingA.meldeperioder.map { it.kjedeId } shouldBe listOf(førsteKjedeA, andreKjedeA)
-            behandlingB.meldeperioder.map { it.kjedeId } shouldBe listOf(førsteKjedeB)
+            behandlingA.meldeperioder!!.map { it.kjedeId } shouldBe listOf(førsteKjedeA, andreKjedeA)
+            behandlingB.meldeperioder!!.map { it.kjedeId } shouldBe listOf(førsteKjedeB)
             listOf(behandlingA, behandlingB).forEach {
                 it.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
                 it.saksbehandler shouldBe saksbehandler.navIdent

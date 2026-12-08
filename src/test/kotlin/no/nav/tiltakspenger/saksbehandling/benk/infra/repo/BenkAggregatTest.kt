@@ -867,6 +867,26 @@ class BenkAggregatTest {
 
     @Test
     @IsolatedDatabaseTest
+    fun `meldekortfanen viser meldekortbehandling uten meldeperioder`() {
+        withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
+            val (sak) = iverksettSøknadsbehandling(tac = tac)
+            val (_, meldekortbehandling) = opprettMeldekortbehandlingForSakId(
+                tac = tac,
+                sakId = sak.id,
+                kjedeIder = emptyList(),
+            )!!
+
+            tac.benkContext.benkRepo.hentMeldekort(meldekortCommand()).behandlinger.single().let {
+                it.id shouldBe meldekortbehandling.id
+                it.type shouldBe BenkMeldekortType.MELDEKORTBEHANDLING
+                it.meldeperioder shouldBe emptyList()
+                it.beløp shouldBe null
+            }
+        }
+    }
+
+    @Test
+    @IsolatedDatabaseTest
     fun `meldekortfanen viser meldekortbehandlinger med beregnet beløp og periode`() {
         withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
             val (sakUtenBeregning, _, _, meldekortbehandling) =

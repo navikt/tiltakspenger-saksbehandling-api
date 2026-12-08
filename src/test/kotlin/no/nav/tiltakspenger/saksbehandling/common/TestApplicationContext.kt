@@ -169,7 +169,7 @@ sealed class TestApplicationContext(
     protected open val personFakeKlient by lazy { PersonFakeKlient(clock) }
     protected open val sokosUtbetaldataFakeClient by lazy { SokosUtbetaldataFakeClient() }
     protected open val tiltakspengerArenaFakeClient by lazy { TiltakspengerArenaFakeClient() }
-    protected open val genererFakeVedtaksbrevForMeldekortKlient by lazy { GenererFakeVedtaksbrevForMeldekortKlient() }
+    open val genererFakeVedtaksbrevForMeldekortKlient by lazy { GenererFakeVedtaksbrevForMeldekortKlient() }
     protected open val genererFakeVedtaksbrevKlient by lazy { GenererFakeVedtaksbrevKlient() }
     protected open val journalførFakeMeldekortKlient by lazy { JournalførFakeMeldekortKlient(journalpostIdGenerator) }
     protected open val journalførFakeRammevedtaksbrevKlient by lazy {

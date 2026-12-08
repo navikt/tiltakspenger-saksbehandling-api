@@ -482,7 +482,7 @@ class BrukersMeldekortKoblingMigreringTest {
     }
 
     private fun TestApplicationContext.hentKoblinger(meldekortbehandlingId: MeldekortId): Map<MeldeperiodeKjedeId, List<MeldekortId>> =
-        meldekortContext.meldekortbehandlingRepo.hent(meldekortbehandlingId)!!.meldeperioder.associate { meldeperiode ->
+        meldekortContext.meldekortbehandlingRepo.hent(meldekortbehandlingId)!!.meldeperioder!!.associate { meldeperiode ->
             meldeperiode.kjedeId to meldeperiode.brukersMeldekort.map { it.id }
         }
 

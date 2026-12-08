@@ -38,7 +38,7 @@ data class MeldekortbehandlingAvbrutt(
     override val avbrutt: Avbrutt?,
     override val sistEndret: LocalDateTime,
     override val fritekstTilVedtaksbrev: FritekstTilVedtaksbrev?,
-    override val meldeperioder: Meldeperiodebehandlinger,
+    override val meldeperioder: Meldeperiodebehandlinger?,
     override val skalJournalføreVedtaksbrev: Boolean,
     override val skalDistribuereVedtaksbrev: Boolean,
     override val skalJournalføreNotat: Boolean,

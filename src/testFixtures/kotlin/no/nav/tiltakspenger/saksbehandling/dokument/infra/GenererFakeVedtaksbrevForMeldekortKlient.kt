@@ -17,6 +17,10 @@ import java.time.LocalDate
 class GenererFakeVedtaksbrevForMeldekortKlient : GenererVedtaksbrevForMeldekortKlient {
     private val response by lazy { PdfOgJson(PdfA("pdf".toByteArray()), "json") }
 
+    /** Siste kommando for forhåndsvisning, slik at tester kan se hva brevet ble generert fra. */
+    var sisteKommando: GenererMeldekortvedtakBrevKommando? = null
+        private set
+
     override suspend fun genererMeldekortvedtakBrev(
         meldekortvedtak: Meldekortvedtak,
         tiltaksdeltakelser: Tiltaksdeltakelser,
@@ -34,6 +38,7 @@ class GenererFakeVedtaksbrevForMeldekortKlient : GenererVedtaksbrevForMeldekortK
         hentSaksbehandlersNavn: suspend (String) -> String,
         vedtaksdato: LocalDate,
     ): Either<KunneIkkeGenererePdf, PdfOgJson> {
+        sisteKommando = kommando
         return response.right()
     }
 }

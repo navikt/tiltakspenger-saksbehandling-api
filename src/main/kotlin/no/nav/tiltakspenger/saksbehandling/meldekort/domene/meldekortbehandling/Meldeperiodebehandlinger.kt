@@ -14,8 +14,13 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.UtfyltMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.MeldeperiodeKjeder
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.tilUtfyltMeldeperiode
+import java.time.Clock
 import java.time.LocalDate
 
+/**
+ * Meldeperiodene som behandles i en meldekortbehandling, alltid minst én.
+ * En behandling uten meldeperioder har ingen [Meldeperiodebehandlinger], se [Meldekortbehandling.meldeperioder].
+ */
 data class Meldeperiodebehandlinger(
     val meldeperioder: NonEmptyList<Meldeperiodebehandling>,
     val beregning: Beregning?,
@@ -48,6 +53,10 @@ data class Meldeperiodebehandlinger(
     val tilOgMed: LocalDate = this.last().tilOgMed
 
     val totalPeriode: Periode = Periode(fraOgMed, tilOgMed)
+
+    fun erKlarTilUtfylling(clock: Clock): Boolean {
+        return !LocalDate.now(clock).isBefore(fraOgMed)
+    }
 
     val kjedeIder: NonEmptySet<MeldeperiodeKjedeId> = this.map { it.kjedeId }.toNonEmptySetOrThrow()
 
