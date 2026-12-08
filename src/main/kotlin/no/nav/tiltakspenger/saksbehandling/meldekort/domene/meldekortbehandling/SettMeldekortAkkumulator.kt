@@ -11,7 +11,7 @@ import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import java.time.Clock
 
-data class SettErAkkumulatorKommando(
+data class SettMeldekortAkkumulatorKommando(
     val sakId: SakId,
     val meldekortId: MeldekortId,
     val saksbehandler: Saksbehandler,
@@ -19,17 +19,17 @@ data class SettErAkkumulatorKommando(
     val correlationId: CorrelationId,
 )
 
-sealed interface KanIkkeSetteErAkkumulator {
-    data object FantIkkeBehandlingen : KanIkkeSetteErAkkumulator
+sealed interface KanIkkeSetteMeldekortAkkumulator {
+    data object FantIkkeBehandlingen : KanIkkeSetteMeldekortAkkumulator
 
-    data class UgyldigStatus(val status: MeldekortbehandlingStatus) : KanIkkeSetteErAkkumulator
+    data class UgyldigStatus(val status: MeldekortbehandlingStatus) : KanIkkeSetteMeldekortAkkumulator
 
-    data object MåVæreSaksbehandlerForBehandlingen : KanIkkeSetteErAkkumulator
+    data object MåVæreSaksbehandlerForBehandlingen : KanIkkeSetteMeldekortAkkumulator
 
-    data class SakenHarAnnenAkkumulator(val akkumulatorId: MeldekortId) : KanIkkeSetteErAkkumulator
+    data class SakenHarAnnenAkkumulator(val akkumulatorId: MeldekortId) : KanIkkeSetteMeldekortAkkumulator
 
     /** Behandlingen er ikke lenger under behandling hos saksbehandleren, eller en annen akkumulator ble opprettet samtidig. */
-    data object BehandlingenErEndretSamtidig : KanIkkeSetteErAkkumulator
+    data object BehandlingenErEndretSamtidig : KanIkkeSetteMeldekortAkkumulator
 }
 
 /**
@@ -38,25 +38,25 @@ sealed interface KanIkkeSetteErAkkumulator {
  * Saken kan ha høyst én åpen akkumulator, så den kan ikke slås på dersom saken har en annen.
  * Står statusen allerede som ønsket, returneres behandlingen uendret.
  */
-fun Sak.settErAkkumulator(
-    kommando: SettErAkkumulatorKommando,
+fun Sak.settMeldekortAkkumulator(
+    kommando: SettMeldekortAkkumulatorKommando,
     clock: Clock,
-): Either<KanIkkeSetteErAkkumulator, Pair<Sak, MeldekortUnderBehandling>> {
+): Either<KanIkkeSetteMeldekortAkkumulator, Pair<Sak, MeldekortUnderBehandling>> {
     val behandling = meldekortbehandlinger.hentMeldekortbehandling(kommando.meldekortId)
-        ?: return KanIkkeSetteErAkkumulator.FantIkkeBehandlingen.left()
+        ?: return KanIkkeSetteMeldekortAkkumulator.FantIkkeBehandlingen.left()
 
     if (behandling !is MeldekortUnderBehandling || behandling.status != MeldekortbehandlingStatus.UNDER_BEHANDLING) {
-        return KanIkkeSetteErAkkumulator.UgyldigStatus(behandling.status).left()
+        return KanIkkeSetteMeldekortAkkumulator.UgyldigStatus(behandling.status).left()
     }
     if (behandling.saksbehandler != kommando.saksbehandler.navIdent) {
-        return KanIkkeSetteErAkkumulator.MåVæreSaksbehandlerForBehandlingen.left()
+        return KanIkkeSetteMeldekortAkkumulator.MåVæreSaksbehandlerForBehandlingen.left()
     }
     if (behandling.erAkkumulator == kommando.erAkkumulator) {
         return (this to behandling).right()
     }
     if (kommando.erAkkumulator) {
         meldekortbehandlinger.åpenAkkumulator?.let {
-            return KanIkkeSetteErAkkumulator.SakenHarAnnenAkkumulator(it.id).left()
+            return KanIkkeSetteMeldekortAkkumulator.SakenHarAnnenAkkumulator(it.id).left()
         }
     }
 

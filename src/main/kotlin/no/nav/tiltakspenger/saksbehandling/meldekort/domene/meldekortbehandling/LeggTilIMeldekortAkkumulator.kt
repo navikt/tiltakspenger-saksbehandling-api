@@ -15,7 +15,7 @@ import java.time.LocalDateTime
  * Endringen av sakens akkumulator når et meldekort fra bruker legges i den, se [Meldekortbehandling.erAkkumulator].
  * [sak] er saken med [akkumulator] lagt til eller oppdatert.
  */
-sealed interface Akkumulatorendring {
+sealed interface MeldekortAkkumulatorendring {
     val sak: Sak
     val akkumulator: MeldekortUnderBehandling
 
@@ -23,7 +23,7 @@ sealed interface Akkumulatorendring {
     data class Opprettet(
         override val sak: Sak,
         override val akkumulator: MeldekortUnderBehandling,
-    ) : Akkumulatorendring
+    ) : MeldekortAkkumulatorendring
 
     /**
      * Meldekortet er lagt til i den åpne akkumulatoren.
@@ -33,7 +33,7 @@ sealed interface Akkumulatorendring {
         override val sak: Sak,
         override val akkumulator: MeldekortUnderBehandling,
         val forventetSistEndret: LocalDateTime,
-    ) : Akkumulatorendring
+    ) : MeldekortAkkumulatorendring
 }
 
 /**
@@ -45,12 +45,12 @@ sealed interface Akkumulatorendring {
  * @param prioritering prioriteringen meldekortet får i benken, som akkumulatoren arver dersom den ikke er prioritert fra før.
  * @return null dersom meldekortet ikke venter på behandling, eller kjeden har en annen åpen behandling som tar seg av meldekortet.
  */
-suspend fun Sak.leggTilIAkkumulator(
+suspend fun Sak.leggTilIMeldekortAkkumulator(
     brukersMeldekort: BrukersMeldekort,
     prioritering: Prioritering?,
     hentNavkontor: suspend () -> Navkontor,
     clock: Clock,
-): Akkumulatorendring? {
+): MeldekortAkkumulatorendring? {
     if (!venterPåBehandling(brukersMeldekort)) {
         return null
     }
@@ -75,7 +75,7 @@ suspend fun Sak.leggTilIAkkumulator(
                 ),
                 sistEndret = nå,
             )
-            return Akkumulatorendring.Oppdatert(
+            return MeldekortAkkumulatorendring.Oppdatert(
                 sak = oppdaterMeldekortbehandling(oppdatert),
                 akkumulator = oppdatert,
                 forventetSistEndret = åpenBehandlingForKjede.sistEndret,
@@ -99,7 +99,7 @@ suspend fun Sak.leggTilIAkkumulator(
             prioritering = akkumulator.prioritering ?: prioritering,
             sistEndret = nå,
         )
-        return Akkumulatorendring.Oppdatert(
+        return MeldekortAkkumulatorendring.Oppdatert(
             sak = oppdaterMeldekortbehandling(oppdatert),
             akkumulator = oppdatert,
             forventetSistEndret = akkumulator.sistEndret,
@@ -117,7 +117,7 @@ suspend fun Sak.leggTilIAkkumulator(
         prioritering = prioritering ?: prioriteringFraKorrigeringSomVenterPåBehandling(nonEmptyListOf(kjedeId)),
         klagebehandling = null,
     )
-    return Akkumulatorendring.Opprettet(
+    return MeldekortAkkumulatorendring.Opprettet(
         sak = leggTilMeldekortbehandling(opprettet),
         akkumulator = opprettet,
     )

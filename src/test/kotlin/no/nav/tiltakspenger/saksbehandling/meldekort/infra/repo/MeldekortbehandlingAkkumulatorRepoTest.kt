@@ -14,7 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgOppdaterMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.sendMeldekortbehandlingTilBeslutning
-import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.settErAkkumulator
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.settMeldekortAkkumulator
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.taMeldekortbehanding
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.tilUtfyltFraBruker
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.underkjennMeldekortbehandling
@@ -58,7 +58,7 @@ class MeldekortbehandlingAkkumulatorRepoTest {
             val beslutter = ObjectMother.beslutter("beslutter")
             taMeldekortbehanding(tac, sak.id, opprettet.id, saksbehandlerEllerBeslutter = beslutter)!!
             underkjennMeldekortbehandling(tac, sak.id, opprettet.id, beslutter = beslutter)!!
-            settErAkkumulator(tac, sak.id, opprettet.id, erAkkumulator = true)!!
+            settMeldekortAkkumulator(tac, sak.id, opprettet.id, erAkkumulator = true)!!
             val før = repo.hent(opprettet.id).shouldBeInstanceOf<MeldekortUnderBehandling>()
             før.beregning.shouldNotBeNull()
             før.simulering.shouldNotBeNull()

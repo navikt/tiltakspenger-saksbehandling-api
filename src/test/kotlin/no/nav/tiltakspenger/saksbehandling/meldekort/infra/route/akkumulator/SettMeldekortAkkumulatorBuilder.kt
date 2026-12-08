@@ -15,12 +15,12 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 
 /**
- * Route: [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.settErAkkumulatorRoute]
+ * Route: [no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.settMeldekortAkkumulatorRoute]
  */
-interface SettErAkkumulatorBuilder {
+interface SettMeldekortAkkumulatorBuilder {
 
     /** Forventer at meldekortbehandlingen er under behandling hos [saksbehandler]. */
-    suspend fun ApplicationTestBuilder.settErAkkumulator(
+    suspend fun ApplicationTestBuilder.settMeldekortAkkumulator(
         tac: TestApplicationContext,
         sakId: SakId,
         meldekortId: MeldekortId,

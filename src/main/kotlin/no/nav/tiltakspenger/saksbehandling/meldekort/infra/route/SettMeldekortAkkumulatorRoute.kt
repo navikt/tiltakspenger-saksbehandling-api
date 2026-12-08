@@ -21,21 +21,21 @@ import no.nav.tiltakspenger.saksbehandling.auth.infra.autoriserteBrukerroller
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
 import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerEllerBeslutterRolle
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.KanIkkeSetteErAkkumulator
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettErAkkumulatorKommando
-import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettErAkkumulatorService
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.KanIkkeSetteMeldekortAkkumulator
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettMeldekortAkkumulatorKommando
+import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettMeldekortAkkumulatorService
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.toSakDTO
 import java.time.Clock
 
 private const val SETT_ER_AKKUMULATOR_PATH = "/sak/{sakId}/meldekort/{meldekortId}/akkumulator"
 
-private data class SettErAkkumulatorBody(
+private data class SettMeldekortAkkumulatorBody(
     val erAkkumulator: Boolean,
 )
 
-fun Route.settErAkkumulatorRoute(
+fun Route.settMeldekortAkkumulatorRoute(
     auditService: AuditService,
-    settErAkkumulatorService: SettErAkkumulatorService,
+    settMeldekortAkkumulatorService: SettMeldekortAkkumulatorService,
     tilgangskontrollService: TilgangskontrollService,
     clock: Clock,
 ) {
@@ -46,12 +46,12 @@ fun Route.settErAkkumulatorRoute(
         val saksbehandler = call.saksbehandler(autoriserteBrukerroller()) ?: return@patch
         call.withSakId { sakId ->
             call.withMeldekortId { meldekortId ->
-                call.withBody<SettErAkkumulatorBody> { body ->
+                call.withBody<SettMeldekortAkkumulatorBody> { body ->
                     val correlationId = call.correlationId()
                     krevSaksbehandlerEllerBeslutterRolle(saksbehandler)
                     tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)
-                    settErAkkumulatorService.settErAkkumulator(
-                        SettErAkkumulatorKommando(
+                    settMeldekortAkkumulatorService.settMeldekortAkkumulator(
+                        SettMeldekortAkkumulatorKommando(
                             sakId = sakId,
                             meldekortId = meldekortId,
                             saksbehandler = saksbehandler,
@@ -59,7 +59,7 @@ fun Route.settErAkkumulatorRoute(
                             correlationId = correlationId,
                         ),
                     ).fold(
-                        { call.respondSettErAkkumulatorError(it) },
+                        { call.respondSettMeldekortAkkumulatorError(it) },
                         { (sak, _) ->
                             auditService.logMedMeldekortId(
                                 meldekortId = meldekortId,
@@ -78,33 +78,33 @@ fun Route.settErAkkumulatorRoute(
     }
 }
 
-private suspend fun ApplicationCall.respondSettErAkkumulatorError(feil: KanIkkeSetteErAkkumulator) {
+private suspend fun ApplicationCall.respondSettMeldekortAkkumulatorError(feil: KanIkkeSetteMeldekortAkkumulator) {
     when (feil) {
-        KanIkkeSetteErAkkumulator.FantIkkeBehandlingen -> respondJson(
+        KanIkkeSetteMeldekortAkkumulator.FantIkkeBehandlingen -> respondJson(
             HttpStatusCode.NotFound to ErrorJson(
                 "Fant ikke meldekortbehandlingen på saken.",
                 "fant_ikke_meldekortbehandling",
             ),
         )
 
-        is KanIkkeSetteErAkkumulator.UgyldigStatus -> respond400BadRequest(
+        is KanIkkeSetteMeldekortAkkumulator.UgyldigStatus -> respond400BadRequest(
             melding = "Kan ikke endre akkumulatorstatus på meldekortbehandling med status ${feil.status}.",
             kode = "ugyldig_status_for_endring_av_akkumulator",
         )
 
-        KanIkkeSetteErAkkumulator.MåVæreSaksbehandlerForBehandlingen -> respond403Forbidden(
+        KanIkkeSetteMeldekortAkkumulator.MåVæreSaksbehandlerForBehandlingen -> respond403Forbidden(
             melding = "Du må være saksbehandleren som er tildelt meldekortbehandlingen for å endre akkumulatorstatusen.",
             kode = "maa_vaere_saksbehandler_for_meldekortet",
         )
 
-        is KanIkkeSetteErAkkumulator.SakenHarAnnenAkkumulator -> respondJson(
+        is KanIkkeSetteMeldekortAkkumulator.SakenHarAnnenAkkumulator -> respondJson(
             HttpStatusCode.Conflict to ErrorJson(
                 "Saken har allerede en akkumulator (${feil.akkumulatorId}) som er klar til behandling eller under behandling.",
                 "saken_har_annen_akkumulator",
             ),
         )
 
-        KanIkkeSetteErAkkumulator.BehandlingenErEndretSamtidig -> respondJson(
+        KanIkkeSetteMeldekortAkkumulator.BehandlingenErEndretSamtidig -> respondJson(
             HttpStatusCode.Conflict to ErrorJson(
                 "Meldekortbehandlingen eller sakens akkumulator ble endret samtidig. Last siden på nytt og prøv igjen.",
                 "behandlingen_er_endret_samtidig",

@@ -15,10 +15,10 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.infra.route.SakDTOJson
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.KanIkkeSetteErAkkumulator
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.KanIkkeSetteMeldekortAkkumulator
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortbehandlingStatus
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettErAkkumulatorKommando
-import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettErAkkumulatorService
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettMeldekortAkkumulatorKommando
+import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettMeldekortAkkumulatorService
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
@@ -27,11 +27,11 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverkse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOpprettMeldekortbehandlingOgLeggTilbake
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.leggTilbakeMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettMeldekortbehandlingForSakId
-import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.settErAkkumulator
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.settMeldekortAkkumulator
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import org.junit.jupiter.api.Test
 
-class SettErAkkumulatorRouteTest {
+class SettMeldekortAkkumulatorRouteTest {
 
     private val saksbehandler = ObjectMother.saksbehandler()
 
@@ -41,16 +41,16 @@ class SettErAkkumulatorRouteTest {
             val (sak, _, _, behandling) = iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(tac, saksbehandler = saksbehandler)!!
             behandling.erAkkumulator shouldBe false
 
-            val (_, påslått, påslåttJson) = settErAkkumulator(tac, sak.id, behandling.id, erAkkumulator = true, saksbehandler = saksbehandler)!!
+            val (_, påslått, påslåttJson) = settMeldekortAkkumulator(tac, sak.id, behandling.id, erAkkumulator = true, saksbehandler = saksbehandler)!!
             påslått.erAkkumulator shouldBe true
             påslått.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
             påslåttJson.erAkkumulator(behandling.id) shouldBe true
 
-            val (_, uendret, uendretJson) = settErAkkumulator(tac, sak.id, behandling.id, erAkkumulator = true, saksbehandler = saksbehandler)!!
+            val (_, uendret, uendretJson) = settMeldekortAkkumulator(tac, sak.id, behandling.id, erAkkumulator = true, saksbehandler = saksbehandler)!!
             uendret shouldBe påslått
             uendretJson.erAkkumulator(behandling.id) shouldBe true
 
-            val (_, avslått, avslåttJson) = settErAkkumulator(tac, sak.id, behandling.id, erAkkumulator = false, saksbehandler = saksbehandler)!!
+            val (_, avslått, avslåttJson) = settMeldekortAkkumulator(tac, sak.id, behandling.id, erAkkumulator = false, saksbehandler = saksbehandler)!!
             avslått.erAkkumulator shouldBe false
             avslåttJson.erAkkumulator(behandling.id) shouldBe false
         }
@@ -61,7 +61,7 @@ class SettErAkkumulatorRouteTest {
         withTestApplicationContextAndPostgres { tac ->
             val (sak) = iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(tac, saksbehandler = saksbehandler)!!
 
-            settErAkkumulator(
+            settMeldekortAkkumulator(
                 tac = tac,
                 sakId = sak.id,
                 meldekortId = MeldekortId.random(),
@@ -77,7 +77,7 @@ class SettErAkkumulatorRouteTest {
         withTestApplicationContextAndPostgres { tac ->
             val (lagtTilbakeSak, _, _, lagtTilbake) = iverksettSøknadsbehandlingOpprettMeldekortbehandlingOgLeggTilbake(tac, saksbehandler = saksbehandler)!!
             lagtTilbake.status shouldBe MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING
-            settErAkkumulator(
+            settMeldekortAkkumulator(
                 tac = tac,
                 sakId = lagtTilbakeSak.id,
                 meldekortId = lagtTilbake.id,
@@ -87,7 +87,7 @@ class SettErAkkumulatorRouteTest {
             ) shouldBe null
 
             val (tilBeslutningSak, _, _, tilBeslutning) = iverksettSøknadsbehandlingOgSendMeldekortbehandlingTilBeslutning(tac, saksbehandler = saksbehandler)!!
-            settErAkkumulator(
+            settMeldekortAkkumulator(
                 tac = tac,
                 sakId = tilBeslutningSak.id,
                 meldekortId = tilBeslutning.id,
@@ -106,7 +106,7 @@ class SettErAkkumulatorRouteTest {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, _, _, behandling) = iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(tac, saksbehandler = saksbehandler)!!
 
-            settErAkkumulator(
+            settMeldekortAkkumulator(
                 tac = tac,
                 sakId = sak.id,
                 meldekortId = behandling.id,
@@ -127,9 +127,9 @@ class SettErAkkumulatorRouteTest {
     fun `gir 409 når saken allerede har en annen åpen akkumulator`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, første, andre) = toÅpneBehandlinger(tac)
-            settErAkkumulator(tac, sak.id, første, erAkkumulator = true, saksbehandler = saksbehandler)!!
+            settMeldekortAkkumulator(tac, sak.id, første, erAkkumulator = true, saksbehandler = saksbehandler)!!
 
-            settErAkkumulator(
+            settMeldekortAkkumulator(
                 tac = tac,
                 sakId = sak.id,
                 meldekortId = andre,
@@ -150,10 +150,10 @@ class SettErAkkumulatorRouteTest {
     fun `påslåing avvises når en annen akkumulator ble slått på etter at saken ble hentet`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, første, andre) = toÅpneBehandlinger(tac)
-            settErAkkumulator(tac, sak.id, første, erAkkumulator = true, saksbehandler = saksbehandler)!!
+            settMeldekortAkkumulator(tac, sak.id, første, erAkkumulator = true, saksbehandler = saksbehandler)!!
 
-            service(tac, utdatertSak = sak).settErAkkumulator(kommando(sak, andre)) shouldBe
-                KanIkkeSetteErAkkumulator.BehandlingenErEndretSamtidig.left()
+            service(tac, utdatertSak = sak).settMeldekortAkkumulator(kommando(sak, andre)) shouldBe
+                KanIkkeSetteMeldekortAkkumulator.BehandlingenErEndretSamtidig.left()
 
             tac.meldekortContext.meldekortbehandlingRepo.hent(andre)!!.erAkkumulator shouldBe false
         }
@@ -165,8 +165,8 @@ class SettErAkkumulatorRouteTest {
             val (sak, _, _, behandling) = iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(tac, saksbehandler = saksbehandler)!!
             leggTilbakeMeldekortbehandling(tac, sak.id, behandling.id, saksbehandlerEllerBeslutter = saksbehandler)!!
 
-            service(tac, utdatertSak = sak).settErAkkumulator(kommando(sak, behandling.id)) shouldBe
-                KanIkkeSetteErAkkumulator.BehandlingenErEndretSamtidig.left()
+            service(tac, utdatertSak = sak).settMeldekortAkkumulator(kommando(sak, behandling.id)) shouldBe
+                KanIkkeSetteMeldekortAkkumulator.BehandlingenErEndretSamtidig.left()
 
             val lagret = tac.meldekortContext.meldekortbehandlingRepo.hent(behandling.id)!!
             lagret.erAkkumulator shouldBe false
@@ -189,10 +189,10 @@ class SettErAkkumulatorRouteTest {
         return Triple(sakMedBegge, første.id, andre.id)
     }
 
-    private fun service(tac: TestApplicationContext, utdatertSak: Sak): SettErAkkumulatorService {
+    private fun service(tac: TestApplicationContext, utdatertSak: Sak): SettMeldekortAkkumulatorService {
         val sakService = mockk<SakService>()
         every { sakService.hentForSakId(utdatertSak.id) } returns utdatertSak
-        return SettErAkkumulatorService(
+        return SettMeldekortAkkumulatorService(
             meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo,
             sakService = sakService,
             sessionFactory = tac.sessionFactory,
@@ -200,7 +200,7 @@ class SettErAkkumulatorRouteTest {
         )
     }
 
-    private fun kommando(sak: Sak, meldekortId: MeldekortId) = SettErAkkumulatorKommando(
+    private fun kommando(sak: Sak, meldekortId: MeldekortId) = SettMeldekortAkkumulatorKommando(
         sakId = sak.id,
         meldekortId = meldekortId,
         saksbehandler = saksbehandler,

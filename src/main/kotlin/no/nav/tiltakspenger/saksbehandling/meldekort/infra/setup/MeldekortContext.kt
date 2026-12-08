@@ -33,7 +33,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.service.OppdaterMeldekortbe
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.OpprettMeldekortbehandlingService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.OvertaMeldekortbehandlingService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.SendMeldekortbehandlingTilBeslutterService
-import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettErAkkumulatorService
+import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettMeldekortAkkumulatorService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettMeldekortbehandlingPåVentService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.TaMeldekortbehandlingService
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.UnderkjennMeldekortbehandlingService
@@ -231,8 +231,8 @@ open class MeldekortContext(
         )
     }
 
-    val settErAkkumulatorService by lazy {
-        SettErAkkumulatorService(
+    val settMeldekortAkkumulatorService by lazy {
+        SettMeldekortAkkumulatorService(
             meldekortbehandlingRepo = meldekortbehandlingRepo,
             sakService = sakService,
             sessionFactory = sessionFactory,

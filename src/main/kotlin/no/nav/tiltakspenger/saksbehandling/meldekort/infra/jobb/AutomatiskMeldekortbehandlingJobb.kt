@@ -26,11 +26,11 @@ import no.nav.tiltakspenger.saksbehandling.felles.plusVirkedagstid
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.BrukersMeldekortRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortbehandlingRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Akkumulatorendring
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortAkkumulatorendring
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatisk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandlinger
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.leggTilIAkkumulator
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.leggTilIMeldekortAkkumulator
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.opprettAutomatiskMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.utledPrioriteringAvKorrigering
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.opprettVedtak
@@ -291,7 +291,7 @@ class AutomatiskMeldekortbehandlingJobb(
     }
 
     /**
-     * Legger meldekortet i sakens akkumulator, se [leggTilIAkkumulator].
+     * Legger meldekortet i sakens akkumulator, se [leggTilIMeldekortAkkumulator].
      * Saken hentes på nytt, og akkumulatoren lagres under sakens lås bare dersom ingen andre har endret den eller tatt kjeden i mellomtiden.
      * Akkumulatoren lagres før gosysoppgaven opprettes og statusen oppdateres, og et nytt forsøk legger ikke meldekortet til på nytt.
      *
@@ -307,7 +307,7 @@ class AutomatiskMeldekortbehandlingJobb(
             val sak = requireNotNull(sakRepo.hentForSakId(meldekort.sakId)) {
                 "Fant ikke sak ${meldekort.sakId} for brukers meldekort ${meldekort.id}"
             }
-            val endring = sak.leggTilIAkkumulator(
+            val endring = sak.leggTilIMeldekortAkkumulator(
                 brukersMeldekort = meldekort,
                 prioritering = prioritering,
                 hentNavkontor = {
@@ -321,11 +321,11 @@ class AutomatiskMeldekortbehandlingJobb(
 
             val akkumulator = endring.akkumulator
             val statistikk = when (endring) {
-                is Akkumulatorendring.Opprettet -> statistikkService.generer(
+                is MeldekortAkkumulatorendring.Opprettet -> statistikkService.generer(
                     endring.sak.genererSaksstatistikk(akkumulator, StatistikkhendelseType.OPPRETTET_BEHANDLING),
                 )
 
-                is Akkumulatorendring.Oppdatert -> null
+                is MeldekortAkkumulatorendring.Oppdatert -> null
             }
 
             val lagret = sessionFactory.withTransactionContext { tx ->
@@ -336,7 +336,7 @@ class AutomatiskMeldekortbehandlingJobb(
                     return@withTransactionContext false
                 }
                 when (endring) {
-                    is Akkumulatorendring.Opprettet -> {
+                    is MeldekortAkkumulatorendring.Opprettet -> {
                         if (lagrede.åpenAkkumulator != null) {
                             return@withTransactionContext false
                         }
@@ -345,11 +345,11 @@ class AutomatiskMeldekortbehandlingJobb(
                         true
                     }
 
-                    is Akkumulatorendring.Oppdatert -> meldekortbehandlingRepo.oppdaterAkkumulator(akkumulator, endring.forventetSistEndret, tx)
+                    is MeldekortAkkumulatorendring.Oppdatert -> meldekortbehandlingRepo.oppdaterAkkumulator(akkumulator, endring.forventetSistEndret, tx)
                 }
             }
             if (lagret) {
-                val handling = if (endring is Akkumulatorendring.Opprettet) "Opprettet akkumulator" else "La til i akkumulator"
+                val handling = if (endring is MeldekortAkkumulatorendring.Opprettet) "Opprettet akkumulator" else "La til i akkumulator"
                 logger.info { "$handling ${akkumulator.id} med brukers meldekort ${meldekort.id} på kjede ${meldekort.kjedeId} for sak ${sak.id}" }
             } else {
                 logger.info { "Akkumulatoren på sak ${sak.id} ble endret eller kjeden ${meldekort.kjedeId} ble tatt av en annen behandling mens brukers meldekort ${meldekort.id} ble lagt i akkumulatoren" }
