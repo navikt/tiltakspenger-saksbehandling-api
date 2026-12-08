@@ -17,6 +17,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.Meldeperiode
 import no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.dto.MeldekortDagStatusDTO
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * Representerer en saksbehandler som fyller ut hele meldekortet, godkjenner, lagrer og eventuelt sender til beslutter.
@@ -36,6 +37,12 @@ class OppdaterMeldekortbehandlingKommando(
     val skalDistribuereVedtaksbrev: Boolean,
     val skalJournalføreNotat: Boolean,
     val prioritering: Prioritering?,
+    /**
+     * Når behandlingen sist ble endret i saksbehandlerens bilde av den.
+     * Oppdateringen avvises dersom behandlingen er endret siden.
+     * Null dersom klienten ikke sender den, og da sjekkes bare endringer gjort mens oppdateringen pågår.
+     */
+    val sistEndret: LocalDateTime?,
     val correlationId: CorrelationId,
 ) {
     /** Null dersom kommandoen ikke har noen meldeperioder. */

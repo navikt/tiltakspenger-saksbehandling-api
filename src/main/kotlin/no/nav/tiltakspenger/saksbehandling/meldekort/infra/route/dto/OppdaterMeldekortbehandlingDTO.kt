@@ -14,6 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.OppdaterMeldekortbehandlingKommando.OppdatertMeldeperiode.OppdatertDag
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.tilOppdaterKommandoStatus
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 data class OppdaterMeldekortbehandlingDTO(
     val meldeperioder: List<OppdatertMeldeperiodeDTO>,
@@ -27,6 +28,11 @@ data class OppdaterMeldekortbehandlingDTO(
      * Default for bakoverkompatibilitet med frontend som ikke sender feltet.
      */
     val prioritering: OppdaterPrioriteringDTO? = null,
+    /**
+     * Behandlingens sistEndret slik frontend hentet den, slik at oppdateringen kan avvises dersom behandlingen er endret siden.
+     * Default for bakoverkompatibilitet med frontend som ikke sender feltet.
+     */
+    val sistEndret: LocalDateTime? = null,
 ) {
 
     data class OppdatertMeldeperiodeDTO(
@@ -67,6 +73,7 @@ data class OppdaterMeldekortbehandlingDTO(
             skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
             skalJournalføreNotat = skalJournalføreNotat,
             prioritering = prioritering?.tilDomene(),
+            sistEndret = sistEndret,
         )
     }
 }

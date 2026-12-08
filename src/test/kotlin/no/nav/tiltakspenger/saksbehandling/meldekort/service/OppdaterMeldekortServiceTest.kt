@@ -18,6 +18,7 @@ import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettMeldekortAkkumulatorKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.avbryt.AvbrytMeldekortbehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.KanIkkeOppdatereMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.OppdaterMeldekortbehandlingKommando
@@ -66,6 +67,7 @@ class OppdaterMeldekortServiceTest {
                             skalDistribuereVedtaksbrev = false,
                             skalJournalføreNotat = false,
                             prioritering = null,
+                            sistEndret = null,
                         ),
                         clock,
                     )
@@ -119,6 +121,7 @@ class OppdaterMeldekortServiceTest {
                             skalDistribuereVedtaksbrev = false,
                             skalJournalføreNotat = false,
                             prioritering = null,
+                            sistEndret = null,
                         ),
                         clock,
                     )
@@ -173,6 +176,7 @@ class OppdaterMeldekortServiceTest {
                             skalDistribuereVedtaksbrev = false,
                             skalJournalføreNotat = false,
                             prioritering = null,
+                            sistEndret = null,
                         ),
                         clock,
                     )
@@ -226,6 +230,7 @@ class OppdaterMeldekortServiceTest {
                             skalDistribuereVedtaksbrev = false,
                             skalJournalføreNotat = false,
                             prioritering = null,
+                            sistEndret = null,
                         ),
                         clock,
                     )
@@ -280,6 +285,7 @@ class OppdaterMeldekortServiceTest {
                             skalDistribuereVedtaksbrev = false,
                             skalJournalføreNotat = false,
                             prioritering = null,
+                            sistEndret = null,
                         ),
                         clock,
                     )
@@ -333,6 +339,7 @@ class OppdaterMeldekortServiceTest {
                         skalDistribuereVedtaksbrev = false,
                         skalJournalføreNotat = false,
                         prioritering = null,
+                        sistEndret = null,
                     ),
                     clock,
                 ).getOrFail()
@@ -428,6 +435,49 @@ class OppdaterMeldekortServiceTest {
 
                 tac.meldekortContext.meldekortbehandlingRepo.hent(behandlingPåAndreKjede.id)!!
                     .kjedeIder shouldBe behandlingPåAndreKjede.kjedeIder
+            }
+        }
+    }
+
+    /** Den automatiske behandlingen kan for eksempel legge et meldekort i akkumulatoren mens oppdateringen simuleres. */
+    @Test
+    fun `Kan ikke lagre en oppdatering når behandlingen endres under simuleringen`() {
+        val clock = TikkendeKlokke(fixedClockAt(3.mars(2025)))
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val (sak) = iverksettSøknadsbehandling(
+                    tac = tac,
+                    innvilgelsesperioder = ObjectMother.innvilgelsesperioder(
+                        Periode(6.januar(2025), 2.februar(2025)),
+                    ),
+                )
+                val saksbehandler = ObjectMother.saksbehandler()
+                val (_, behandling) = tac.nyOpprettetMeldekortbehandling(
+                    sakId = sak.id,
+                    kjedeId = sak.meldeperiodeKjeder.first().kjedeId,
+                    saksbehandler = saksbehandler,
+                )
+
+                tac.utbetalingFakeKlient.underSimulering = {
+                    tac.meldekortContext.settMeldekortAkkumulatorService.settMeldekortAkkumulator(
+                        SettMeldekortAkkumulatorKommando(
+                            sakId = sak.id,
+                            meldekortId = behandling.id,
+                            saksbehandler = saksbehandler,
+                            erAkkumulator = true,
+                            correlationId = CorrelationId.generate(),
+                        ),
+                    ).getOrFail()
+                }
+
+                tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
+                    kommando = behandling.tilOppdaterMeldekortKommando(saksbehandler),
+                    clock = clock,
+                ) shouldBe KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig.left()
+
+                val lagret = tac.meldekortContext.meldekortbehandlingRepo.hent(behandling.id)!!
+                lagret.erAkkumulator shouldBe true
+                lagret.beregning shouldBe null
             }
         }
     }

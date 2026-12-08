@@ -32,16 +32,32 @@ sealed interface KanIkkeSetteMeldekortAkkumulator {
     data object BehandlingenErEndretSamtidig : KanIkkeSetteMeldekortAkkumulator
 }
 
+/** Utfallet av å sette akkumulatorstatusen, som skiller mellom en endring som må lagres og en status som allerede var som ønsket. */
+sealed interface SattMeldekortAkkumulator {
+    val sak: Sak
+    val behandling: MeldekortUnderBehandling
+
+    data class Endret(
+        override val sak: Sak,
+        override val behandling: MeldekortUnderBehandling,
+    ) : SattMeldekortAkkumulator
+
+    data class Uendret(
+        override val sak: Sak,
+        override val behandling: MeldekortUnderBehandling,
+    ) : SattMeldekortAkkumulator
+}
+
 /**
  * Slår akkumulatorstatusen til behandlingen av eller på, se [Meldekortbehandling.erAkkumulator].
  * Bare saksbehandleren som er tildelt behandlingen kan endre den, og bare mens den er under behandling.
  * Saken kan ha høyst én åpen akkumulator, så den kan ikke slås på dersom saken har en annen.
- * Står statusen allerede som ønsket, returneres behandlingen uendret.
+ * Står statusen allerede som ønsket, returneres [SattMeldekortAkkumulator.Uendret].
  */
 fun Sak.settMeldekortAkkumulator(
     kommando: SettMeldekortAkkumulatorKommando,
     clock: Clock,
-): Either<KanIkkeSetteMeldekortAkkumulator, Pair<Sak, MeldekortUnderBehandling>> {
+): Either<KanIkkeSetteMeldekortAkkumulator, SattMeldekortAkkumulator> {
     val behandling = meldekortbehandlinger.hentMeldekortbehandling(kommando.meldekortId)
         ?: return KanIkkeSetteMeldekortAkkumulator.FantIkkeBehandlingen.left()
 
@@ -52,7 +68,7 @@ fun Sak.settMeldekortAkkumulator(
         return KanIkkeSetteMeldekortAkkumulator.MåVæreSaksbehandlerForBehandlingen.left()
     }
     if (behandling.erAkkumulator == kommando.erAkkumulator) {
-        return (this to behandling).right()
+        return SattMeldekortAkkumulator.Uendret(this, behandling).right()
     }
     if (kommando.erAkkumulator) {
         meldekortbehandlinger.åpenAkkumulator?.let {
@@ -61,5 +77,5 @@ fun Sak.settMeldekortAkkumulator(
     }
 
     val oppdatert = behandling.copy(erAkkumulator = kommando.erAkkumulator, sistEndret = nå(clock))
-    return (oppdaterMeldekortbehandling(oppdatert) to oppdatert).right()
+    return SattMeldekortAkkumulator.Endret(oppdaterMeldekortbehandling(oppdatert), oppdatert).right()
 }

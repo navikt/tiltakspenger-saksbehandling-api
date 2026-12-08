@@ -664,6 +664,7 @@ interface MeldekortMother : MotherOfAllMothers {
                 skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
                 skalJournalføreNotat = skalJournalføreNotat,
                 prioritering = prioritering,
+                sistEndret = null,
             )
         }
 
@@ -1125,6 +1126,7 @@ interface MeldekortMother : MotherOfAllMothers {
             skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
             skalJournalføreNotat = skalJournalføreNotat,
             prioritering = prioritering,
+            sistEndret = null,
         )
     }
 

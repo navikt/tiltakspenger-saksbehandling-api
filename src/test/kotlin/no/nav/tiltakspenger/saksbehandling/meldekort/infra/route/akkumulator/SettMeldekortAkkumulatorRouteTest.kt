@@ -124,6 +124,24 @@ class SettMeldekortAkkumulatorRouteTest {
     }
 
     @Test
+    fun `gir 403 når en beslutter uten saksbehandlerrolle prøver å endre statusen`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, _, _, behandling) = iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(tac, saksbehandler = saksbehandler)!!
+
+            settMeldekortAkkumulator(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = behandling.id,
+                erAkkumulator = true,
+                saksbehandler = ObjectMother.beslutter(),
+                forventet = ForventetRespons(status = 403, contentType = "application/json; charset=UTF-8"),
+            ) shouldBe null
+
+            tac.meldekortContext.meldekortbehandlingRepo.hent(behandling.id)!!.erAkkumulator shouldBe false
+        }
+    }
+
+    @Test
     fun `gir 409 når saken allerede har en annen åpen akkumulator`() {
         withTestApplicationContextAndPostgres { tac ->
             val (sak, første, andre) = toÅpneBehandlinger(tac)

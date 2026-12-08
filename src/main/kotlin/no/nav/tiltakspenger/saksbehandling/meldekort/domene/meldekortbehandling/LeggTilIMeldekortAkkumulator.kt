@@ -73,6 +73,7 @@ suspend fun Sak.leggTilIMeldekortAkkumulator(
                         if (it.kjedeId == kjedeId) it.copy(brukersMeldekort = ubehandledeBrukersMeldekort(kjedeId)) else it
                     }.toNonEmptyListOrThrow(),
                 ),
+                prioritering = åpenBehandlingForKjede.prioritering ?: prioritering,
                 sistEndret = nå,
             )
             return MeldekortAkkumulatorendring.Oppdatert(

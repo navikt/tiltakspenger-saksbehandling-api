@@ -130,6 +130,53 @@ class OppdaterMeldekortbehandlingRouteTest {
         }
     }
 
+    /**
+     * Klienten sender sistEndret slik den fikk den i responsen, så en oppdatering på et utdatert bilde av behandlingen avvises.
+     * Kjøres mot postgres for å kontrollere at sistEndret er uendret etter rundturen gjennom databasen og json.
+     */
+    @Test
+    fun `oppdatering avvises når behandlingen er endret siden klienten hentet den`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, _, _, behandling) = this.iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(tac)!!
+            val opprinneligSistEndret = behandling.sistEndret.toString()
+
+            var sistEndretFraResponsen: String? = null
+            oppdaterMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = behandling.id,
+                sistEndret = opprinneligSistEndret,
+                medJsonBody = {
+                    sistEndretFraResponsen = JSONObject(it)
+                        .getJSONObject("meldekortbehandlinger")
+                        .getJSONObject(behandling.id.toString())
+                        .getString("sistEndret")
+                },
+            ).shouldNotBeNull()
+
+            oppdaterMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = behandling.id,
+                sistEndret = sistEndretFraResponsen!!,
+            ).shouldNotBeNull()
+
+            oppdaterMeldekortbehandling(
+                tac = tac,
+                sakId = sak.id,
+                meldekortId = behandling.id,
+                sistEndret = opprinneligSistEndret,
+                forventet = ForventetRespons(
+                    status = 409,
+                    contentType = "application/json; charset=UTF-8",
+                    body = ForventetBody.Json(
+                        """{"melding":"Meldekortbehandlingen er endret siden du hentet den. Last saken på nytt og prøv igjen.","kode":"behandlingen_er_endret_samtidig"}""",
+                    ),
+                ),
+            ).shouldBeNull()
+        }
+    }
+
     @Test
     fun `meldekortperioden kan ikke være frem i tid`() {
         val clock = TikkendeKlokke(fixedClockAt(1.januar(2025)))

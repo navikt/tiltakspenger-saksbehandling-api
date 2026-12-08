@@ -19,7 +19,7 @@ import no.nav.tiltakspenger.saksbehandling.auditlog.AuditLogEvent
 import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
 import no.nav.tiltakspenger.saksbehandling.auth.infra.autoriserteBrukerroller
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
-import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerEllerBeslutterRolle
+import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerRolle
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.KanIkkeSetteMeldekortAkkumulator
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettMeldekortAkkumulatorKommando
@@ -27,7 +27,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.service.SettMeldekortAkkumu
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.toSakDTO
 import java.time.Clock
 
-private const val SETT_ER_AKKUMULATOR_PATH = "/sak/{sakId}/meldekort/{meldekortId}/akkumulator"
+private const val SETT_MELDEKORT_AKKUMULATOR_PATH = "/sak/{sakId}/meldekort/{meldekortId}/akkumulator"
 
 private data class SettMeldekortAkkumulatorBody(
     val erAkkumulator: Boolean,
@@ -40,15 +40,15 @@ fun Route.settMeldekortAkkumulatorRoute(
     clock: Clock,
 ) {
     val logger = KotlinLogging.logger {}
-    patch(SETT_ER_AKKUMULATOR_PATH) {
-        logger.debug { "Mottatt patch-request på '$SETT_ER_AKKUMULATOR_PATH' - endrer akkumulatorstatus på meldekortbehandling." }
+    patch(SETT_MELDEKORT_AKKUMULATOR_PATH) {
+        logger.debug { "Mottatt patch-request på '$SETT_MELDEKORT_AKKUMULATOR_PATH' - endrer akkumulatorstatus på meldekortbehandling." }
         val token = call.principal<TexasPrincipalInternal>()?.token ?: return@patch
         val saksbehandler = call.saksbehandler(autoriserteBrukerroller()) ?: return@patch
         call.withSakId { sakId ->
             call.withMeldekortId { meldekortId ->
                 call.withBody<SettMeldekortAkkumulatorBody> { body ->
                     val correlationId = call.correlationId()
-                    krevSaksbehandlerEllerBeslutterRolle(saksbehandler)
+                    krevSaksbehandlerRolle(saksbehandler)
                     tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)
                     settMeldekortAkkumulatorService.settMeldekortAkkumulator(
                         SettMeldekortAkkumulatorKommando(

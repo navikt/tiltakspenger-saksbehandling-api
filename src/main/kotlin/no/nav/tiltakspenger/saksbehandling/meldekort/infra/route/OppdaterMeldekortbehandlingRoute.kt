@@ -123,5 +123,14 @@ suspend fun RoutingContext.respondWithError(meldekort: KanIkkeOppdatereMeldekort
                 ),
             )
         }
+
+        is KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig -> {
+            call.respondJson(
+                statusAndValue = HttpStatusCode.Conflict to ErrorJson(
+                    melding = "Meldekortbehandlingen er endret siden du hentet den. Last saken på nytt og prøv igjen.",
+                    kode = "behandlingen_er_endret_samtidig",
+                ),
+            )
+        }
     }
 }

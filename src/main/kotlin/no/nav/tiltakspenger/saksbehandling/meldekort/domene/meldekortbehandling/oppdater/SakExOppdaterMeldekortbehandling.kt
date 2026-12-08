@@ -23,6 +23,10 @@ suspend fun Sak.oppdaterMeldekort(
 ): Either<KanIkkeOppdatereMeldekortbehandling, Triple<Sak, MeldekortUnderBehandling, SimuleringMedMetadata?>> {
     val meldekortbehandling = this.meldekortbehandlinger.hentMeldekortbehandling(kommando.meldekortId) as MeldekortUnderBehandling
 
+    if (kommando.sistEndret != null && kommando.sistEndret != meldekortbehandling.sistEndret) {
+        return KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig.left()
+    }
+
     this.meldekortbehandlinger.kjederMedAnnenÅpenBehandling(
         kjedeIder = kommando.meldeperioder.map { it.kjedeId },
         ekskluderBehandlingId = meldekortbehandling.id,

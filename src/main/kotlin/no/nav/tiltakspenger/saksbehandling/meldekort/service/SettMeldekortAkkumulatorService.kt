@@ -11,6 +11,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortbehandlingR
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.KanIkkeSetteMeldekortAkkumulator
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandlinger
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SattMeldekortAkkumulator
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettMeldekortAkkumulatorKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.settMeldekortAkkumulator
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
@@ -32,9 +33,10 @@ class SettMeldekortAkkumulatorService(
         kommando: SettMeldekortAkkumulatorKommando,
     ): Either<KanIkkeSetteMeldekortAkkumulator, Pair<Sak, MeldekortUnderBehandling>> {
         val sak = sakService.hentForSakId(kommando.sakId)
-        val (oppdatertSak, behandling) = sak.settMeldekortAkkumulator(kommando, clock).getOrElse { return it.left() }
-        if (oppdatertSak === sak) {
-            return (sak to behandling).right()
+        val resultat = sak.settMeldekortAkkumulator(kommando, clock).getOrElse { return it.left() }
+        val (oppdatertSak, behandling) = when (resultat) {
+            is SattMeldekortAkkumulator.Uendret -> return (resultat.sak to resultat.behandling).right()
+            is SattMeldekortAkkumulator.Endret -> resultat.sak to resultat.behandling
         }
 
         val lagret = sessionFactory.withTransactionContext { tx ->
