@@ -48,10 +48,11 @@ fun Meldekortvedtak.toJournalpostRequest(
 
 private fun Meldekortvedtak.lagMeldekortTittel(): String {
     // Utbetalingsvedtak for uke 5 - 6 (29.01.2024 - 11.02.2024)
-    val prefix = if (harKorrigering) {
-        "Korrigert utbetalingsvedtak"
-    } else {
-        "Utbetalingsvedtak"
+    val prefix = when {
+        erAutomatiskBehandlet && harKorrigering -> "Automatisk korrigert utbetalingsvedtak"
+        erAutomatiskBehandlet -> "Automatisk utbetalingsvedtak"
+        harKorrigering -> "Korrigert utbetalingsvedtak"
+        else -> "Utbetalingsvedtak"
     }
     val formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     return "$prefix for uke ${periode.fraOgMed.get(WeekFields.ISO.weekOfWeekBasedYear())}" +

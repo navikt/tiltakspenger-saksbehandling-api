@@ -62,7 +62,7 @@ data class MeldekortBehandletAutomatisk(
     override val attesteringer = Attesteringer.empty()
     override val avbrutt: Avbrutt? = null
     override val skalJournalføreVedtaksbrev: Boolean = true
-    override val skalDistribuereVedtaksbrev: Boolean = false
+    override val skalDistribuereVedtaksbrev: Boolean = true
     override val skalJournalføreNotat: Boolean = false
     override val beslutterEndringer: MeldekortbehandlingBeslutterEndringer = MeldekortbehandlingBeslutterEndringer(
         skalJournalføreNotat = null,
