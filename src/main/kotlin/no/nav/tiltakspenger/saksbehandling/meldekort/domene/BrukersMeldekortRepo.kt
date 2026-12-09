@@ -21,7 +21,7 @@ interface BrukersMeldekortRepo {
     ): BrukersMeldekort?
 
     fun hentMeldekortSomSkalBehandlesAutomatisk(
-        limit: Int = 100,
+        limit: Int,
         sessionContext: SessionContext? = null,
     ): List<BrukersMeldekort>
 
