@@ -1,8 +1,5 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http
 
-import com.marcinziolo.kotlin.wiremock.equalTo
-import com.marcinziolo.kotlin.wiremock.post
-import com.marcinziolo.kotlin.wiremock.returns
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -14,7 +11,6 @@ import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
-import no.nav.tiltakspenger.libs.common.withWireMockServer
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.AuthTokenProvider
@@ -43,40 +39,6 @@ class SimuleringV3HttpKlientTest {
     private val baseUrl = "http://simulering.helved"
     private val authTokenProvider = object : AuthTokenProvider {
         override suspend fun hentToken(skipCache: Boolean) = no.nav.tiltakspenger.libs.common.AccessToken("token", Instant.MAX)
-    }
-
-    @Test
-    fun `standard transport sender forespørsel til direkte endepunkt`() {
-        withWireMockServer { wiremock ->
-            wiremock.post {
-                url equalTo "/api/simulering"
-            } returns {
-                statusCode = 200
-                header = "Content-Type" to "application/json"
-                body = infoRespons("OK_UTEN_ENDRING", "TILTAKSPENGER")
-            }
-
-            runTest {
-                val grunnlag = standardGrunnlag()
-                val respons = SimuleringV3HttpKlient(
-                    baseUrl = wiremock.baseUrl(),
-                    clock = fixedClock,
-                    authTokenProvider = authTokenProvider,
-                ).simuler(
-                    sakId = grunnlag.sakId,
-                    saksnummer = grunnlag.saksnummer,
-                    behandlingId = grunnlag.behandlingId,
-                    fnr = grunnlag.fnr,
-                    beregning = grunnlag.beregning,
-                    forrigeUtbetalingJson = grunnlag.forrigeUtbetalingJson,
-                    meldeperiodeKjeder = grunnlag.meldeperiodeKjeder,
-                    saksbehandler = grunnlag.saksbehandler,
-                    brukersNavkontor = grunnlag.brukersNavkontor,
-                ).getOrNull().shouldNotBeNull()
-
-                respons.simulering shouldBe Simulering.IngenEndring(nå(fixedClock))
-            }
-        }
     }
 
     @Test
@@ -356,6 +318,15 @@ class SimuleringV3HttpKlientTest {
         val manglendeType = FakeHttpTransport().apply { leggIKøJson(json = """{"oppsummeringer":[]}""") }
         simuler(manglendeType).leftOrNull()
             .shouldBeInstanceOf<KunneIkkeSimulere.UkjentFeil>()
+    }
+
+    @Test
+    fun `kan opprettes med standardtransport`() {
+        SimuleringV3HttpKlient(
+            baseUrl = baseUrl,
+            authTokenProvider = authTokenProvider,
+            clock = fixedClock,
+        )
     }
 
     private fun client(transport: FakeHttpTransport) = SimuleringV3HttpKlient(

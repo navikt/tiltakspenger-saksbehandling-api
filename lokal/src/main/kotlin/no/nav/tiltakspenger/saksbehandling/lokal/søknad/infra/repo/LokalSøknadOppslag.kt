@@ -15,21 +15,25 @@ import no.nav.tiltakspenger.saksbehandling.søknad.infra.repo.SøknadDAO.toSøkn
  *
  * Mappingen gjenbrukes fra [SøknadDAO] — den brukes av prodspørringene og skal ikke dupliseres her.
  */
-fun PostgresSessionFactory.hentSøknadForSøknadId(søknadId: SøknadId): Søknad? =
-    withSession(disableSessionCounter = true) { session ->
-        SøknadDAO.hentForSøknadId(søknadId, session)
-    }
+class LokalSøknadOppslag(
+    private val sessionFactory: PostgresSessionFactory,
+) {
+    fun hentSøknadForSøknadId(søknadId: SøknadId): Søknad? =
+        sessionFactory.withSession(disableSessionCounter = true) { session ->
+            SøknadDAO.hentForSøknadId(søknadId, session)
+        }
 
-fun PostgresSessionFactory.hentSøknaderForFnr(fnr: Fnr): List<Søknad> =
-    withSession(disableSessionCounter = true) { session ->
-        session.run(
-            sqlQuery(
-                """
-                    select *
-                    from søknad s
-                    join sak on sak.id = s.sak_id where sak.fnr = :fnr
-                """.trimIndent(),
-                "fnr" to fnr.verdi,
-            ).map { row -> row.toSøknad(session) }.asList,
-        )
-    }
+    fun hentSøknaderForFnr(fnr: Fnr): List<Søknad> =
+        sessionFactory.withSession(disableSessionCounter = true) { session ->
+            session.run(
+                sqlQuery(
+                    """
+                        select *
+                        from søknad s
+                        join sak on sak.id = s.sak_id where sak.fnr = :fnr
+                    """.trimIndent(),
+                    "fnr" to fnr.verdi,
+                ).map { row -> row.toSøknad(session) }.asList,
+            )
+        }
+}

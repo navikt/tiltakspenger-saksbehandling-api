@@ -1,27 +1,30 @@
 package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.service
 
+import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.CorrelationId
+import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.common.getOrFail
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.dato.desember
 import no.nav.tiltakspenger.libs.dato.februar
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.infra.http.tiltakshistorikk.KunneIkkeHenteTiltakshistorikk
-import no.nav.tiltakspenger.saksbehandling.behandling.service.person.KunneIkkeHenteEnkelPerson
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelserDetErSøktTiltakspengerFor
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.PersonService
-import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
+import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedInMemoryDb
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.person.Adressebeskyttelse
+import no.nav.tiltakspenger.saksbehandling.person.EnkelPerson
+import no.nav.tiltakspenger.saksbehandling.person.PersonKlient
+import no.nav.tiltakspenger.saksbehandling.person.infra.http.PersonFakeKlient
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseMedArrangørnavn
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.TiltaksdeltakelseKlient
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -34,21 +37,54 @@ class TiltaksdeltakelseServiceTest {
         val person = ObjectMother.personopplysningKjedeligFyr(fnr = sak.fnr)
 
         private fun nyTiltaksdeltakelseService(
-            sakService: SakService = mockk<SakService>(),
-            personService: PersonService = mockk<PersonService>(),
-            tiltaksdeltakelseKlient: TiltaksdeltakelseKlient = mockk<TiltaksdeltakelseKlient>(),
-        ) = TiltaksdeltakelseService(
-            sakService,
-            personService,
-            tiltaksdeltakelseKlient,
-        )
+            personopplysning: EnkelPerson = person,
+            feilVedPdl: Boolean = false,
+            tiltaksdeltakelseSvar: (Fnr, Boolean) -> Either<KunneIkkeHenteTiltakshistorikk, List<TiltaksdeltakelseMedArrangørnavn>> = { _, _ ->
+                error("Skal ikke kalles")
+            },
+        ): TiltaksdeltakelseService {
+            val tac = TestApplicationContextMedInMemoryDb()
+            tac.sakContext.sakRepo.opprettSak(sak, Oppdragsversjon.V2)
+            val personKlient = PersonFakeKlient(fixedClock).apply {
+                leggTilPersonopplysning(sak.fnr, personopplysning)
+            }
+            val personService = PersonService(
+                personRepo = tac.personContext.personRepo,
+                personClient = if (feilVedPdl) {
+                    object : PersonKlient by personKlient {
+                        override suspend fun hentEnkelPerson(fnr: Fnr): EnkelPerson = throw RuntimeException("PDL feilet")
+                    }
+                } else {
+                    personKlient
+                },
+            )
+            val tiltaksdeltakelseKlient = object : TiltaksdeltakelseKlient {
+                override suspend fun hentTiltaksdeltakelser(
+                    fnr: Fnr,
+                    tiltaksdeltakelserDetErSøktTiltakspengerFor: TiltaksdeltakelserDetErSøktTiltakspengerFor,
+                    correlationId: CorrelationId,
+                ) = error("Skal ikke kalles")
+
+                override suspend fun hentTiltaksdeltakelserMedArrangørnavn(
+                    fnr: Fnr,
+                    harAdressebeskyttelse: Boolean,
+                    correlationId: CorrelationId,
+                ) = tiltaksdeltakelseSvar(fnr, harAdressebeskyttelse)
+
+                override suspend fun hentAlleTiltaksdeltakelser(fnr: Fnr, correlationId: CorrelationId) = error("Skal ikke kalles")
+
+                override suspend fun hentTiltaksdeltakelse(fnr: Fnr, eksternDeltakerId: String, correlationId: CorrelationId) =
+                    error("Skal ikke kalles")
+            }
+            return TiltaksdeltakelseService(
+                tac.sakContext.sakService,
+                personService,
+                tiltaksdeltakelseKlient,
+            )
+        }
 
         @Test
         fun `Får tiltaksdeltakelser som overlapper med periode`() = runTest {
-            val sakService = mockk<SakService>()
-            val personService = mockk<PersonService>()
-            val tiltaksdeltakelseKlient = mockk<TiltaksdeltakelseKlient>()
-            val tiltaksdeltakelseService = nyTiltaksdeltakelseService(sakService, personService, tiltaksdeltakelseKlient)
             val oppslagsperiode = Periode(
                 fraOgMed = 1.januar(2025),
                 tilOgMed = 31.januar(2025),
@@ -59,16 +95,10 @@ class TiltaksdeltakelseServiceTest {
                     tom = 31.januar(2025),
                 ),
             )
-
-            every { sakService.hentForSakId(sak.id) } returns sak
-            coEvery { personService.hentEnkelPersonFnr(sak.fnr) } returns person.right()
-            coEvery {
-                tiltaksdeltakelseKlient.hentTiltaksdeltakelserMedArrangørnavn(
-                    fnr = sak.fnr,
-                    harAdressebeskyttelse = any(),
-                    correlationId = any(),
-                )
-            } returns tiltaksdeltakelser.right()
+            val tiltaksdeltakelseService = nyTiltaksdeltakelseService { fnr, _ ->
+                fnr shouldBe sak.fnr
+                tiltaksdeltakelser.right()
+            }
 
             val tiltaksdeltakelserForPeriode = tiltaksdeltakelseService.hentTiltaksdeltakelserForSak(
                 sakId = sak.id,
@@ -85,10 +115,6 @@ class TiltaksdeltakelseServiceTest {
 
         @Test
         fun `Får tiltaksdeltakelser som delvis overlapper med periode`() = runTest {
-            val sakService = mockk<SakService>()
-            val personService = mockk<PersonService>()
-            val tiltaksdeltakelseKlient = mockk<TiltaksdeltakelseKlient>()
-            val tiltaksdeltakelseService = nyTiltaksdeltakelseService(sakService, personService, tiltaksdeltakelseKlient)
             val oppslagsperiode = Periode(
                 fraOgMed = 1.januar(2025),
                 tilOgMed = 31.januar(2025),
@@ -110,16 +136,10 @@ class TiltaksdeltakelseServiceTest {
                     tom = 14.februar(2025),
                 ),
             )
-
-            every { sakService.hentForSakId(sak.id) } returns sak
-            coEvery { personService.hentEnkelPersonFnr(sak.fnr) } returns person.right()
-            coEvery {
-                tiltaksdeltakelseKlient.hentTiltaksdeltakelserMedArrangørnavn(
-                    fnr = sak.fnr,
-                    harAdressebeskyttelse = any(),
-                    correlationId = any(),
-                )
-            } returns tiltaksdeltakelser.right()
+            val tiltaksdeltakelseService = nyTiltaksdeltakelseService { fnr, _ ->
+                fnr shouldBe sak.fnr
+                tiltaksdeltakelser.right()
+            }
 
             val tiltaksdeltakelserForPeriode = tiltaksdeltakelseService.hentTiltaksdeltakelserForSak(
                 sakId = sak.id,
@@ -136,10 +156,6 @@ class TiltaksdeltakelseServiceTest {
 
         @Test
         fun `Får ikke tiltaksdeltakelser som ikke overlapper med periode`() = runTest {
-            val sakService = mockk<SakService>()
-            val personService = mockk<PersonService>()
-            val tiltaksdeltakelseKlient = mockk<TiltaksdeltakelseKlient>()
-            val tiltaksdeltakelseService = nyTiltaksdeltakelseService(sakService, personService, tiltaksdeltakelseKlient)
             val oppslagsperiode = Periode(
                 fraOgMed = 1.januar(2025),
                 tilOgMed = 31.januar(2025),
@@ -161,16 +177,10 @@ class TiltaksdeltakelseServiceTest {
                     tom = 28.februar(2025),
                 ),
             )
-
-            every { sakService.hentForSakId(sak.id) } returns sak
-            coEvery { personService.hentEnkelPersonFnr(sak.fnr) } returns person.right()
-            coEvery {
-                tiltaksdeltakelseKlient.hentTiltaksdeltakelserMedArrangørnavn(
-                    fnr = sak.fnr,
-                    harAdressebeskyttelse = any(),
-                    correlationId = any(),
-                )
-            } returns tiltaksdeltakelser.right()
+            val tiltaksdeltakelseService = nyTiltaksdeltakelseService { fnr, _ ->
+                fnr shouldBe sak.fnr
+                tiltaksdeltakelser.right()
+            }
 
             val tiltaksdeltakelserForPeriode = tiltaksdeltakelseService.hentTiltaksdeltakelserForSak(
                 sakId = sak.id,
@@ -223,34 +233,31 @@ class TiltaksdeltakelseServiceTest {
 
         @Test
         fun `Feil mot PDL gir FeilVedKallMotPdl uten å spørre tiltakshistorikk`() = runTest {
-            val sakService = mockk<SakService>()
-            val personService = mockk<PersonService>()
-            val tiltaksdeltakelseKlient = mockk<TiltaksdeltakelseKlient>()
-            every { sakService.hentForSakId(sak.id) } returns sak
-            coEvery { personService.hentEnkelPersonFnr(sak.fnr) } returns KunneIkkeHenteEnkelPerson.FeilVedKallMotPdl.left()
+            var kalteTiltak = false
+            val service = nyTiltaksdeltakelseService(feilVedPdl = true) { _, _ ->
+                kalteTiltak = true
+                emptyList<TiltaksdeltakelseMedArrangørnavn>().right()
+            }
 
-            nyTiltaksdeltakelseService(sakService, personService, tiltaksdeltakelseKlient).hentTiltaksdeltakelserForSak(
+            service.hentTiltaksdeltakelserForSak(
                 sakId = sak.id,
                 fraOgMed = 1.januar(2025),
                 tilOgMed = 31.januar(2025),
                 correlationId = CorrelationId.generate(),
             ) shouldBe KunneIkkeHenteTiltaksdeltakelser.FeilVedKallMotPdl.left()
 
-            coVerify(exactly = 0) { tiltaksdeltakelseKlient.hentTiltaksdeltakelserMedArrangørnavn(any(), any(), any()) }
+            kalteTiltak shouldBe false
         }
 
         @Test
         fun `Feil mot tiltakshistorikk gir FeilVedKallMotTiltak`() = runTest {
-            val sakService = mockk<SakService>()
-            val personService = mockk<PersonService>()
-            val tiltaksdeltakelseKlient = mockk<TiltaksdeltakelseKlient>()
-            every { sakService.hentForSakId(sak.id) } returns sak
-            coEvery { personService.hentEnkelPersonFnr(sak.fnr) } returns person.right()
-            coEvery {
-                tiltaksdeltakelseKlient.hentTiltaksdeltakelserMedArrangørnavn(fnr = sak.fnr, harAdressebeskyttelse = false, correlationId = any())
-            } returns KunneIkkeHenteTiltakshistorikk.KallFeilet(ObjectMother.httpKlientUventetStatus()).left()
+            val service = nyTiltaksdeltakelseService { fnr, harAdressebeskyttelse ->
+                fnr shouldBe sak.fnr
+                harAdressebeskyttelse shouldBe false
+                KunneIkkeHenteTiltakshistorikk.KallFeilet(ObjectMother.httpKlientUventetStatus()).left()
+            }
 
-            nyTiltaksdeltakelseService(sakService, personService, tiltaksdeltakelseKlient).hentTiltaksdeltakelserForSak(
+            service.hentTiltaksdeltakelserForSak(
                 sakId = sak.id,
                 fraOgMed = 1.januar(2025),
                 tilOgMed = 31.januar(2025),
@@ -267,25 +274,25 @@ class TiltaksdeltakelseServiceTest {
         fun `Adressebeskyttelse sendes videre til tiltakshistorikk`(
             adressebeskyttelse: Adressebeskyttelse,
         ) = runTest {
-            val sakService = mockk<SakService>()
-            val personService = mockk<PersonService>()
-            val tiltaksdeltakelseKlient = mockk<TiltaksdeltakelseKlient>()
             val beskyttetPerson = ObjectMother.personopplysningKjedeligFyr(
                 fnr = sak.fnr,
                 adressebeskyttelse = adressebeskyttelse,
             )
-            every { sakService.hentForSakId(sak.id) } returns sak
-            coEvery { personService.hentEnkelPersonFnr(sak.fnr) } returns beskyttetPerson.right()
-            coEvery {
-                tiltaksdeltakelseKlient.hentTiltaksdeltakelserMedArrangørnavn(fnr = sak.fnr, harAdressebeskyttelse = true, correlationId = any())
-            } returns emptyList<TiltaksdeltakelseMedArrangørnavn>().right()
+            var mottattAdressebeskyttelse: Boolean? = null
+            val service = nyTiltaksdeltakelseService(personopplysning = beskyttetPerson) { fnr, harAdressebeskyttelse ->
+                fnr shouldBe sak.fnr
+                mottattAdressebeskyttelse = harAdressebeskyttelse
+                emptyList<TiltaksdeltakelseMedArrangørnavn>().right()
+            }
 
-            nyTiltaksdeltakelseService(sakService, personService, tiltaksdeltakelseKlient).hentTiltaksdeltakelserForSak(
+            service.hentTiltaksdeltakelserForSak(
                 sakId = sak.id,
                 fraOgMed = 1.januar(2025),
                 tilOgMed = 31.januar(2025),
                 correlationId = CorrelationId.generate(),
             ).getOrFail() shouldBe emptyList()
+
+            mottattAdressebeskyttelse shouldBe true
         }
     }
 }

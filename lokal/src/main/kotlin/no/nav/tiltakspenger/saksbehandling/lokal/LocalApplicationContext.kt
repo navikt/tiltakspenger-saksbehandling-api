@@ -50,7 +50,7 @@ import no.nav.tiltakspenger.saksbehandling.lokal.journalføring.DokumentInfoIdGe
 import no.nav.tiltakspenger.saksbehandling.lokal.journalføring.JournalpostIdGeneratorRandom
 import no.nav.tiltakspenger.saksbehandling.lokal.klage.infra.kafka.LokalKabalHendelseService
 import no.nav.tiltakspenger.saksbehandling.lokal.saksbehandler.infra.EntraProxyFakeLokalClient
-import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.repo.hentSøknadForSøknadId
+import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.repo.LokalSøknadOppslag
 import no.nav.tiltakspenger.saksbehandling.lokal.søknad.service.LokalSøknadService
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.LokalTiltaksdeltakelseService
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.http.TiltaksdeltakelseFakeLokalKlient
@@ -454,7 +454,7 @@ class LocalApplicationContext(
             fnr = fnr,
             saksnummer = sakRepo.hentNesteSaksnummer(),
         ).also { sakRepo.opprettSak(it, sakContext.oppdragsversjonForNyeSaker) }
-        (sessionFactory as PostgresSessionFactory).hentSøknadForSøknadId(søknadId) ?: ObjectMother.nyInnvilgbarSøknad(
+        LokalSøknadOppslag(sessionFactory as PostgresSessionFactory).hentSøknadForSøknadId(søknadId) ?: ObjectMother.nyInnvilgbarSøknad(
             fnr = fnr,
             id = søknadId,
             søknadstiltak = søknadstiltak,

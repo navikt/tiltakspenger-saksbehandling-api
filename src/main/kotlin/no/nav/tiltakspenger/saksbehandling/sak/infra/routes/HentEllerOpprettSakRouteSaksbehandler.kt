@@ -20,6 +20,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerEllerBeslutterRolle
 import no.nav.tiltakspenger.saksbehandling.infra.route.Standardfeil.fantIkkeFnr
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillattIdent
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 
@@ -29,6 +30,7 @@ fun Route.hentEllerOpprettSakRoute(
     tilgangskontrollService: TilgangskontrollService,
     personService: PersonService,
     erProd: Boolean,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     val logger = KotlinLogging.logger {}
 
@@ -41,7 +43,7 @@ fun Route.hentEllerOpprettSakRoute(
         call.withBody<HentEllerOpprettSakBody> { body ->
             val fnr: Fnr = Fnr.fromString(body.fnr)
             // En ident uten sak er ny og må være tillatt i miljøet før den sendes til tilgangskontroll.
-            if (sakService.hentForFnr(fnr) == null) krevTillattIdent(fnr)
+            if (sakService.hentForFnr(fnr) == null) krevTillattIdent(fnr, tillaterIdent)
             if (body.oppdragsversjon != null && erProd) {
                 call.respond400BadRequest(
                     melding = "Oppdragsversjon kan bare velges utenfor prod.",

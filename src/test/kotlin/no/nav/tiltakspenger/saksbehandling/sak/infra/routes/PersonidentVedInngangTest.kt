@@ -4,8 +4,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.ktor.server.testing.ApplicationTestBuilder
-import io.mockk.every
-import io.mockk.mockkObject
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.HttpMethod
@@ -14,20 +12,17 @@ import no.nav.tiltakspenger.libs.ktor.test.common.defaultRequestWithAssertions
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangsvurdering
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.dev.person.erSyntetisk
-import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.toSøknadstiltak
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.hentEllerOpprettSakForSystembruker
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.startBehandlingAvManueltRegistrertSøknad
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.søknadsforespørsel
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.parallel.Isolated
 
-@Isolated("Bruker utviklingsmiljøets identregel i den vanlige applikasjonen.")
 class PersonidentVedInngangTest {
     @Test
-    fun `ordinær personident avvises før saksopprettelse`() = medIdentregel {
-        withTestApplicationContextAndPostgres { tac ->
+    fun `ordinær personident avvises før saksopprettelse`() {
+        withTestApplicationContextAndPostgres(tillaterIdent = Fnr::erSyntetisk) { tac ->
             val ordinær = fnrMedMåned("31")
             val system = tac.lagToken()
             val saksbehandler = tac.lagToken()
@@ -43,27 +38,26 @@ class PersonidentVedInngangTest {
 
     @Test
     fun `sak med ordinær personident som allerede er lagret, kan fortsatt hentes`() {
-        withTestApplicationContextAndPostgres { tac ->
+        var strengIdentregel = false
+        withTestApplicationContextAndPostgres(tillaterIdent = { !strengIdentregel || it.erSyntetisk() }) { tac ->
             val ordinær = fnrMedMåned("31")
             val saksbehandler = tac.lagToken()
             tac.leggTilBruker(saksbehandler, ObjectMother.saksbehandler())
             tac.tilgangsmaskinFakeClient.leggTil(ordinær, Tilgangsvurdering.Godkjent)
             val saksnummer = hentEllerOpprettSakForSystembruker(tac, ordinær)
-            mockkObject(Configuration) {
-                every { Configuration.tillaterIdent(any()) } answers { firstArg<Fnr>().erSyntetisk() }
-                hentEllerOpprettSakForSystembruker(tac, ordinær) shouldBe saksnummer
-                val fnr = """{"fnr":"${ordinær.verdi}"}"""
-                listOf(HttpMethod.POST, HttpMethod.PUT).forEach { metode ->
-                    val svar = defaultRequestWithAssertions(metode, "/sak", jwt = saksbehandler, forventet = ForventetRespons(status = 200), body = fnr)
-                    svar.body!! shouldContain saksnummer.verdi
-                }
+            strengIdentregel = true
+            hentEllerOpprettSakForSystembruker(tac, ordinær) shouldBe saksnummer
+            val fnr = """{"fnr":"${ordinær.verdi}"}"""
+            listOf(HttpMethod.POST, HttpMethod.PUT).forEach { metode ->
+                val svar = defaultRequestWithAssertions(metode, "/sak", jwt = saksbehandler, forventet = ForventetRespons(status = 200), body = fnr)
+                svar.body!! shouldContain saksnummer.verdi
             }
         }
     }
 
     @Test
-    fun `ordinært barn avvises før søknad og deltakelse lagres`() = medIdentregel {
-        withTestApplicationContextAndPostgres { tac ->
+    fun `ordinært barn avvises før søknad og deltakelse lagres`() {
+        withTestApplicationContextAndPostgres(tillaterIdent = Fnr::erSyntetisk) { tac ->
             val ordinær = fnrMedMåned("31")
             val søker = fnrMedMåned("32")
             val system = tac.lagToken()
@@ -91,8 +85,8 @@ class PersonidentVedInngangTest {
     }
 
     @Test
-    fun `ordinært barn avvises ved manuell rammebehandling`() = medIdentregel {
-        withTestApplicationContextAndPostgres { tac ->
+    fun `ordinært barn avvises ved manuell rammebehandling`() {
+        withTestApplicationContextAndPostgres(tillaterIdent = Fnr::erSyntetisk) { tac ->
             val ordinær = fnrMedMåned("31")
             val søker = fnrMedMåned("32")
             val saksbehandler = tac.lagToken()
@@ -109,11 +103,6 @@ class PersonidentVedInngangTest {
                 ordinær,
             )
         }
-    }
-
-    private fun medIdentregel(test: () -> Unit) = mockkObject(Configuration) {
-        every { Configuration.tillaterIdent(any()) } answers { firstArg<Fnr>().erSyntetisk() }
-        test()
     }
 
     private suspend fun ApplicationTestBuilder.avvis(

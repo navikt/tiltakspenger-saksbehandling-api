@@ -12,7 +12,6 @@ import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SøknadRepo
 import no.nav.tiltakspenger.saksbehandling.infra.setup.KAFKA_CONSUMER_GROUP_ID
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseKilde
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseRepo
 import org.apache.kafka.common.serialization.StringDeserializer
@@ -50,65 +49,38 @@ class TiltaksdeltakerKometConsumer(
     )
 
     override suspend fun consume(key: UUID, value: String?) {
-        consume(
-            deltakerId = key,
-            melding = value,
-            tiltaksdeltakerRepo = tiltaksdeltakerRepo,
-            søknadRepo = søknadRepo,
-            tiltaksdeltakerHendelseRepo = tiltaksdeltakerHendelseRepo,
-            sessionFactory = sessionFactory,
-            clock = clock,
-        )
+        logger.info { "Mottatt tiltaksdeltakelse fra komet med key $key" }
+        if (value == null) {
+            logger.warn { "Ignorerer tombstonet deltaker med id $key" }
+            return
+        }
+
+        val tiltaksdeltakerId = tiltaksdeltakerRepo.hentInternId(key.toString())
+        if (tiltaksdeltakerId == null) {
+            logger.info { "Fant ingen tiltaksdeltaker knyttet til komet-deltaker med id $key, lagrer ikke" }
+            return
+        }
+
+        val sakId = søknadRepo.finnSakIdForTiltaksdeltakelse(tiltaksdeltakerId)
+        if (sakId == null) {
+            logger.error { "Fant ingen sak knyttet til komet-deltaker med id $key, lagrer ikke" }
+            return
+        }
+
+        logger.info { "Fant sak $sakId for komet-deltaker med id $key" }
+        val kometHendelseDTO = deserialize<KometTiltakHendelseDTO>(value)
+        val tiltaksdeltakerHendelse = kometHendelseDTO.tilTiltaksdeltakerHendelse(sakId, tiltaksdeltakerId)
+        sessionFactory.withTransactionContext { tx ->
+            tiltaksdeltakerHendelseRepo.lagre(
+                tiltaksdeltakerHendelse,
+                value,
+                TiltaksdeltakerHendelseKilde.Komet,
+                tx,
+            )
+            tiltaksdeltakerRepo.registrerUbehandletEndring(tiltaksdeltakerId, sakId, nå(clock), tx)
+        }
+        logger.info { "Lagret melding for kometdeltaker med id $key" }
     }
 
     override fun run() = consumer.run()
-
-    companion object {
-
-        /**
-         * @return id-en til hendelsen dersom den ble lagret, ellers null.
-         */
-        fun consume(
-            deltakerId: UUID,
-            melding: String?,
-            tiltaksdeltakerRepo: TiltaksdeltakerRepo,
-            søknadRepo: SøknadRepo,
-            tiltaksdeltakerHendelseRepo: TiltaksdeltakerHendelseRepo,
-            sessionFactory: SessionFactory,
-            clock: Clock,
-        ): TiltaksdeltakerHendelseId? {
-            logger.info { "Mottatt tiltaksdeltakelse fra komet med key $deltakerId" }
-            if (melding == null) {
-                logger.warn { "Ignorerer tombstonet deltaker med id $deltakerId" }
-                return null
-            }
-
-            val tiltaksdeltakerId = tiltaksdeltakerRepo.hentInternId(deltakerId.toString())
-            if (tiltaksdeltakerId == null) {
-                logger.info { "Fant ingen tiltaksdeltaker knyttet til komet-deltaker med id $deltakerId, lagrer ikke" }
-                return null
-            }
-
-            val sakId = søknadRepo.finnSakIdForTiltaksdeltakelse(tiltaksdeltakerId)
-            if (sakId == null) {
-                logger.error { "Fant ingen sak knyttet til komet-deltaker med id $deltakerId, lagrer ikke" }
-                return null
-            }
-
-            logger.info { "Fant sak $sakId for komet-deltaker med id $deltakerId" }
-            val kometHendelseDTO = deserialize<KometTiltakHendelseDTO>(melding)
-            val tiltaksdeltakerHendelse = kometHendelseDTO.tilTiltaksdeltakerHendelse(sakId, tiltaksdeltakerId)
-            sessionFactory.withTransactionContext { tx ->
-                tiltaksdeltakerHendelseRepo.lagre(
-                    tiltaksdeltakerHendelse,
-                    melding,
-                    TiltaksdeltakerHendelseKilde.Komet,
-                    tx,
-                )
-                tiltaksdeltakerRepo.registrerUbehandletEndring(tiltaksdeltakerId, sakId, nå(clock), tx)
-            }
-            logger.info { "Lagret melding for kometdeltaker med id $deltakerId" }
-            return tiltaksdeltakerHendelse.id
-        }
-    }
 }

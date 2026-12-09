@@ -1,7 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.ta
 
 import arrow.core.Tuple5
-import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -222,7 +221,7 @@ interface TaMeldekortbehandlingBuilder {
             val meldekortId = MeldekortId.fromString(it.get("behandlingId").asString())
             val sakId = behandlinger.single { (_, id) -> id == meldekortId }.first
             val sak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
-            sak.saksnummer.toString() shouldBe it.get("saksnummer").asString()
+            check(sak.saksnummer.toString() == it.get("saksnummer").asString()) { "Forventet saksnummer ${sak.saksnummer}, fikk ${it.get("saksnummer").asString()}" }
             sak to sak.hentMeldekortbehandling(meldekortId)!!
         }
     }

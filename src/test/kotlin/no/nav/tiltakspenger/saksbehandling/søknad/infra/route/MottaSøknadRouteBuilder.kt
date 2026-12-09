@@ -1,6 +1,5 @@
 package no.nav.tiltakspenger.saksbehandling.søknad.infra.route
 
-import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
@@ -98,7 +97,7 @@ interface MottaSøknadRouteBuilder {
             ),
         ).apply {
             val bodyAsText = this.body
-            bodyAsText shouldBe "OK"
+            check(bodyAsText == "OK") { "Forventet OK, fikk $bodyAsText" }
 
             val personopplysningerForBrukerFraPdl = ObjectMother.personopplysningKjedeligFyr(
                 fnr = fnr,

@@ -15,16 +15,61 @@ import java.time.Clock
 
 private val logger = KotlinLogging.logger { }
 
-class TilbakekrevingConsumer(
+class TilbakekrevingHendelseMottaker(
     private val tilbakekrevingHendelseRepo: TilbakekrevingHendelseRepo,
     private val clock: Clock,
     private val loggDeserialiseringsfeilSomError: Boolean,
+) {
+    /**
+     * Konsumerer en tilbakekrevingshendelse fra Kafka.
+     *
+     * @return id-en til hendelsen dersom den ble lagret, ellers null.
+     */
+    fun konsumer(
+        key: String,
+        value: String?,
+    ): TilbakekrevinghendelseId? {
+        // OBS: Merk at key er fødselsnummer, så det skal ikke logges.
+        if (value == null) {
+            logger.warn { "Mottatt tilbakekrevingshendelse uten value, hendelsen forkastes." }
+            return null
+        }
+
+        val hendelse = value.tilNyTilbakekrevingshendelse(clock, loggDeserialiseringsfeilSomError)
+
+        if (hendelse == null) {
+            logger.debug { "Mottatt tilbakekrevingshendelse som vi tp-sak har produsert, hendelsen forkastes." }
+            return null
+        }
+
+        val bleLagret = tilbakekrevingHendelseRepo.lagreNy(hendelse, key, value)
+
+        if (!bleLagret) {
+            logger.error { "Tilbakekrevingshendelse ble ikke lagret - ${hendelse.hendelsestype} / ${hendelse.eksternFagsakId} / ${hendelse.opprettet}" }
+            return null
+        }
+
+        logger.info { "Lagret ny tilbakekrevingshendelse - type ${hendelse.hendelsestype}." }
+        return hendelse.id
+    }
+}
+
+class TilbakekrevingConsumer(
+    tilbakekrevingHendelseRepo: TilbakekrevingHendelseRepo,
+    clock: Clock,
+    loggDeserialiseringsfeilSomError: Boolean,
     topic: String,
     groupId: String = "$KAFKA_CONSUMER_GROUP_ID-v4",
     kafkaConfig: KafkaConfig,
     meterRegistry: MeterRegistry,
     log: KLogger? = logger,
 ) : Consumer<String, String?> {
+
+    private val mottaker = TilbakekrevingHendelseMottaker(
+        tilbakekrevingHendelseRepo = tilbakekrevingHendelseRepo,
+        clock = clock,
+        loggDeserialiseringsfeilSomError = loggDeserialiseringsfeilSomError,
+    )
 
     private val consumer = ManagedKafkaConsumer(
         topic = topic,
@@ -41,47 +86,8 @@ class TilbakekrevingConsumer(
     )
 
     override suspend fun consume(key: String, value: String?) {
-        consume(key, value, tilbakekrevingHendelseRepo, clock, loggDeserialiseringsfeilSomError)
+        mottaker.konsumer(key, value)
     }
 
     override fun run() = consumer.run()
-
-    companion object {
-
-        /**
-         * @param loggDeserialiseringsfeilSomError styrer kun loggingen ved deserialiseringsfeil, og injiseres fra komposisjonsroten.
-         *
-         * @return id-en til hendelsen dersom den ble lagret, ellers null.
-         */
-        fun consume(
-            key: String,
-            value: String?,
-            tilbakekrevingHendelseRepo: TilbakekrevingHendelseRepo,
-            clock: Clock,
-            loggDeserialiseringsfeilSomError: Boolean,
-        ): TilbakekrevinghendelseId? {
-            // OBS: Merk at key er fødselsnummer, så det skal ikke logges.
-            if (value == null) {
-                logger.warn { "Mottatt tilbakekrevingshendelse uten value, hendelsen forkastes." }
-                return null
-            }
-
-            val hendelse = value.tilNyTilbakekrevingshendelse(clock, loggDeserialiseringsfeilSomError)
-
-            if (hendelse == null) {
-                logger.debug { "Mottatt tilbakekrevingshendelse som vi tp-sak har produsert, hendelsen forkastes." }
-                return null
-            }
-
-            val bleLagret = tilbakekrevingHendelseRepo.lagreNy(hendelse, key, value)
-
-            if (!bleLagret) {
-                logger.error { "Tilbakekrevingshendelse ble ikke lagret - ${hendelse.hendelsestype} / ${hendelse.eksternFagsakId} / ${hendelse.opprettet}" }
-                return null
-            }
-
-            logger.info { "Lagret ny tilbakekrevingshendelse - type ${hendelse.hendelsestype}." }
-            return hendelse.id
-        }
-    }
 }

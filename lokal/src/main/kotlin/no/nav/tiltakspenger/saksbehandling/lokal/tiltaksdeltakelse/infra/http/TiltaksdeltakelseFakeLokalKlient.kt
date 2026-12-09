@@ -10,7 +10,7 @@ import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelser
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.infra.http.tiltakshistorikk.KunneIkkeHenteTiltakshistorikk
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelserDetErSøktTiltakspengerFor
-import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.repo.hentSøknaderForFnr
+import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.repo.LokalSøknadOppslag
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.LokalTiltaksdeltakelse
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.repo.LokalTiltaksdeltakelsePostgresRepo
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
@@ -100,7 +100,7 @@ class TiltaksdeltakelseFakeLokalKlient(
         // For manuelt registrerte (papir) søknader beregnes saksopplysningene før søknaden lagres (se StartBehandlingAvManueltRegistrertSøknadService), så tiltaksdeltakelsen mangler på saksopplysning-tidspunktet og lister returneres tom.
         // Den forutsetter også at toTiltak()/tilLibsDeltakelse() bevarer internDeltakelseId slik at en påfølgende innvilgelse matcher.
         // Vurder å lagre deltakelsen i lokal.tiltaksdeltakelse når en søknad opprettes (både digital seed og papir-route) i stedet for å utlede fra lagrede søknader.
-        return sessionFactory.hentSøknaderForFnr(fnr)
+        return LokalSøknadOppslag(sessionFactory).hentSøknaderForFnr(fnr)
             .sortedByDescending { it.opprettet }
             .mapNotNull { it.tiltak?.toTiltak() }
             .distinctBy { it.eksternDeltakelseId }

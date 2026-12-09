@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.dev
 
 import io.ktor.server.routing.Route
 import no.nav.tiltakspenger.libs.tid.zoneIdOslo
+import no.nav.tiltakspenger.saksbehandling.SaksbehandlingApp
 import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.PersonService
@@ -13,7 +14,6 @@ import no.nav.tiltakspenger.saksbehandling.dev.utbetaling.service.UtbetaldataSer
 import no.nav.tiltakspenger.saksbehandling.forberedMiljø
 import no.nav.tiltakspenger.saksbehandling.infra.route.Tilleggsruter
 import no.nav.tiltakspenger.saksbehandling.miljøkontekst
-import no.nav.tiltakspenger.saksbehandling.start
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktklient
 import java.time.Clock
@@ -24,9 +24,7 @@ fun main() {
         val log = forberedMiljø()
         val clock = Clock.system(zoneIdOslo)
         val kontekst = miljøkontekst(clock)
-        start(
-            log = log,
-            clock = clock,
+        SaksbehandlingApp(
             applicationContext = kontekst,
             rutetilgangService = UtviklingstilgangService(
                 saksbehandlertilgang = kontekst.saksbehandlertilgangService,
@@ -44,7 +42,7 @@ fun main() {
                 utbetalingsoversiktklient = kontekst.utbetalingContext.utbetalingsoversiktklient,
                 clock = clock,
             ),
-        )
+        ).start(log = log)
     }
 }
 

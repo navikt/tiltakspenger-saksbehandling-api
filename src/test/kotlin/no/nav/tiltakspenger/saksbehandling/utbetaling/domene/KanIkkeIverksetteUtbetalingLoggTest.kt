@@ -1,16 +1,12 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.domene
 
 import arrow.core.nonEmptyListOf
-import io.github.oshai.kotlinlogging.KLogger
+import io.github.oshai.kotlinlogging.Level
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.saksbehandling.common.Loggfanger
 import org.junit.jupiter.api.Test
 import java.time.YearMonth
 
@@ -18,33 +14,30 @@ class KanIkkeIverksetteUtbetalingLoggTest {
 
     @Test
     fun `SimuleringMangler logges som error med utfallet stemplet på meldingen`() {
-        val logger = mockk<KLogger>(relaxed = true)
-        val melding = slot<() -> Any?>()
-        every { logger.error(capture(melding)) } just Runs
+        val logger = Loggfanger("KanIkkeIverksetteUtbetalingLoggTest")
 
         KanIkkeIverksetteUtbetaling.SimuleringMangler.logg(logger) { "kontekst" }
 
-        melding.captured() shouldBe "kontekst - KanIkkeIverksetteUtbetaling.SimuleringMangler"
-        verify(exactly = 0) { logger.warn(any<() -> Any?>()) }
+        logger.linjerPå(Level.ERROR).single().melding shouldBe "kontekst - KanIkkeIverksetteUtbetaling.SimuleringMangler"
+        logger.linjerPå(Level.WARN).shouldBeEmpty()
     }
 
     @Test
     fun `KontrollSimuleringHarEndringer logges som warn med ulikhetene i meldingen`() {
-        val logger = mockk<KLogger>(relaxed = true)
-        val melding = slot<() -> Any?>()
-        every { logger.warn(capture(melding)) } just Runs
+        val logger = Loggfanger("KanIkkeIverksetteUtbetalingLoggTest")
 
         KanIkkeIverksetteUtbetaling.KontrollSimuleringHarEndringer(
             nonEmptyListOf("første ulikhet", "andre ulikhet"),
         ).logg(logger) { "kontekst" }
 
-        melding.captured() shouldBe "kontekst - KanIkkeIverksetteUtbetaling.KontrollSimuleringHarEndringer(første ulikhet; andre ulikhet)"
-        verify(exactly = 0) { logger.error(any<() -> Any?>()) }
+        logger.linjerPå(Level.WARN).single().melding shouldBe
+            "kontekst - KanIkkeIverksetteUtbetaling.KontrollSimuleringHarEndringer(første ulikhet; andre ulikhet)"
+        logger.linjerPå(Level.ERROR).shouldBeEmpty()
     }
 
     @Test
     fun `øvrige utfall logges som warn`() {
-        val logger = mockk<KLogger>(relaxed = true)
+        val logger = Loggfanger("KanIkkeIverksetteUtbetalingLoggTest")
 
         listOf(
             KanIkkeIverksetteUtbetaling.JusteringStøttesIkke(
@@ -59,7 +52,7 @@ class KanIkkeIverksetteUtbetalingLoggTest {
             KanIkkeIverksetteUtbetaling.BehandlingstypeStøtterIkkeJustering,
         ).forEach { it.logg(logger) { "kontekst" } }
 
-        verify(exactly = 3) { logger.warn(any<() -> Any?>()) }
-        verify(exactly = 0) { logger.error(any<() -> Any?>()) }
+        logger.linjerPå(Level.WARN).size shouldBe 3
+        logger.linjerPå(Level.ERROR).shouldBeEmpty()
     }
 }

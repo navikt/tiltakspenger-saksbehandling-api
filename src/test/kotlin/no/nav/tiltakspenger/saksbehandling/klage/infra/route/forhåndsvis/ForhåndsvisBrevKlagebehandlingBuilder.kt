@@ -1,7 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.klage.infra.route.forhåndsvis
 
 import arrow.core.Tuple4
-import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.NonBlankString
 import no.nav.tiltakspenger.libs.common.SakId
@@ -120,7 +119,7 @@ interface ForhåndsvisBrevKlagebehandlingBuilder {
             """.trimIndent(),
         )
         val pdfBytes = PdfA(response.bytes)
-        if (forventetPdf != null) pdfBytes shouldBe forventetPdf
+        if (forventetPdf != null) check(pdfBytes == forventetPdf) { "Forventet PDF samsvarte ikke med responsen" }
         if (response.statusCode != 200) return null
         return pdfBytes
     }

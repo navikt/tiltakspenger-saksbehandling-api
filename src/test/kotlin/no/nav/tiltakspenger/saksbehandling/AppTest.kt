@@ -25,7 +25,7 @@ class AppTest {
     /**
      * Verifiserer at registeret jobbene og Kafka-consumerne skriver målingene sine til, er det samme registeret `/metrics` skraper.
      * Det er hele poenget med at [no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext] eier registeret: sender vi inn et annet register i `Jobboppsett` eller i en consumer, forsvinner seriene stille, og varselreglene «Jobb har stoppet» og «Meldingsleser har stoppet» får aldri data.
-     * Oppsettet hentes fra [bakgrunnsprosessoppsett], altså den samme lista som `start()` bruker, slik at en feil i komposisjonsroten også fanges her.
+     * Oppsettet hentes fra [SaksbehandlingApp.bakgrunnsprosessoppsett], altså den samme lista som `start()` bruker, slik at en feil i komposisjonsroten også fanges her.
      *
      * Consumeren konstrueres, men startes ikke.
      * Meldingsleser-målingene registreres i konstruktøren til `ManagedKafkaConsumer`, mens `run()` ville krevd en ekte Kafka-broker.
@@ -44,7 +44,7 @@ class AppTest {
                 isNais = false,
                 readiness = readiness,
                 // Utenfor Nais er leader election lokal, electorPath leses aldri, og consumer-lista er tom, så ingen consumer startes.
-                oppsett = bakgrunnsprosessoppsett(applicationContext = context, isNais = false),
+                oppsett = SaksbehandlingApp(applicationContext = context).bakgrunnsprosessoppsett(isNais = false),
             )
         }
 

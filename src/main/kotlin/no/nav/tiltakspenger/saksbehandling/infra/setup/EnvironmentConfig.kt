@@ -136,14 +136,21 @@ interface EnvironmentConfig {
 
 class AvvistPersonident : RuntimeException("Personidenten er ikke tillatt i dette miljøet.")
 
-private fun erAvvistPersonident(verdi: String?): Boolean = verdi?.let { Fnr.tryFromString(it.trim()) }?.let(Configuration::tillaterIdent) == false
+private fun erAvvistPersonident(verdi: String?, tillaterIdent: (Fnr) -> Boolean): Boolean =
+    verdi?.let { Fnr.tryFromString(it.trim()) }?.let(tillaterIdent) == false
 
-fun krevTillatteBarn(identer: List<String?>) {
-    if (identer.any(::erAvvistPersonident)) throw AvvistPersonident()
+fun krevTillatteBarn(
+    identer: List<String?>,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+) {
+    if (identer.any { erAvvistPersonident(it, tillaterIdent) }) throw AvvistPersonident()
 }
 
-fun krevTillattIdent(fnr: Fnr) {
-    if (!Configuration.tillaterIdent(fnr)) throw AvvistPersonident()
+fun krevTillattIdent(
+    fnr: Fnr,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+) {
+    if (!tillaterIdent(fnr)) throw AvvistPersonident()
 }
 
 data object ProdConfig : EnvironmentConfig {

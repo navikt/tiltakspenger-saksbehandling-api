@@ -3,14 +3,13 @@ package no.nav.tiltakspenger.saksbehandling.arenavedtak.infra.jobb
 import arrow.core.left
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
-import io.mockk.coEvery
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.test.runTest
+import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.jobber.TaskResultat
+import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.persistering.infra.sqlQuery
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.ArenaStatistikkRepo
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.domene.ArenaSisteDagMedRettEtter
@@ -25,6 +24,7 @@ import no.nav.tiltakspenger.saksbehandling.felles.uventetStatus
 import no.nav.tiltakspenger.saksbehandling.fixedClockAt
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.time.Duration.Companion.hours
@@ -200,10 +200,33 @@ class HentArenaStatistikkJobbTest {
 
     @Test
     fun `utbetalingene lagres ikke når Arena svarer med feil`() = runTest {
-        val repo = mockk<ArenaStatistikkRepo> { every { utbetalingerSistHentet() } returns null }
-        val klient = mockk<TiltakspengerArenaClient> { coEvery { hentUtbetalingerPerMåned(any()) } returns uventetStatus().left() }
+        var lagret = false
+        val repo = object : ArenaStatistikkRepo {
+            override fun sistHentet(): Instant? = null
+
+            override fun lagre(statistikk: List<ArenaStatistikkForMåned>, hentet: Instant) = error("Skal ikke kalles")
+
+            override fun sisteDagMedRettSistHentet(): Instant? = null
+
+            override fun lagreSisteDagMedRett(fordeling: ArenaSisteDagMedRettEtter, hentet: Instant) = error("Skal ikke kalles")
+
+            override fun utbetalingerSistHentet(): Instant? = null
+
+            override fun lagreUtbetalinger(statistikk: List<ArenaUtbetalingerForMåned>, hentet: Instant) {
+                lagret = true
+            }
+        }
+        val klient = object : TiltakspengerArenaClient {
+            override suspend fun hentTiltakspengevedtakFraArena(fnr: Fnr, periode: Periode, correlationId: CorrelationId) = error("Skal ikke kalles")
+
+            override suspend fun hentStatistikkPerMåned(år: Int) = error("Skal ikke kalles")
+
+            override suspend fun hentSisteDagMedRettEtter(etter: LocalDate) = error("Skal ikke kalles")
+
+            override suspend fun hentUtbetalingerPerMåned(år: Int) = uventetStatus().left()
+        }
 
         HentArenaStatistikkJobb(klient, repo, TikkendeKlokke()).hentOgLagreUtbetalinger() shouldBe TaskResultat.Feilet
-        verify(exactly = 0) { repo.lagreUtbetalinger(any(), any()) }
+        lagret shouldBe false
     }
 }

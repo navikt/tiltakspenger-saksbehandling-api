@@ -4,8 +4,6 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.AccessToken
 import no.nav.tiltakspenger.libs.common.CorrelationId
@@ -17,6 +15,7 @@ import no.nav.tiltakspenger.libs.httpklient.infra.kall.AuthTokenProvider
 import no.nav.tiltakspenger.libs.httpklient.infra.transport.FakeHttpTransport
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
 import no.nav.tiltakspenger.libs.texas.client.TexasClient
+import no.nav.tiltakspenger.saksbehandling.auth.infra.TexasClientFake
 import no.nav.tiltakspenger.saksbehandling.fixedClock
 import no.nav.tiltakspenger.saksbehandling.journalføring.JournalpostId
 import no.nav.tiltakspenger.saksbehandling.journalpost.DokumentInfoId
@@ -39,7 +38,7 @@ class SafJournalpostHttpClientTest {
 
     private fun nyKlient(
         transport: FakeHttpTransport,
-        texasClient: TexasClient = mockk<TexasClient>(),
+        texasClient: TexasClient = TexasClientFake(fixedClock),
     ) = SafJournalpostHttpClient(
         baseUrl = "http://saf",
         safScope = "saf-scope",
@@ -49,14 +48,18 @@ class SafJournalpostHttpClientTest {
         transport = transport,
     )
 
-    private fun texasClientMedOboVeksling(): TexasClient = mockk<TexasClient>().also {
-        coEvery {
-            it.exchangeToken(
-                userToken = "saksbehandler-token",
-                audienceTarget = "saf-scope",
-                identityProvider = IdentityProvider.AZUREAD,
-            )
-        } returns AccessToken("obo-token", Instant.parse("2026-01-01T00:00:00Z"))
+    private fun texasClientMedOboVeksling(): TexasClient = object : TexasClient by TexasClientFake(fixedClock) {
+        override suspend fun exchangeToken(
+            userToken: String,
+            audienceTarget: String,
+            identityProvider: IdentityProvider,
+            skipCache: Boolean,
+        ): AccessToken {
+            userToken shouldBe "saksbehandler-token"
+            audienceTarget shouldBe "saf-scope"
+            identityProvider shouldBe IdentityProvider.AZUREAD
+            return AccessToken("obo-token", Instant.parse("2026-01-01T00:00:00Z"))
+        }
     }
 
     private fun hentDokumentCommand() = HentDokumentCommand(
@@ -77,7 +80,7 @@ class SafJournalpostHttpClientTest {
         SafJournalpostHttpClient(
             baseUrl = "http://saf",
             safScope = "saf-scope",
-            texasClient = mockk<TexasClient>(),
+            texasClient = TexasClientFake(fixedClock),
             authTokenProvider = systemTokenProvider,
             clock = fixedClock,
         )
@@ -210,14 +213,14 @@ class SafJournalpostHttpClientTest {
 
     @Test
     fun `hentDokument - feilet OBO-veksling gir AuthError uten at noe kall gjøres`() = runTest {
-        val texasClient = mockk<TexasClient>()
-        coEvery {
-            texasClient.exchangeToken(
-                userToken = "saksbehandler-token",
-                audienceTarget = "saf-scope",
-                identityProvider = IdentityProvider.AZUREAD,
-            )
-        } throws IllegalStateException("texas er nede")
+        val texasClient = object : TexasClient by TexasClientFake(fixedClock) {
+            override suspend fun exchangeToken(
+                userToken: String,
+                audienceTarget: String,
+                identityProvider: IdentityProvider,
+                skipCache: Boolean,
+            ): AccessToken = throw IllegalStateException("texas er nede")
+        }
         val transport = FakeHttpTransport()
 
         val feil = nyKlient(transport, texasClient).hentDokument(hentDokumentCommand()).swap().getOrNull().shouldNotBeNull()

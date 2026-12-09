@@ -25,12 +25,12 @@ import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.persistering.domene.SessionContext
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.infra.http.tiltakshistorikk.KunneIkkeHenteTiltakshistorikk
+import no.nav.tiltakspenger.saksbehandling.JobboppsettRegister
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.common.IsolatedDatabaseTest
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedPostgres
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.infra.setup.MdcKorrelasjon
-import no.nav.tiltakspenger.saksbehandling.jobber
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.hentSakForSaksnummer
@@ -72,7 +72,7 @@ class OppdatertTiltaksdeltakelseJobbAggregatTest {
                 tac.oppdaterTiltaksdeltakelse(sak.fnr, deltakelse.medPeriode(tilOgMed = 5.juni(2025)))
                 val repo = tac.tiltakContext.tiltaksdeltakerRepo
                 repo.registrerUbehandletEndring(deltakelse.internDeltakelseId, sak.id, nå(tac.clock).minusMinutes(20))
-                val task = tac.jobber(isNais).single { it.navn == "saksbehandling-jobb-endret-tiltaksdeltaker" }
+                val task = JobboppsettRegister(tac).jobber(isNais).single { it.navn == "saksbehandling-jobb-endret-tiltaksdeltaker" }
 
                 task.utfør(CorrelationId.generate()) shouldBe TaskResultat.Ferdig
 

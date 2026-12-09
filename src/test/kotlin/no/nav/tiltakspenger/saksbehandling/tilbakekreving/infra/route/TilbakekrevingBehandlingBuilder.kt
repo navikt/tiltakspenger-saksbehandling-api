@@ -1,6 +1,5 @@
 package no.nav.tiltakspenger.saksbehandling.tilbakekreving.infra.route
 
-import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
@@ -121,7 +120,7 @@ interface TilbakekrevingBehandlingBuilder {
 
         val oppdatertSak = tac.sakContext.sakRepo.hentForSakId(sak.id)!!
         val tilbakekrevingBehandling = oppdatertSak.tilbakekrevinger.single()
-        tilbakekrevingBehandling.status shouldBe TilbakekrevingBehandlingsstatus.TIL_BEHANDLING
+        check(tilbakekrevingBehandling.status == TilbakekrevingBehandlingsstatus.TIL_BEHANDLING) { "Forventet TIL_BEHANDLING, men var ${tilbakekrevingBehandling.status}" }
 
         return oppdatertSak to tilbakekrevingBehandling
     }
@@ -171,7 +170,7 @@ interface TilbakekrevingBehandlingBuilder {
 
         val oppdatertSak = tac.sakContext.sakRepo.hentForSakId(sak.id)!!
         val tilbakekrevingBehandling = oppdatertSak.tilbakekrevinger.single()
-        tilbakekrevingBehandling.status shouldBe TilbakekrevingBehandlingsstatus.TIL_GODKJENNING
+        check(tilbakekrevingBehandling.status == TilbakekrevingBehandlingsstatus.TIL_GODKJENNING) { "Forventet TIL_GODKJENNING, men var ${tilbakekrevingBehandling.status}" }
 
         return oppdatertSak to tilbakekrevingBehandling
     }
@@ -236,7 +235,7 @@ interface TilbakekrevingBehandlingBuilder {
 
         val oppdatertSak = tac.sakContext.sakRepo.hentForSakId(sak.id)!!
         val tilbakekrevingBehandling = oppdatertSak.tilbakekrevinger.single()
-        tilbakekrevingBehandling.status shouldBe TilbakekrevingBehandlingsstatus.TIL_FORHÅNDSVARSEL
+        check(tilbakekrevingBehandling.status == TilbakekrevingBehandlingsstatus.TIL_FORHÅNDSVARSEL) { "Forventet TIL_FORHÅNDSVARSEL, men var ${tilbakekrevingBehandling.status}" }
 
         return oppdatertSak to tilbakekrevingBehandling
     }

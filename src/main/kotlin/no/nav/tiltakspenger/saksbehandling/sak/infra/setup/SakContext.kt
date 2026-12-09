@@ -1,12 +1,14 @@
 package no.nav.tiltakspenger.saksbehandling.sak.infra.setup
 
 import no.nav.tiltakspenger.libs.common.SaksnummerGenerator
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
 import no.nav.tiltakspenger.libs.personklient.infra.skjerming.FellesSkjermingsklient
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.service.person.PersonService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.sak.infra.repo.SakPostgresRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import java.time.Clock
@@ -18,6 +20,7 @@ open class SakContext(
     val saksnummerGenerator: SaksnummerGenerator,
     clock: Clock,
     val oppdragsversjonForNyeSaker: Oppdragsversjon,
+    private val tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     val sakService: SakService by lazy {
         SakService(
@@ -26,6 +29,7 @@ open class SakContext(
             personService = personService,
             sessionFactory = sessionFactory,
             oppdragsversjonForNyeSaker = oppdragsversjonForNyeSaker,
+            tillaterIdent = tillaterIdent,
         )
     }
     open val sakRepo: SakRepo by lazy {

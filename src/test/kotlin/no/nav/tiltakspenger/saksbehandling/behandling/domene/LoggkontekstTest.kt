@@ -1,12 +1,11 @@
 package no.nav.tiltakspenger.saksbehandling.behandling.domene
 
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
+import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import org.junit.jupiter.api.Test
 
 class LoggkontekstTest {
@@ -17,14 +16,12 @@ class LoggkontekstTest {
     private fun behandling(
         saksbehandler: String?,
         beslutter: String?,
-    ): AttesterbarBehandling {
-        val behandling = mockk<AttesterbarBehandling>()
-        every { behandling.sakId } returns sakId
-        every { behandling.saksnummer } returns saksnummer
-        every { behandling.id } returns behandlingId
-        every { behandling.saksbehandler } returns saksbehandler
-        every { behandling.beslutter } returns beslutter
-        return behandling
+    ): AttesterbarBehandling = object : AttesterbarBehandling by ObjectMother.nyRammevedtakInnvilgelse().rammebehandling {
+        override val sakId: SakId = this@LoggkontekstTest.sakId
+        override val saksnummer: Saksnummer = this@LoggkontekstTest.saksnummer
+        override val id: RammebehandlingId = behandlingId
+        override val saksbehandler: String? = saksbehandler
+        override val beslutter: String? = beslutter
     }
 
     @Test

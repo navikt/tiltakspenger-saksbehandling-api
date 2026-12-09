@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.person.identhendelser.infra.setup
 
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.kafka.infra.KafkaConfig
 import no.nav.tiltakspenger.libs.kafka.infra.Producer
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
@@ -21,6 +22,7 @@ open class IdenthendelseContext(
     søknadRepo: SøknadRepo,
     statistikkService: StatistikkService,
     clock: Clock,
+    private val tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     open val identhendelseRepository: IdenthendelseRepository by lazy {
         IdenthendelseRepository(
@@ -33,6 +35,7 @@ open class IdenthendelseContext(
         IdenthendelseService(
             sakRepo = sakRepo,
             identhendelseRepository = identhendelseRepository,
+            tillaterIdent = tillaterIdent,
         )
     }
 

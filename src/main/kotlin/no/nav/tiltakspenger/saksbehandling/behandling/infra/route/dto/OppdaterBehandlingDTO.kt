@@ -6,7 +6,9 @@ import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterBehandlingKommando
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "resultat")
 @JsonSubTypes(
@@ -33,5 +35,6 @@ sealed interface OppdaterBehandlingDTO {
         behandlingId: RammebehandlingId,
         saksbehandler: Saksbehandler,
         correlationId: CorrelationId,
+        tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
     ): OppdaterBehandlingKommando
 }

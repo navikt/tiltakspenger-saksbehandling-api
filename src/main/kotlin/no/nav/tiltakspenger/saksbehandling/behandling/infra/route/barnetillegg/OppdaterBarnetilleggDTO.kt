@@ -13,6 +13,7 @@ import no.nav.tiltakspenger.saksbehandling.barnetillegg.UgyldigBarnetillegg
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.UgyldigBarnetilleggException
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.ValgtBarnetillegg
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillattIdent
 import java.time.LocalDate
 
@@ -28,11 +29,16 @@ data class OppdaterBarnetilleggDTO(
     val begrunnelse: String?,
 ) {
     /** @throws UgyldigBarnetilleggException dersom barnetillegget er ugyldig, som gir 400 til frontend. */
-    fun tilBarnetillegg(innvilgelsesperioder: NonEmptyList<Periode>): BarnetilleggV2 =
-        tilValgtBarnetillegg().tilBarnetillegg(innvilgelsesperioder).getOrElse { throw UgyldigBarnetilleggException(it) }
+    fun tilBarnetillegg(
+        innvilgelsesperioder: NonEmptyList<Periode>,
+        tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+    ): BarnetilleggV2 =
+        tilValgtBarnetillegg(tillaterIdent).tilBarnetillegg(innvilgelsesperioder).getOrElse { throw UgyldigBarnetilleggException(it) }
 
-    fun tilValgtBarnetillegg(): ValgtBarnetillegg = ValgtBarnetillegg(
-        barn = barn.map { it.tilDomene() },
+    fun tilValgtBarnetillegg(
+        tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+    ): ValgtBarnetillegg = ValgtBarnetillegg(
+        barn = barn.map { it.tilDomene(tillaterIdent) },
         begrunnelse = begrunnelse?.let { Begrunnelse.create(it) },
     )
 }
@@ -52,10 +58,12 @@ data class OppdaterBarnMedBarnetilleggDTO(
     val søknadId: String?,
     val perioder: List<PeriodeDTO>?,
 ) {
-    fun tilDomene(): BarnMedBarnetillegg = BarnMedBarnetillegg(
+    fun tilDomene(
+        tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+    ): BarnMedBarnetillegg = BarnMedBarnetillegg(
         fnr = fnr?.takeIf { it.isNotBlank() }?.let {
             Fnr.tryFromString(it.trim()) ?: throw UgyldigBarnetilleggException(UgyldigBarnetillegg.UgyldigFnr(fødselsdato))
-        }?.also(::krevTillattIdent),
+        }?.also { krevTillattIdent(it, tillaterIdent) },
         fornavn = fornavn?.trim()?.ifBlank { null },
         mellomnavn = mellomnavn?.trim()?.ifBlank { null },
         etternavn = etternavn?.trim()?.ifBlank { null },

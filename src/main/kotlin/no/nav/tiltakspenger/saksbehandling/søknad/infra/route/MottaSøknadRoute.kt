@@ -6,6 +6,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import no.nav.tiltakspenger.libs.common.Saksnummer
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.libs.soknad.SøknadDTO
 import no.nav.tiltakspenger.libs.texas.systembruker
@@ -15,6 +16,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.felles.Systembruker
 import no.nav.tiltakspenger.saksbehandling.felles.krevHentEllerOpprettSakRollen
 import no.nav.tiltakspenger.saksbehandling.felles.krevLagreSoknadRollen
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillatteBarn
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
 import java.time.Clock
@@ -28,6 +30,7 @@ fun Route.mottaSøknadRoute(
     sakService: SakService,
     tiltaksdeltakerRepo: TiltaksdeltakerRepo,
     clock: Clock,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     post(SØKNAD_PATH) {
         logger.debug { "Mottatt ny søknad på '$SØKNAD_PATH' -  Prøver deserialisere og lagre." }
@@ -36,7 +39,7 @@ fun Route.mottaSøknadRoute(
             logger.debug { "Deserialisert søknad OK med id ${søknadDTO.søknadId}" }
             krevHentEllerOpprettSakRollen(systembruker)
             krevLagreSoknadRollen(systembruker)
-            krevTillatteBarn((søknadDTO.barnetilleggPdl + søknadDTO.barnetilleggManuelle).map { it.fnr })
+            krevTillatteBarn((søknadDTO.barnetilleggPdl + søknadDTO.barnetilleggManuelle).map { it.fnr }, tillaterIdent)
             val sak = sakService.hentForSaksnummer(
                 Saksnummer(
                     søknadDTO.saksnummer,

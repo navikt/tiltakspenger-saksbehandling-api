@@ -12,7 +12,6 @@ import no.nav.tiltakspenger.saksbehandling.klage.domene.forvaltningsmelding.Forv
 import no.nav.tiltakspenger.saksbehandling.klage.domene.forvaltningsmelding.forhåndsvisForvaltningsmeldingForKlagebehandling
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.NavIdentClient
-import no.nav.tiltakspenger.saksbehandling.saksbehandler.hentNavnForNavIdentEllerKast
 import java.time.Clock
 
 class ForhåndsvisForvaltningsmeldingKlagebehandlingService(

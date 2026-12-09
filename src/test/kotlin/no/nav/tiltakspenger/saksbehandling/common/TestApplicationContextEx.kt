@@ -5,6 +5,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.dato.mai
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Readiness
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
@@ -18,6 +19,7 @@ import no.nav.tiltakspenger.saksbehandling.fixedClockAt
 import no.nav.tiltakspenger.saksbehandling.infra.repo.TestDatabaseManager
 import no.nav.tiltakspenger.saksbehandling.infra.route.Tilleggsruter
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ApplicationContext
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ktorSetup
 import no.nav.tiltakspenger.saksbehandling.sak.IdGenerators
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
@@ -48,6 +50,7 @@ fun withTestApplicationContextAndPostgres(
     runIsolated: Boolean = false,
     readiness: Readiness = Readiness(),
     oppdragsversjonForNyeSaker: Oppdragsversjon = Oppdragsversjon.V2,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
     testBlock: suspend ApplicationTestBuilder.(TestApplicationContextMedPostgres) -> Unit,
 ) {
     dbManager.withMigratedDb(
@@ -62,6 +65,7 @@ fun withTestApplicationContextAndPostgres(
                 tilgangsmaskinFakeClient = tilgangsmaskinFakeClient,
                 idGenerators = idGenerators,
                 oppdragsversjonForNyeSaker = oppdragsversjonForNyeSaker,
+                tillaterIdent = tillaterIdent,
             ),
         ) {
             val tac = this

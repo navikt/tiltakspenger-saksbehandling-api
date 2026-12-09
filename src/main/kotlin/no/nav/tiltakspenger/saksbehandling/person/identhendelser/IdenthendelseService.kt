@@ -20,6 +20,7 @@ import java.util.UUID
 class IdenthendelseService(
     private val sakRepo: SakRepo,
     private val identhendelseRepository: IdenthendelseRepository,
+    private val tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     private val log = KotlinLogging.logger { }
 
@@ -50,7 +51,7 @@ class IdenthendelseService(
                 throw IllegalStateException("Fant flere saker knyttet til samme nye fnr, kan ikke behandle identendringen")
             }
 
-            if (identOgSakMap.isNotEmpty() && !Configuration.tillaterIdent(nyttFnr)) {
+            if (identOgSakMap.isNotEmpty() && !tillaterIdent(nyttFnr)) {
                 log.debug { "Forkaster identhendelse fordi den nye identen ikke er tillatt i miljøet." }
                 return
             }

@@ -2,7 +2,6 @@ package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.iverksett
 
 import arrow.core.Tuple4
 import arrow.core.Tuple6
-import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -172,7 +171,7 @@ interface IverksettMeldekortbehandlingBuilder {
             val oppdatertSak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
             val meldekortbehandling = oppdatertSak.hentMeldekortbehandling(meldekortId) as MeldekortbehandlingManuell
             val meldekortvedtak = oppdatertSak.meldekortvedtaksliste.single { it.behandlingId == meldekortbehandling.id }
-            meldekortbehandling.status shouldBe MeldekortbehandlingStatus.GODKJENT
+            check(meldekortbehandling.status == MeldekortbehandlingStatus.GODKJENT) { "Forventet GODKJENT, men var ${meldekortbehandling.status}" }
 
             // Emulerer jobbene som normalt ville blitt trigget av å iverksette meldekortbehandlingen.
             if (jobber.sendUtbetalinger) {

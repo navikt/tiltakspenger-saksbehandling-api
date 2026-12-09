@@ -13,7 +13,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.SøknadRepo
 import no.nav.tiltakspenger.saksbehandling.infra.setup.KAFKA_CONSUMER_GROUP_ID
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.Tiltaksdeltaker
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseKilde
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseRepo
 import org.apache.kafka.common.serialization.StringDeserializer
@@ -49,95 +48,66 @@ class TiltaksdeltakerArenaConsumer(
     )
 
     override suspend fun consume(key: String, value: String) {
-        consume(
-            deltakerId = key,
-            melding = value,
-            tiltaksdeltakerRepo = tiltaksdeltakerRepo,
-            søknadRepo = søknadRepo,
-            tiltaksdeltakerHendelseRepo = tiltaksdeltakerHendelseRepo,
-            sessionFactory = sessionFactory,
-            clock = clock,
+        logger.info { "Mottatt tiltaksdeltakelse fra arena med key $key" }
+        val eksternId = "TA$key"
+
+        val tiltaksdeltaker = tiltaksdeltakerRepo.hentTiltaksdeltaker(eksternId)
+        if (tiltaksdeltaker == null) {
+            logger.info { "Fant ingen tiltaksdeltaker knyttet til arena-deltaker med id $eksternId, lagrer ikke" }
+            return
+        }
+
+        val sakId = søknadRepo.finnSakIdForTiltaksdeltakelse(tiltaksdeltaker.id)
+        if (sakId == null) {
+            logger.error { "Fant ingen sak knyttet til arena-deltaker med id $eksternId, lagrer ikke" }
+            return
+        }
+
+        logger.info { "Fant sak $sakId for arena-deltaker med id $eksternId" }
+        val arenaHendelseDTO = deserialize<ArenaHendelseDTO>(value)
+        val oppdatertEksternId = oppdaterEksternId(
+            arenaEksternId = arenaHendelseDTO.after?.EKSTERN_ID,
+            arenaId = eksternId,
+            tiltaksdeltaker = tiltaksdeltaker,
         )
+
+        val tiltaksdeltakerHendelse = arenaHendelseDTO.tilTiltaksdeltakerHendelse(
+            eksternId = oppdatertEksternId,
+            sakId = sakId,
+            tiltaksdeltakerId = tiltaksdeltaker.id,
+        ) ?: return
+
+        sessionFactory.withTransactionContext { tx ->
+            tiltaksdeltakerHendelseRepo.lagre(
+                tiltaksdeltakerHendelse,
+                value,
+                TiltaksdeltakerHendelseKilde.Arena,
+                tx,
+            )
+            tiltaksdeltakerRepo.registrerUbehandletEndring(tiltaksdeltaker.id, sakId, nå(clock), tx)
+        }
+        logger.info { "Lagret melding for arenadeltaker med id $oppdatertEksternId" }
     }
 
     override fun run() = consumer.run()
 
-    companion object {
-
-        /**
-         * @return id-en til hendelsen dersom den ble lagret, ellers null.
-         */
-        fun consume(
-            deltakerId: String,
-            melding: String,
-            tiltaksdeltakerRepo: TiltaksdeltakerRepo,
-            søknadRepo: SøknadRepo,
-            tiltaksdeltakerHendelseRepo: TiltaksdeltakerHendelseRepo,
-            sessionFactory: SessionFactory,
-            clock: Clock,
-        ): TiltaksdeltakerHendelseId? {
-            logger.info { "Mottatt tiltaksdeltakelse fra arena med key $deltakerId" }
-            val eksternId = "TA$deltakerId"
-
-            val tiltaksdeltaker = tiltaksdeltakerRepo.hentTiltaksdeltaker(eksternId)
-            if (tiltaksdeltaker == null) {
-                logger.info { "Fant ingen tiltaksdeltaker knyttet til arena-deltaker med id $eksternId, lagrer ikke" }
-                return null
-            }
-
-            val sakId = søknadRepo.finnSakIdForTiltaksdeltakelse(tiltaksdeltaker.id)
-            if (sakId == null) {
-                logger.error { "Fant ingen sak knyttet til arena-deltaker med id $eksternId, lagrer ikke" }
-                return null
-            }
-
-            logger.info { "Fant sak $sakId for arena-deltaker med id $eksternId" }
-            val arenaHendelseDTO = deserialize<ArenaHendelseDTO>(melding)
-            val oppdatertEksternId = oppdaterEksternId(
-                arenaEksternId = arenaHendelseDTO.after?.EKSTERN_ID,
-                arenaId = eksternId,
-                tiltaksdeltaker = tiltaksdeltaker,
-                tiltaksdeltakerRepo = tiltaksdeltakerRepo,
-            )
-
-            val tiltaksdeltakerHendelse = arenaHendelseDTO.tilTiltaksdeltakerHendelse(
-                eksternId = oppdatertEksternId,
-                sakId = sakId,
-                tiltaksdeltakerId = tiltaksdeltaker.id,
-            ) ?: return null
-
-            sessionFactory.withTransactionContext { tx ->
-                tiltaksdeltakerHendelseRepo.lagre(
-                    tiltaksdeltakerHendelse,
-                    melding,
-                    TiltaksdeltakerHendelseKilde.Arena,
-                    tx,
-                )
-                tiltaksdeltakerRepo.registrerUbehandletEndring(tiltaksdeltaker.id, sakId, nå(clock), tx)
-            }
-            logger.info { "Lagret melding for arenadeltaker med id $oppdatertEksternId" }
-            return tiltaksdeltakerHendelse.id
+    private fun oppdaterEksternId(
+        arenaEksternId: String?,
+        arenaId: String,
+        tiltaksdeltaker: Tiltaksdeltaker,
+    ): String {
+        if (arenaEksternId.isNullOrEmpty()) {
+            return arenaId
         }
 
-        private fun oppdaterEksternId(
-            arenaEksternId: String?,
-            arenaId: String,
-            tiltaksdeltaker: Tiltaksdeltaker,
-            tiltaksdeltakerRepo: TiltaksdeltakerRepo,
-        ): String {
-            if (arenaEksternId.isNullOrEmpty()) {
-                return arenaId
-            }
-
-            logger.info { "Tiltaksdeltakelse med eksternId $arenaId og internId ${tiltaksdeltaker.id} er flyttet ut av Arena med id $arenaEksternId" }
-            tiltaksdeltakerRepo.oppdaterEksternIdForTiltaksdeltaker(
-                tiltaksdeltaker = tiltaksdeltaker.copy(
-                    eksternId = arenaEksternId,
-                    utdatertEksternId = arenaId,
-                ),
-            )
-            logger.info { "Har oppdatert eksternId for tiltaksdeltakelse med internId ${tiltaksdeltaker.id} og ny eksternId $arenaEksternId" }
-            return arenaEksternId
-        }
+        logger.info { "Tiltaksdeltakelse med eksternId $arenaId og internId ${tiltaksdeltaker.id} er flyttet ut av Arena med id $arenaEksternId" }
+        tiltaksdeltakerRepo.oppdaterEksternIdForTiltaksdeltaker(
+            tiltaksdeltaker = tiltaksdeltaker.copy(
+                eksternId = arenaEksternId,
+                utdatertEksternId = arenaId,
+            ),
+        )
+        logger.info { "Har oppdatert eksternId for tiltaksdeltakelse med internId ${tiltaksdeltaker.id} og ny eksternId $arenaEksternId" }
+        return arenaEksternId
     }
 }

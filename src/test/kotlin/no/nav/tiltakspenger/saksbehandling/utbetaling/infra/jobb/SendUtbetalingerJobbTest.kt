@@ -30,78 +30,83 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
 import org.junit.jupiter.api.Test
 
 class SendUtbetalingerJobbTest {
-    private val tx = TestSessionFactory.transactionContext
-    private val utbetalingRepo = mockk<UtbetalingRepo>()
-    private val utbetalingsklient = mockk<Utbetalingsklient>()
-    private val utbetalingProducer = mockk<UtbetalingProducer>()
-    private val statistikkService = mockk<StatistikkService>()
-    private val statistikk = mockk<StatistikkDTO>()
-    private val utbetaling = ObjectMother.utbetaling(
-        beregningKilde = BeregningKilde.BeregningKildeRammebehandling(RammebehandlingId.random()),
-    )
-    private val sendUtbetalingerJobb = SendUtbetalingerJobb(
-        utbetalingRepo = utbetalingRepo,
-        meldekortvedtakRepo = mockk<MeldekortvedtakRepo>(),
-        utbetalingsklient = utbetalingsklient,
-        utbetalingProducer = utbetalingProducer,
-        statistikkService = statistikkService,
-        sessionFactory = TestSessionFactory(),
-        clock = fixedClock,
-        korrelasjon = MdcKorrelasjon(),
-    )
+    private class Oppsett {
+        val tx = TestSessionFactory.transactionContext
+        val utbetalingRepo = mockk<UtbetalingRepo>()
+        val utbetalingsklient = mockk<Utbetalingsklient>()
+        val utbetalingProducer = mockk<UtbetalingProducer>()
+        val statistikkService = mockk<StatistikkService>()
+        val statistikk = mockk<StatistikkDTO>()
+        val utbetaling = ObjectMother.utbetaling(
+            beregningKilde = BeregningKilde.BeregningKildeRammebehandling(RammebehandlingId.random()),
+        )
+        val sendUtbetalingerJobb = SendUtbetalingerJobb(
+            utbetalingRepo = utbetalingRepo,
+            meldekortvedtakRepo = mockk<MeldekortvedtakRepo>(),
+            utbetalingsklient = utbetalingsklient,
+            utbetalingProducer = utbetalingProducer,
+            statistikkService = statistikkService,
+            sessionFactory = TestSessionFactory(),
+            clock = fixedClock,
+            korrelasjon = MdcKorrelasjon(),
+        )
 
-    init {
-        every { utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
-        every { utbetalingRepo.hentOppdragsversjon(utbetaling.sakId) } returns Oppdragsversjon.V2
-        every { utbetalingRepo.låsOppdragstilstand(utbetaling.sakId, any()) } returns Oppdragstilstand(Oppdragsversjon.V2, null)
-        coEvery { statistikkService.generer(*anyVararg<Statistikkhendelse>()) } returns statistikk
-        justRun { statistikkService.lagre(statistikk, tx) }
-        justRun { utbetalingRepo.markerSendtTilUtbetaling(utbetaling.id, any(), tx) }
+        init {
+            every { utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
+            every { utbetalingRepo.hentOppdragsversjon(utbetaling.sakId) } returns Oppdragsversjon.V2
+            every { utbetalingRepo.låsOppdragstilstand(utbetaling.sakId, any()) } returns Oppdragstilstand(Oppdragsversjon.V2, null)
+            coEvery { statistikkService.generer(*anyVararg<Statistikkhendelse>()) } returns statistikk
+            justRun { statistikkService.lagre(statistikk, tx) }
+            justRun { utbetalingRepo.markerSendtTilUtbetaling(utbetaling.id, any(), tx) }
+        }
     }
 
     @Test
     fun `statistikk og markering som sendt skrives i transaksjonen før kallet til helved`() = runTest {
+        val oppsett = Oppsett()
         val sendtUtbetaling = SendtUtbetaling("req", "res", 202, alleredeMottattTidligere = false)
-        coEvery { utbetalingsklient.iverksett(any(), any(), any()) } returns Either.Right(sendtUtbetaling)
-        justRun { utbetalingRepo.lagreUtbetalingsrespons(utbetaling.id, sendtUtbetaling, tx) }
+        coEvery { oppsett.utbetalingsklient.iverksett(any(), any(), any()) } returns Either.Right(sendtUtbetaling)
+        justRun { oppsett.utbetalingRepo.lagreUtbetalingsrespons(oppsett.utbetaling.id, sendtUtbetaling, oppsett.tx) }
 
-        sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+        oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 
         coVerifyOrder {
-            statistikkService.lagre(statistikk, tx)
-            utbetalingRepo.markerSendtTilUtbetaling(utbetaling.id, any(), tx)
-            utbetalingsklient.iverksett(utbetaling, null, any())
-            utbetalingRepo.lagreUtbetalingsrespons(utbetaling.id, sendtUtbetaling, tx)
+            oppsett.statistikkService.lagre(oppsett.statistikk, oppsett.tx)
+            oppsett.utbetalingRepo.markerSendtTilUtbetaling(oppsett.utbetaling.id, any(), oppsett.tx)
+            oppsett.utbetalingsklient.iverksett(oppsett.utbetaling, null, any())
+            oppsett.utbetalingRepo.lagreUtbetalingsrespons(oppsett.utbetaling.id, sendtUtbetaling, oppsett.tx)
         }
     }
 
     @Test
     fun `feilrespons fra helved lagres utenfor transaksjonen som rulles tilbake`() = runTest {
+        val oppsett = Oppsett()
         val kunneIkkeUtbetale = KunneIkkeUtbetale(request = "req", feil = ObjectMother.httpKlientUventetStatus(statusCode = 409, body = "res"))
-        coEvery { utbetalingsklient.iverksett(any(), any(), any()) } returns Either.Left(kunneIkkeUtbetale)
-        justRun { utbetalingRepo.lagreUtbetalingsrespons(utbetaling.id, kunneIkkeUtbetale, null) }
+        coEvery { oppsett.utbetalingsklient.iverksett(any(), any(), any()) } returns Either.Left(kunneIkkeUtbetale)
+        justRun { oppsett.utbetalingRepo.lagreUtbetalingsrespons(oppsett.utbetaling.id, kunneIkkeUtbetale, null) }
 
-        sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+        oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 
-        verify(exactly = 1) { utbetalingRepo.lagreUtbetalingsrespons(utbetaling.id, kunneIkkeUtbetale, null) }
+        verify(exactly = 1) { oppsett.utbetalingRepo.lagreUtbetalingsrespons(oppsett.utbetaling.id, kunneIkkeUtbetale, null) }
     }
 
     @Test
     fun `sak som er sperret eller migrert etter utvalget sendes ikke`() {
         runTest {
-            every { utbetalingRepo.låsOppdragstilstand(utbetaling.sakId, any()) } returnsMany listOf(
+            val oppsett = Oppsett()
+            every { oppsett.utbetalingRepo.låsOppdragstilstand(oppsett.utbetaling.sakId, any()) } returnsMany listOf(
                 Oppdragstilstand(Oppdragsversjon.V2, Oppdragsmigrering.SPERRET),
                 Oppdragstilstand(Oppdragsversjon.V3, Oppdragsmigrering.FERDIG),
                 Oppdragstilstand(Oppdragsversjon.V2, null),
             )
 
-            sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+            oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 
-            sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+            oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 
-            verify(exactly = 0) { statistikkService.lagre(statistikk, tx) }
-            verify(exactly = 0) { utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
-            coVerify(exactly = 0) { utbetalingsklient.iverksett(any(), any(), any()) }
+            verify(exactly = 0) { oppsett.statistikkService.lagre(oppsett.statistikk, oppsett.tx) }
+            verify(exactly = 0) { oppsett.utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
+            coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any(), any()) }
         }
     }
 }

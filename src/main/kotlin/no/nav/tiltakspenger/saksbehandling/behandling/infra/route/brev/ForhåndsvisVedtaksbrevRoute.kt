@@ -6,6 +6,7 @@ import io.ktor.server.auth.principal
 import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.libs.ktor.common.withRammebehandlingId
 import no.nav.tiltakspenger.libs.ktor.common.withSakId
@@ -18,6 +19,7 @@ import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangskontrol
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisRammevedtaksbrevService
 import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerEllerBeslutterRolle
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 
 /**
  * Brukes for søknadsbehandling (innvilgelse+avslag) + revurdering (innvilgelse+stans).
@@ -26,6 +28,7 @@ fun Route.forhåndsvisVedtaksbrevRoute(
     auditService: AuditService,
     forhåndsvisVedtaksbrevService: ForhåndsvisRammevedtaksbrevService,
     tilgangskontrollService: TilgangskontrollService,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     val logger = KotlinLogging.logger {}
     post("/sak/{sakId}/behandling/{behandlingId}/forhandsvis") {
@@ -44,6 +47,7 @@ fun Route.forhåndsvisVedtaksbrevRoute(
                             behandlingId = behandlingId,
                             saksbehandler = saksbehandler,
                             correlationId = correlationId,
+                            tillaterIdent = tillaterIdent,
                         ),
                     ).also {
                         auditService.logMedRammebehandlingId(

@@ -14,6 +14,18 @@ import no.nav.tiltakspenger.libs.logging.Sikkerlogg
  */
 interface NavIdentClient {
     suspend fun hentNavnForNavIdent(navIdent: String): Either<KanIkkeHenteNavnForNavIdent, String>
+
+    /**
+     * Midlertidig bro for brevgenereringskoden, som fortsatt har en throw-basert kontrakt (`suspend (String) -> String` inn i brev-DTO-byggerne).
+     * Logger feilen (én logghendelse: vanlig logg + sikkerlogg) og kaster med en nøytral melding.
+     * Fjernes når brevgenereringen migreres til `Either` som del av PdfgenrsHttpClient-migreringen (#1661).
+     */
+    suspend fun hentNavnForNavIdentEllerKast(navIdent: String): String {
+        return hentNavnForNavIdent(navIdent).getOrElse { feil ->
+            feil.logg(navIdent)
+            throw IllegalStateException("Kunne ikke hente navn for navIdent $navIdent: ${feil.beskrivelse()}")
+        }
+    }
 }
 
 /** Mulige feil ved henting av navn for en navIdent fra Microsoft Graph. */
@@ -51,18 +63,6 @@ fun KanIkkeHenteNavnForNavIdent.beskrivelse(): String = when (this) {
 }
 
 private val logger = KotlinLogging.logger {}
-
-/**
- * Midlertidig bro for brevgenereringskoden, som fortsatt har en throw-basert kontrakt (`suspend (String) -> String` inn i brev-DTO-byggerne).
- * Logger feilen (én logghendelse: vanlig logg + sikkerlogg) og kaster med en nøytral melding.
- * Fjernes når brevgenereringen migreres til `Either` som del av PdfgenrsHttpClient-migreringen (#1661).
- */
-suspend fun NavIdentClient.hentNavnForNavIdentEllerKast(navIdent: String): String {
-    return hentNavnForNavIdent(navIdent).getOrElse { feil ->
-        feil.logg(navIdent)
-        throw IllegalStateException("Kunne ikke hente navn for navIdent $navIdent: ${feil.beskrivelse()}")
-    }
-}
 
 private fun KanIkkeHenteNavnForNavIdent.logg(navIdent: String) {
     when (this) {

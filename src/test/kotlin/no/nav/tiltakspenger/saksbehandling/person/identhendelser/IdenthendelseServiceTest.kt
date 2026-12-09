@@ -1,31 +1,25 @@
 package no.nav.tiltakspenger.saksbehandling.person.identhendelser
 
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockkObject
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.dev.person.erSyntetisk
-import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.person.Identtype
 import no.nav.tiltakspenger.saksbehandling.person.identhendelser.infra.repo.hentIdenthendelserForGammeltFnr
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSakOgSøknad
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.fnrMedMåned
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.parallel.Isolated
 import kotlin.test.assertFailsWith
 
 /**
  * Tilstanden bygges gjennom prodstiene: saken opprettes via søknadsruta, og hendelsen kommer inn via [no.nav.tiltakspenger.saksbehandling.person.identhendelser.kafka.AktorV2Consumer] slik den gjør i nais.
  */
-@Isolated("Bruker utviklingsmiljøets identregel i den vanlige applikasjonen.")
 class IdenthendelseServiceTest {
 
     @Test
-    fun `ny ordinær ident avvises før lagring, men en ny syntetisk ident lagres`() = mockkObject(Configuration) {
-        every { Configuration.tillaterIdent(any()) } answers { firstArg<Fnr>().erSyntetisk() }
-        withTestApplicationContextAndPostgres { tac ->
+    fun `ny ordinær ident avvises før lagring, men en ny syntetisk ident lagres`() {
+        withTestApplicationContextAndPostgres(tillaterIdent = Fnr::erSyntetisk) { tac ->
             val gammeltFnr = fnrMedMåned("32")
             val nyttFnr = fnrMedMåned("33")
             val (sak, _) = opprettSakOgSøknad(tac = tac, fnr = gammeltFnr)

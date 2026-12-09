@@ -1,108 +1,88 @@
 package no.nav.tiltakspenger.saksbehandling.felles
 
-import io.github.oshai.kotlinlogging.KLogger
-import io.github.oshai.kotlinlogging.KLoggingEventBuilder
 import io.github.oshai.kotlinlogging.Level
 import io.kotest.matchers.shouldBe
-import io.mockk.Runs
-import io.mockk.every
-import io.mockk.just
-import io.mockk.mockk
-import io.mockk.slot
-import io.mockk.verify
+import no.nav.tiltakspenger.saksbehandling.common.Loggfanger
 import org.junit.jupiter.api.Test
 
 class ErrorEveryNLoggerTest {
 
     @Test
     fun `Skal logge selve meldingen på default-nivå uten throwable`() {
-        val logger = mockk<KLogger>(relaxed = true)
-        val block = slot<KLoggingEventBuilder.() -> Unit>()
-        every { logger.at(Level.WARN, any(), capture(block)) } just Runs
+        val loggfanger = Loggfanger("ErrorEveryNLoggerTest")
 
-        ErrorEveryNLogger(logger, 3).log { "melding uten throwable" }
+        ErrorEveryNLogger(loggfanger, 3).log { "melding uten throwable" }
 
-        val hendelse = KLoggingEventBuilder().apply(block.captured)
-        hendelse.message shouldBe "melding uten throwable"
+        val linje = loggfanger.logglinjer.single()
+        linje.nivå shouldBe Level.WARN
+        linje.melding shouldBe "melding uten throwable"
+        linje.feil shouldBe null
     }
 
     @Test
     fun `Skal logge selve meldingen og årsaken på default-nivå med throwable`() {
-        val logger = mockk<KLogger>(relaxed = true)
-        val block = slot<KLoggingEventBuilder.() -> Unit>()
-        every { logger.at(Level.WARN, any(), capture(block)) } just Runs
+        val loggfanger = Loggfanger("ErrorEveryNLoggerTest")
         val feil = RuntimeException("boom")
 
-        ErrorEveryNLogger(logger, 3).log(feil) { "melding med throwable" }
+        ErrorEveryNLogger(loggfanger, 3).log(feil) { "melding med throwable" }
 
-        val hendelse = KLoggingEventBuilder().apply(block.captured)
-        hendelse.message shouldBe "melding med throwable"
-        hendelse.cause shouldBe feil
+        val linje = loggfanger.logglinjer.single()
+        linje.nivå shouldBe Level.WARN
+        linje.melding shouldBe "melding med throwable"
+        linje.feil shouldBe feil
     }
 
     @Test
     fun `Skal logge hvert tredje kall som error`() {
-        val logger = mockk<KLogger>(relaxed = true)
+        val loggfanger = Loggfanger("ErrorEveryNLoggerTest")
 
-        val errorEveryNLogger = ErrorEveryNLogger(logger, 3)
+        val errorEveryNLogger = ErrorEveryNLogger(loggfanger, 3)
 
         repeat(2) {
             errorEveryNLogger.log { "logger noe" }
         }
 
-        verify(exactly = 0) { logger.error(any<() -> String>()) }
-        verify(exactly = 2) {
-            logger.at(Level.WARN, any(), any())
-        }
+        loggfanger.linjerPå(Level.ERROR).size shouldBe 0
+        loggfanger.linjerPå(Level.WARN).size shouldBe 2
 
         errorEveryNLogger.log { "oh noes" }
 
-        verify(exactly = 1) { logger.error(any<() -> String>()) }
-        verify(exactly = 2) {
-            logger.at(Level.WARN, any(), any())
-        }
+        loggfanger.linjerPå(Level.ERROR).size shouldBe 1
+        loggfanger.linjerPå(Level.WARN).size shouldBe 2
 
         repeat(10) {
             errorEveryNLogger.log { "logger mer" }
         }
 
-        verify(exactly = 4) { logger.error(any<() -> String>()) }
-        verify(exactly = 9) {
-            logger.at(Level.WARN, any(), any())
-        }
+        loggfanger.linjerPå(Level.ERROR).size shouldBe 4
+        loggfanger.linjerPå(Level.WARN).size shouldBe 9
     }
 
     @Test
     fun `Skal resette teller`() {
-        val logger = mockk<KLogger>(relaxed = true)
+        val loggfanger = Loggfanger("ErrorEveryNLoggerTest")
 
-        val errorEveryNLogger = ErrorEveryNLogger(logger, 3)
+        val errorEveryNLogger = ErrorEveryNLogger(loggfanger, 3)
 
         repeat(2) {
             errorEveryNLogger.log { "logger noe" }
         }
 
-        verify(exactly = 0) { logger.error(any<() -> String>()) }
-        verify(exactly = 2) {
-            logger.at(Level.WARN, any(), any())
-        }
+        loggfanger.linjerPå(Level.ERROR).size shouldBe 0
+        loggfanger.linjerPå(Level.WARN).size shouldBe 2
 
         errorEveryNLogger.reset()
 
         errorEveryNLogger.log { "oh noes" }
 
-        verify(exactly = 0) { logger.error(any<() -> String>()) }
-        verify(exactly = 3) {
-            logger.at(Level.WARN, any(), any())
-        }
+        loggfanger.linjerPå(Level.ERROR).size shouldBe 0
+        loggfanger.linjerPå(Level.WARN).size shouldBe 3
 
         repeat(10) {
             errorEveryNLogger.log { "logger mer" }
         }
 
-        verify(exactly = 3) { logger.error(any<() -> String>()) }
-        verify(exactly = 10) {
-            logger.at(Level.WARN, any(), any())
-        }
+        loggfanger.linjerPå(Level.ERROR).size shouldBe 3
+        loggfanger.linjerPå(Level.WARN).size shouldBe 10
     }
 }

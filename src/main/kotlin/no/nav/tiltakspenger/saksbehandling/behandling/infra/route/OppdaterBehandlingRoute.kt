@@ -4,6 +4,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.libs.ktor.common.withRammebehandlingId
@@ -19,6 +20,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.tilRammebe
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.OppdaterRammebehandlingService
 import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerRolle
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 
 private const val PATH = "/sak/{sakId}/behandling/{behandlingId}/oppdater"
 
@@ -26,6 +28,7 @@ fun Route.oppdaterRammebehandlingRoute(
     oppdaterBehandlingService: OppdaterRammebehandlingService,
     auditService: AuditService,
     tilgangskontrollService: TilgangskontrollService,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     val logger = KotlinLogging.logger { }
 
@@ -42,6 +45,7 @@ fun Route.oppdaterRammebehandlingRoute(
                         behandlingId = behandlingId,
                         sakId = sakId,
                         correlationId = correlationId,
+                        tillaterIdent = tillaterIdent,
                     )
                     krevSaksbehandlerRolle(saksbehandler)
                     tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)

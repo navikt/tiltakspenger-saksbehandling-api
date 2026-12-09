@@ -2,9 +2,9 @@ package no.nav.tiltakspenger.saksbehandling.lokal
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.tiltakspenger.libs.tid.zoneIdOslo
+import no.nav.tiltakspenger.saksbehandling.SaksbehandlingApp
 import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.lokal.infra.route.LokaleRuter
-import no.nav.tiltakspenger.saksbehandling.start
 import java.time.Clock
 
 /**
@@ -26,12 +26,12 @@ fun main() {
 
     val clock = Clock.system(zoneIdOslo)
     val localApplicationContext = LocalApplicationContext(usePdfgenrs = true, clock)
-    start(
+    SaksbehandlingApp(
+        applicationContext = localApplicationContext,
+        tilleggsruter = LokaleRuter(localApplicationContext),
+    ).start(
         log = log,
         host = "127.0.0.1",
         isNais = false,
-        clock = clock,
-        applicationContext = localApplicationContext,
-        tilleggsruter = LokaleRuter(localApplicationContext),
     )
 }

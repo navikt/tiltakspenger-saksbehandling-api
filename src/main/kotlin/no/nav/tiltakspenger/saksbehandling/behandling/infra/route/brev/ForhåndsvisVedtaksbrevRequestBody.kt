@@ -7,6 +7,7 @@ import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev.Companion.toFritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
@@ -25,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.Fo
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevForSøknadsbehandlingAvslagKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevForSøknadsbehandlingInnvilgelseKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.brev.ForhåndsvisVedtaksbrevKommando
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import java.time.LocalDate
 
 /**
@@ -52,6 +54,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
         behandlingId: RammebehandlingId,
         correlationId: CorrelationId,
         saksbehandler: Saksbehandler,
+        tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
     ): ForhåndsvisVedtaksbrevKommando
 
     data class SøknadsbehandlingInnvilgelse(
@@ -64,6 +67,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
             behandlingId: RammebehandlingId,
             correlationId: CorrelationId,
             saksbehandler: Saksbehandler,
+            tillaterIdent: (Fnr) -> Boolean,
         ): ForhåndsvisVedtaksbrevForSøknadsbehandlingInnvilgelseKommando {
             return ForhåndsvisVedtaksbrevForSøknadsbehandlingInnvilgelseKommando(
                 sakId = sakId,
@@ -72,7 +76,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
                 saksbehandler = saksbehandler,
                 fritekstTilVedtaksbrev = fritekst?.toFritekstTilVedtaksbrev(),
                 innvilgelsesperioder = innvilgelsesperioder.tilKommando(),
-                barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
+                barnetillegg = barnetillegg?.tilValgtBarnetillegg(tillaterIdent),
             )
         }
     }
@@ -86,6 +90,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
             behandlingId: RammebehandlingId,
             correlationId: CorrelationId,
             saksbehandler: Saksbehandler,
+            tillaterIdent: (Fnr) -> Boolean,
         ): ForhåndsvisVedtaksbrevForSøknadsbehandlingAvslagKommando {
             return ForhåndsvisVedtaksbrevForSøknadsbehandlingAvslagKommando(
                 sakId = sakId,
@@ -108,6 +113,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
             behandlingId: RammebehandlingId,
             correlationId: CorrelationId,
             saksbehandler: Saksbehandler,
+            tillaterIdent: (Fnr) -> Boolean,
         ): ForhåndsvisVedtaksbrevForRevurderingInnvilgelseKommando {
             return ForhåndsvisVedtaksbrevForRevurderingInnvilgelseKommando(
                 sakId = sakId,
@@ -116,7 +122,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
                 saksbehandler = saksbehandler,
                 fritekstTilVedtaksbrev = fritekst?.toFritekstTilVedtaksbrev(),
                 innvilgelsesperioder = innvilgelsesperioder.tilKommando(),
-                barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
+                barnetillegg = barnetillegg?.tilValgtBarnetillegg(tillaterIdent),
             )
         }
     }
@@ -132,6 +138,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
             behandlingId: RammebehandlingId,
             correlationId: CorrelationId,
             saksbehandler: Saksbehandler,
+            tillaterIdent: (Fnr) -> Boolean,
         ): ForhåndsvisVedtaksbrevForRevurderingStansKommando {
             return ForhåndsvisVedtaksbrevForRevurderingStansKommando(
                 sakId = sakId,
@@ -155,6 +162,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
             behandlingId: RammebehandlingId,
             correlationId: CorrelationId,
             saksbehandler: Saksbehandler,
+            tillaterIdent: (Fnr) -> Boolean,
         ): ForhåndsvisVedtaksbrevForOmgjøringInnvilgelseKommando {
             return ForhåndsvisVedtaksbrevForOmgjøringInnvilgelseKommando(
                 sakId = sakId,
@@ -163,7 +171,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
                 saksbehandler = saksbehandler,
                 fritekstTilVedtaksbrev = fritekst?.toFritekstTilVedtaksbrev(),
                 innvilgelsesperioder = innvilgelsesperioder.tilKommando(),
-                barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
+                barnetillegg = barnetillegg?.tilValgtBarnetillegg(tillaterIdent),
             )
         }
     }
@@ -178,6 +186,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
             behandlingId: RammebehandlingId,
             correlationId: CorrelationId,
             saksbehandler: Saksbehandler,
+            tillaterIdent: (Fnr) -> Boolean,
         ): ForhåndsvisVedtaksbrevForOmgjøringOpphørKommando {
             return ForhåndsvisVedtaksbrevForOmgjøringOpphørKommando(
                 sakId = sakId,
@@ -205,6 +214,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
             behandlingId: RammebehandlingId,
             correlationId: CorrelationId,
             saksbehandler: Saksbehandler,
+            tillaterIdent: (Fnr) -> Boolean,
         ): ForhåndsvisVedtaksbrevForForlengelseKommando {
             return ForhåndsvisVedtaksbrevForForlengelseKommando(
                 sakId = sakId,
@@ -213,7 +223,7 @@ sealed interface ForhåndsvisVedtaksbrevRequestBody {
                 saksbehandler = saksbehandler,
                 fritekstTilVedtaksbrev = fritekst?.toFritekstTilVedtaksbrev(),
                 innvilgelsesperioder = innvilgelsesperioder.tilKommando(),
-                barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
+                barnetillegg = barnetillegg?.tilValgtBarnetillegg(tillaterIdent),
             )
         }
     }

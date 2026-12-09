@@ -1,7 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.opprett
 
 import arrow.core.Tuple5
-import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -178,7 +177,7 @@ interface OpprettMeldekortbehandlingBuilder {
                 meldekortId = MeldekortId.fromString(it.get("behandlingId").asString()),
             ) as MeldekortUnderBehandling
             val sak = tac.sakContext.sakRepo.hentForSakId(behandling.sakId)!!
-            sak.saksnummer.toString() shouldBe it.get("saksnummer").asString()
+            check(sak.saksnummer.toString() == it.get("saksnummer").asString()) { "Forventet saksnummer ${sak.saksnummer}, fikk ${it.get("saksnummer").asString()}" }
             sak to behandling
         }
     }

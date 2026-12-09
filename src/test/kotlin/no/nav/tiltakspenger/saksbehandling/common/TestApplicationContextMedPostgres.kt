@@ -1,10 +1,12 @@
 package no.nav.tiltakspenger.saksbehandling.common
 
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
 import no.nav.tiltakspenger.libs.texas.client.TexasClient
 import no.nav.tiltakspenger.saksbehandling.auth.infra.TexasClientFake
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.infra.TilgangsmaskinFakeTestClient
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.sak.IdGenerators
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 
@@ -23,9 +25,11 @@ open class TestApplicationContextMedPostgres(
     tilgangsmaskinFakeClient: TilgangsmaskinFakeTestClient = TilgangsmaskinFakeTestClient(),
     idGenerators: IdGenerators,
     oppdragsversjonForNyeSaker: Oppdragsversjon = Oppdragsversjon.V2,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) : TestApplicationContext(
     clock,
     idGenerators,
     tilgangsmaskinFakeClient,
     oppdragsversjonForNyeSaker = oppdragsversjonForNyeSaker,
+    tillaterIdent = tillaterIdent,
 )

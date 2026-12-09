@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.infra.setup
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.kafka.avro.infra.AvroKafkaConfig
 import no.nav.tiltakspenger.libs.kafka.infra.KafkaConfig
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
@@ -91,6 +92,8 @@ open class ApplicationContext(
      * Brukes til å sperre funksjonalitet som ikke er klar for prod.
      */
     val erProd: Boolean,
+    /** Injiseres fra komposisjonsroten av samme grunn som [utbetalingerFølgesOppFra]. */
+    val tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     private val log = KotlinLogging.logger {}
 
@@ -331,6 +334,7 @@ open class ApplicationContext(
             saksnummerGenerator = Configuration.saksnummerGenerator,
             clock = clock,
             oppdragsversjonForNyeSaker = Configuration.oppdragsversjonForNyeSaker,
+            tillaterIdent = tillaterIdent,
         )
     }
     open val utbetalingContext by lazy {
@@ -501,6 +505,7 @@ open class ApplicationContext(
             søknadRepo = søknadContext.søknadRepo,
             statistikkService = statistikkContext.statistikkService,
             clock = clock,
+            tillaterIdent = tillaterIdent,
         )
     }
 

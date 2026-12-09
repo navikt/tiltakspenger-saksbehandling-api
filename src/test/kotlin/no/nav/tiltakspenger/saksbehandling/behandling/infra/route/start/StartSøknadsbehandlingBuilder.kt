@@ -2,7 +2,6 @@ package no.nav.tiltakspenger.saksbehandling.behandling.infra.route.start
 
 import arrow.core.NonEmptySet
 import arrow.core.nonEmptySetOf
-import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -59,7 +58,7 @@ interface StartSøknadsbehandlingBuilder {
                 barnetillegg = barnetillegg,
             )
         }
-        søknad.shouldBeInstanceOf<InnvilgbarSøknad>()
+        check(søknad is InnvilgbarSøknad) { "Forventet InnvilgbarSøknad, men var ${søknad::class.simpleName}" }
         val behandling = tac.behandlingContext.startSøknadsbehandlingService.opprettAutomatiskSoknadsbehandling(
             soknad = søknad,
             correlationId = CorrelationId.generate(),
@@ -74,7 +73,7 @@ interface StartSøknadsbehandlingBuilder {
         tiltaksdeltakelse: TiltaksdeltakelseIntern = tac.tiltaksdeltakelse(),
     ): Triple<Sak, Søknad, Søknadsbehandling> {
         val (sak, søknad) = opprettSakOgSøknad(tac, fnr, tiltaksdeltakelse = tiltaksdeltakelse)
-        søknad.shouldBeInstanceOf<InnvilgbarSøknad>()
+        check(søknad is InnvilgbarSøknad) { "Forventet InnvilgbarSøknad, men var ${søknad::class.simpleName}" }
         val behandling = tac.behandlingContext.startSøknadsbehandlingService.opprettAutomatiskSoknadsbehandling(
             søknad,
             CorrelationId.generate(),

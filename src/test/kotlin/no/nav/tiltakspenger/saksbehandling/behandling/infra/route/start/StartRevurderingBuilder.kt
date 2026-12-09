@@ -1,8 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.behandling.infra.route.start
 
 import arrow.core.Tuple5
-import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
@@ -78,9 +76,9 @@ interface StartRevurderingBuilder {
         val revurderingId = tac.sakContext.sakRepo.hentForSakId(sak.id)!!.rammebehandlinger.last().id
         tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurdering(revurderingId)
         val oppdatertSak = tac.sakContext.sakRepo.hentForSakId(sak.id)!!
-        val revurdering = oppdatertSak.hentRammebehandling(revurderingId).shouldBeInstanceOf<Revurdering>()
-        revurdering.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
-        revurdering.automatiskSaksbehandlet shouldBe true
+        val revurdering = oppdatertSak.hentRammebehandling(revurderingId) as Revurdering
+        check(revurdering.status == Rammebehandlingsstatus.KLAR_TIL_BESLUTNING) { "Forventet KLAR_TIL_BESLUTNING, men var ${revurdering.status}" }
+        check(revurdering.automatiskSaksbehandlet) { "Forventet at revurderingen var automatisk saksbehandlet" }
         return oppdatertSak to revurdering
     }
 

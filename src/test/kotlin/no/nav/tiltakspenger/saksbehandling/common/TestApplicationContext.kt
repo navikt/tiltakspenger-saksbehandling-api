@@ -104,7 +104,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingCont
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
 import java.time.LocalDateTime
-import java.util.concurrent.atomic.AtomicLong
+import java.util.UUID
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse as LibsTiltaksdeltakelse
 
 /**
@@ -146,6 +146,7 @@ sealed class TestApplicationContext(
      */
     meterRegistry: PrometheusMeterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT),
     private val oppdragsversjonForNyeSaker: Oppdragsversjon = Oppdragsversjon.V2,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) : ApplicationContext(
     gitHash = "fake-git-hash",
     clock = clock,
@@ -153,6 +154,7 @@ sealed class TestApplicationContext(
     utbetalingerFølgesOppFra = null,
     tilbakekrevingshendelsePolicy = TilbakekrevingshendelsePolicy.BeholdAlle,
     erProd = false,
+    tillaterIdent = tillaterIdent,
 ) {
     override fun kafkaConfig(autoOffsetReset: String) = KafkaConfig(kafkaBrokers = LOKAL_KAFKA_BROKER)
 
@@ -201,9 +203,9 @@ sealed class TestApplicationContext(
      * Lager et unikt token som knyttes til en bruker med [leggTilBruker].
      * [TexasClientFake] slår bare opp tokenet som en nøkkel og leser aldri innholdet, så tokenet trenger ikke være en signert JWT.
      * Å generere RSA-nøkler og signere JWT-er sto for over halvparten av CPU-tiden i testsuiten.
-     * Telleren er global for JVM-en, slik at tokener aldri kolliderer på tvers av kontekster som deler fakes.
+     * UUID sikrer at tokener aldri kolliderer på tvers av kontekster uten global muterbar tilstand.
      */
-    fun lagToken(): String = "testtoken-${tokenteller.incrementAndGet()}"
+    fun lagToken(): String = "testtoken-${UUID.randomUUID()}"
 
     override val oppfølgingskontorKlient by lazy { OppfølgingskontorFakeKlient() }
     override val navkontorService: NavkontorService by lazy { NavkontorService(oppfølgingskontorKlient) }
@@ -373,6 +375,7 @@ sealed class TestApplicationContext(
             saksnummerGenerator = delteSaksnummerGenerator,
             clock = clock,
             oppdragsversjonForNyeSaker = oppdragsversjonForNyeSaker,
+            tillaterIdent = tillaterIdent,
         ) {
             override val sakRepo: SakRepo get() = sakRepoOverride ?: super.sakRepo
         }
@@ -564,6 +567,7 @@ sealed class TestApplicationContext(
             søknadRepo = søknadContext.søknadRepo,
             statistikkService = statistikkContext.statistikkService,
             clock = clock,
+            tillaterIdent = tillaterIdent,
         ) {
             override val identhendelseProducer: IdenthendelseProducer = identhendelseFakeProducer
         }
@@ -706,5 +710,3 @@ sealed class TestApplicationContext(
     /** Barnetillegget i søknads- og revurderingsbrevene [GenererFakeVedtaksbrevKlient] har forhåndsvist. */
     val forhåndsvistBarnetillegg: List<Periodisering<AntallBarn>?> get() = genererFakeVedtaksbrevKlient.forhåndsvistBarnetillegg
 }
-
-private val tokenteller = AtomicLong()

@@ -25,7 +25,6 @@ import no.nav.tiltakspenger.saksbehandling.klage.domene.Klagevedtak
 import no.nav.tiltakspenger.saksbehandling.klage.domene.KlagevedtakRepo
 import no.nav.tiltakspenger.saksbehandling.klage.domene.forvaltningsmelding.genererForvaltningsmelding
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.NavIdentClient
-import no.nav.tiltakspenger.saksbehandling.saksbehandler.hentNavnForNavIdentEllerKast
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.MeldekortvedtakRepo
 import java.time.Clock
 import java.time.LocalDate

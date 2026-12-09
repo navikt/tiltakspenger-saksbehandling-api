@@ -5,6 +5,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.ktor.common.withBody
@@ -21,6 +22,7 @@ import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerRolle
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
 import no.nav.tiltakspenger.saksbehandling.infra.route.loggOgSvarFeil
 import no.nav.tiltakspenger.saksbehandling.infra.route.withSaksnummer
+import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillatteBarn
 import no.nav.tiltakspenger.saksbehandling.journalføring.JournalpostId
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.BarnetilleggFraSøknad
@@ -70,6 +72,7 @@ fun Route.startBehandlingAvManueltRegistrertSøknadRoute(
     startBehandlingAvManueltRegistrertSøknadService: StartBehandlingAvManueltRegistrertSøknadService,
     sakService: SakService,
     tiltaksdeltakerRepo: TiltaksdeltakerRepo,
+    tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
     post(MANUELT_REGISTRERT_SØKNAD_PATH) {
         logger.debug { "Mottatt manuelt registrert søknad på '$MANUELT_REGISTRERT_SØKNAD_PATH'" }
@@ -80,7 +83,7 @@ fun Route.startBehandlingAvManueltRegistrertSøknadRoute(
             tilgangskontrollService.harTilgangTilPersonForSaksnummer(saksnummer, saksbehandler, token)
 
             call.withBody<ManueltRegistrertSøknadBody> { body ->
-                krevTillatteBarn((body.svar.barnetilleggPdl + body.svar.barnetilleggManuelle).map { it.fnr })
+                krevTillatteBarn((body.svar.barnetilleggPdl + body.svar.barnetilleggManuelle).map { it.fnr }, tillaterIdent)
                 val internTiltaksdeltakelsesId = body.svar.tiltak?.let {
                     tiltaksdeltakerRepo.hentEllerLagre(
                         eksternId = it.eksternDeltakelseId,

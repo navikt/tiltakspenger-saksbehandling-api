@@ -12,7 +12,6 @@ import no.nav.tiltakspenger.saksbehandling.klage.domene.brev.KlagebehandlingBrev
 import no.nav.tiltakspenger.saksbehandling.klage.domene.brev.forhåndsvisKlagebrev
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.NavIdentClient
-import no.nav.tiltakspenger.saksbehandling.saksbehandler.hentNavnForNavIdentEllerKast
 import java.time.Clock
 import java.time.LocalDate
 

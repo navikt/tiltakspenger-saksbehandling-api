@@ -6,6 +6,7 @@ import no.nav.tiltakspenger.libs.konsist.IngenAndreHttpKlienter
 import no.nav.tiltakspenger.libs.konsist.IngenBackticksUtenMellomrom
 import no.nav.tiltakspenger.libs.konsist.IngenClockDefault
 import no.nav.tiltakspenger.libs.konsist.IngenClockSystem
+import no.nav.tiltakspenger.libs.konsist.IngenGlobalMocking
 import no.nav.tiltakspenger.libs.konsist.IngenHardkodedeFnr
 import no.nav.tiltakspenger.libs.konsist.IngenImportKunForKDoc
 import no.nav.tiltakspenger.libs.konsist.IngenInternalModifier
@@ -15,12 +16,14 @@ import no.nav.tiltakspenger.libs.konsist.IngenJackson2
 import no.nav.tiltakspenger.libs.konsist.IngenJupiterAsserts
 import no.nav.tiltakspenger.libs.konsist.IngenLocalDateTimeNow
 import no.nav.tiltakspenger.libs.konsist.IngenLokaleJacksonMappere
+import no.nav.tiltakspenger.libs.konsist.IngenMuterbareTestfelter
 import no.nav.tiltakspenger.libs.konsist.IngenNowUtenClock
 import no.nav.tiltakspenger.libs.konsist.IsolertDatabasetestKonvensjon
 import no.nav.tiltakspenger.libs.konsist.JsonbSkriving
 import no.nav.tiltakspenger.libs.konsist.LoggmaskertDeklarererToString
 import no.nav.tiltakspenger.libs.konsist.RouteBuilderKontrakt
 import no.nav.tiltakspenger.libs.konsist.Testparallellitet
+import no.nav.tiltakspenger.libs.konsist.TilstandsfulleTyperBareIKlasser
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
@@ -185,6 +188,37 @@ class FellesArkitekturKonsistTest {
     @Test
     fun `route-buildere har ingen ReturnerRespons-funksjoner`() {
         RouteBuilderKontrakt.assertIngenReturnerResponsFunksjoner(Konsist.scopeFromTest())
+    }
+
+    @Test
+    fun `route-buildere har ingen assertions`() {
+        RouteBuilderKontrakt.assertIngenAssertionsIBuildere(Konsist.scopeFromTest())
+    }
+
+    @Test
+    fun `tilstandsfulle typer bare i klasser`() {
+        TilstandsfulleTyperBareIKlasser.assert(Konsist.scopeFromProduction())
+    }
+
+    @Test
+    fun `ingen muterbare testfelter`() {
+        IngenMuterbareTestfelter.assert(Konsist.scopeFromTest())
+    }
+
+    @Test
+    fun `wiremock kun for wire-format`() {
+        no.nav.tiltakspenger.libs.konsist.WireMockKunForWireFormat.assert(
+            Konsist.scopeFromTest(),
+            tillatteFiler = setOf(
+                // FellesPersonklient.create i tiltakspenger-libs eksponerer ikke HttpTransport.
+                "PersonHttpklientTest.kt",
+            ),
+        )
+    }
+
+    @Test
+    fun `ingen global mocking`() {
+        IngenGlobalMocking.assert(Konsist.scopeFromTest())
     }
 
     /** Testene ligger i rotmodulen, så arbeidskatalogen er repo-rota. */

@@ -56,6 +56,7 @@ fun Route.routes(
             tilgangskontrollService = applicationContext.tilgangskontrollService,
             rutetilgangService = rutetilgangService,
             clock = applicationContext.clock,
+            tillaterIdent = applicationContext.tillaterIdent,
         )
         klagebehandlingRoutes(
             opprettKlagebehandlingService = applicationContext.klagebehandlingContext.opprettKlagebehandlingService,
@@ -106,6 +107,7 @@ fun Route.routes(
             personService = applicationContext.personContext.personService,
             erProd = applicationContext.erProd,
             migrerTilOppdragsversjon3Service = applicationContext.utbetalingContext.migrerTilOppdragsversjon3Service,
+            tillaterIdent = applicationContext.tillaterIdent,
         )
         meldekortRoutes(
             iverksettMeldekortbehandlingService = applicationContext.meldekortContext.iverksettMeldekortbehandlingService,
@@ -136,6 +138,7 @@ fun Route.routes(
             validerJournalpostService = applicationContext.søknadContext.validerJournalpostService,
             tiltaksdeltakerRepo = applicationContext.tiltakContext.tiltaksdeltakerRepo,
             clock = applicationContext.clock,
+            tillaterIdent = applicationContext.tillaterIdent,
         )
 
         tilbakekrevingRoutes(

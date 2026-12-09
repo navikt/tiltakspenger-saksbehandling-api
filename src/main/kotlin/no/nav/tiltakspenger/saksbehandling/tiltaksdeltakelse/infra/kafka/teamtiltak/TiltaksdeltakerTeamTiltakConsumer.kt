@@ -16,7 +16,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.SøknadRepo
 import no.nav.tiltakspenger.saksbehandling.felles.lukketEllerÅpenPeriode
 import no.nav.tiltakspenger.saksbehandling.infra.setup.KAFKA_CONSUMER_GROUP_ID
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
-import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseKilde
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.kanPåvirkesAvNyDeltakelseSomFratarRett
@@ -63,111 +62,81 @@ class TiltaksdeltakerTeamTiltakConsumer(
     )
 
     override suspend fun consume(key: String, value: String?) {
-        consume(
-            deltakerId = key,
-            melding = value,
-            tiltaksdeltakerRepo = tiltaksdeltakerRepo,
-            søknadRepo = søknadRepo,
-            sakRepo = sakRepo,
-            tiltaksdeltakerHendelseRepo = tiltaksdeltakerHendelseRepo,
-            sessionFactory = sessionFactory,
-            clock = clock,
-        )
+        logger.info { "Mottatt tiltaksdeltakelse fra team tiltak med key $key" }
+        if (value == null) {
+            logger.warn { "Ignorerer tombstonet deltaker med id $key" }
+            return
+        }
+
+        val hendelseDTO = deserialize<TeamTiltakHendelseDTO>(value)
+        val tiltaksdeltaker = tiltaksdeltakerRepo.hentTiltaksdeltaker(key)
+
+        val (eksisterendeTiltaksdeltakerId, sakId) = when {
+            tiltaksdeltaker != null -> {
+                val sakId = søknadRepo.finnSakIdForTiltaksdeltakelse(tiltaksdeltaker.id)
+                    ?: tiltaksdeltaker.sakId.takeIf { hendelseDTO.erTiltakSomFratarRett() }
+                if (sakId == null) {
+                    logger.error { "Fant ingen sak knyttet til team tiltak-deltaker med id $key, lagrer ikke" }
+                    return
+                }
+                tiltaksdeltaker.id to sakId
+            }
+
+            hendelseDTO.erTiltakSomFratarRett() -> {
+                val sakId = hendelseDTO.sakIdForNyDeltakelseSomFratarRett(key) ?: return
+                null to sakId
+            }
+
+            else -> {
+                logger.info { "Fant ingen tiltaksdeltaker knyttet til team tiltak-deltaker med id $key, lagrer ikke" }
+                return
+            }
+        }
+
+        logger.info { "Fant sak $sakId for team tiltak-deltaker med id $key" }
+        sessionFactory.withTransactionContext { tx ->
+            val tiltaksdeltakerId = eksisterendeTiltaksdeltakerId
+                ?: tiltaksdeltakerRepo.hentEllerLagre(
+                    eksternId = key,
+                    tiltakskode = hendelseDTO.tiltakstype!!,
+                    sakId = sakId,
+                    sessionContext = tx,
+                ).also {
+                    logger.info { "Lagret ny tiltaksdeltaker $it for team tiltak-deltaker med id $key i tiltak som fratar rett, på sak $sakId" }
+                }
+            val tiltaksdeltakerHendelse = hendelseDTO.tilTiltaksdeltakerHendelse(sakId, tiltaksdeltakerId)
+            tiltaksdeltakerHendelseRepo.lagre(
+                tiltaksdeltakerHendelse,
+                value,
+                TiltaksdeltakerHendelseKilde.TeamTiltak,
+                tx,
+            )
+            tiltaksdeltakerRepo.registrerUbehandletEndring(tiltaksdeltakerId, sakId, nå(clock), tx)
+        }
+        logger.info { "Lagret melding for team tiltak-deltaker med id $key" }
     }
 
     override fun run() = consumer.run()
 
-    companion object {
-
-        /**
-         * @return id-en til hendelsen dersom den ble lagret, ellers null.
-         */
-        fun consume(
-            deltakerId: String,
-            melding: String?,
-            tiltaksdeltakerRepo: TiltaksdeltakerRepo,
-            søknadRepo: SøknadRepo,
-            sakRepo: SakRepo,
-            tiltaksdeltakerHendelseRepo: TiltaksdeltakerHendelseRepo,
-            sessionFactory: SessionFactory,
-            clock: Clock,
-        ): TiltaksdeltakerHendelseId? {
-            logger.info { "Mottatt tiltaksdeltakelse fra team tiltak med key $deltakerId" }
-            if (melding == null) {
-                logger.warn { "Ignorerer tombstonet deltaker med id $deltakerId" }
-                return null
-            }
-
-            val hendelseDTO = deserialize<TeamTiltakHendelseDTO>(melding)
-            val tiltaksdeltaker = tiltaksdeltakerRepo.hentTiltaksdeltaker(deltakerId)
-
-            val (eksisterendeTiltaksdeltakerId, sakId) = when {
-                tiltaksdeltaker != null -> {
-                    val sakId = søknadRepo.finnSakIdForTiltaksdeltakelse(tiltaksdeltaker.id)
-                        ?: tiltaksdeltaker.sakId.takeIf { hendelseDTO.erTiltakSomFratarRett() }
-                    if (sakId == null) {
-                        logger.error { "Fant ingen sak knyttet til team tiltak-deltaker med id $deltakerId, lagrer ikke" }
-                        return null
-                    }
-                    tiltaksdeltaker.id to sakId
-                }
-
-                hendelseDTO.erTiltakSomFratarRett() -> {
-                    val sakId = hendelseDTO.sakIdForNyDeltakelseSomFratarRett(deltakerId, sakRepo) ?: return null
-                    null to sakId
-                }
-
-                else -> {
-                    logger.info { "Fant ingen tiltaksdeltaker knyttet til team tiltak-deltaker med id $deltakerId, lagrer ikke" }
-                    return null
-                }
-            }
-
-            logger.info { "Fant sak $sakId for team tiltak-deltaker med id $deltakerId" }
-            val hendelseId = sessionFactory.withTransactionContext { tx ->
-                val tiltaksdeltakerId = eksisterendeTiltaksdeltakerId
-                    ?: tiltaksdeltakerRepo.hentEllerLagre(
-                        eksternId = deltakerId,
-                        tiltakskode = hendelseDTO.tiltakstype!!,
-                        sakId = sakId,
-                        sessionContext = tx,
-                    ).also {
-                        logger.info { "Lagret ny tiltaksdeltaker $it for team tiltak-deltaker med id $deltakerId i tiltak som fratar rett, på sak $sakId" }
-                    }
-                val tiltaksdeltakerHendelse = hendelseDTO.tilTiltaksdeltakerHendelse(sakId, tiltaksdeltakerId)
-                tiltaksdeltakerHendelseRepo.lagre(
-                    tiltaksdeltakerHendelse,
-                    melding,
-                    TiltaksdeltakerHendelseKilde.TeamTiltak,
-                    tx,
-                )
-                tiltaksdeltakerRepo.registrerUbehandletEndring(tiltaksdeltakerId, sakId, nå(clock), tx)
-                tiltaksdeltakerHendelse.id
-            }
-            logger.info { "Lagret melding for team tiltak-deltaker med id $deltakerId" }
-            return hendelseId
+    /**
+     * Saken en ny deltakelse i et tiltak som fratar rett skal lagres på, eller null dersom den ikke skal lagres.
+     * Bare en avtale som gjennomføres lagres, og bare når brukeren har en sak med en åpen behandling eller en innvilgelse som kan overlappe med deltakelsen.
+     * Ugyldige datoer gjør at vi ikke vet når deltakelsen er, og regnes derfor som at den kan overlappe.
+     */
+    private fun TeamTiltakHendelseDTO.sakIdForNyDeltakelseSomFratarRett(deltakerId: String): SakId? {
+        if (avtaleStatus != TeamTiltakHendelseDTO.AvtaleStatus.GJENNOMFØRES || feilregistrert) {
+            return null
         }
-
-        /**
-         * Saken en ny deltakelse i et tiltak som fratar rett skal lagres på, eller null dersom den ikke skal lagres.
-         * Bare en avtale som gjennomføres lagres, og bare når brukeren har en sak med en åpen behandling eller en innvilgelse som kan overlappe med deltakelsen.
-         * Ugyldige datoer gjør at vi ikke vet når deltakelsen er, og regnes derfor som at den kan overlappe.
-         */
-        private fun TeamTiltakHendelseDTO.sakIdForNyDeltakelseSomFratarRett(deltakerId: String, sakRepo: SakRepo): SakId? {
-            if (avtaleStatus != TeamTiltakHendelseDTO.AvtaleStatus.GJENNOMFØRES || feilregistrert) {
-                return null
-            }
-            val fnr = deltakerFnr?.let { Fnr.tryFromString(it) } ?: run {
-                logger.warn { "Team tiltak-deltaker med id $deltakerId i tiltak som fratar rett mangler gyldig fødselsnummer, lagrer ikke" }
-                return null
-            }
-            val sak = sakRepo.hentForFnr(fnr) ?: return null
-            val periode = if (startDato != null && sluttDato != null && startDato.isAfter(sluttDato)) {
-                null
-            } else {
-                lukketEllerÅpenPeriode(startDato, sluttDato)
-            }
-            return sak.id.takeIf { sak.kanPåvirkesAvNyDeltakelseSomFratarRett(periode) }
+        val fnr = deltakerFnr?.let { Fnr.tryFromString(it) } ?: run {
+            logger.warn { "Team tiltak-deltaker med id $deltakerId i tiltak som fratar rett mangler gyldig fødselsnummer, lagrer ikke" }
+            return null
         }
+        val sak = sakRepo.hentForFnr(fnr) ?: return null
+        val periode = if (startDato != null && sluttDato != null && startDato.isAfter(sluttDato)) {
+            null
+        } else {
+            lukketEllerÅpenPeriode(startDato, sluttDato)
+        }
+        return sak.id.takeIf { sak.kanPåvirkesAvNyDeltakelseSomFratarRett(periode) }
     }
 }

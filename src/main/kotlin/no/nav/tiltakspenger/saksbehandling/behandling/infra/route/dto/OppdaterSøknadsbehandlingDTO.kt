@@ -6,6 +6,7 @@ import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev.Companion.toFritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterSøknadsbehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.barnetillegg.OppdaterBarnetilleggDTO
@@ -23,6 +24,7 @@ sealed interface OppdaterSøknadsbehandlingDTO : OppdaterBehandlingDTO {
         behandlingId: RammebehandlingId,
         saksbehandler: Saksbehandler,
         correlationId: CorrelationId,
+        tillaterIdent: (Fnr) -> Boolean,
     ): OppdaterSøknadsbehandlingKommando
 
     data class Innvilgelse(
@@ -41,6 +43,7 @@ sealed interface OppdaterSøknadsbehandlingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterSøknadsbehandlingKommando.Innvilgelse {
             val innvilgelsesperioder = innvilgelsesperioder.tilKommando()
 
@@ -52,7 +55,7 @@ sealed interface OppdaterSøknadsbehandlingDTO : OppdaterBehandlingDTO {
                 fritekstTilVedtaksbrev = fritekstTilVedtaksbrev?.toFritekstTilVedtaksbrev(),
                 begrunnelseVilkårsvurdering = begrunnelseVilkårsvurdering?.toBegrunnelse(),
                 innvilgelsesperioder = innvilgelsesperioder,
-                barnetillegg = barnetillegg.tilBarnetillegg(innvilgelsesperioder.perioder),
+                barnetillegg = barnetillegg.tilBarnetillegg(innvilgelsesperioder.perioder, tillaterIdent),
                 skalSendeVedtaksbrev = skalSendeVedtaksbrev,
                 prioritering = prioritering?.tilDomene(),
                 skalJournalføreNotat = skalJournalføreNotat.toDomain(),
@@ -75,6 +78,7 @@ sealed interface OppdaterSøknadsbehandlingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterSøknadsbehandlingKommando {
             return OppdaterSøknadsbehandlingKommando.Avslag(
                 sakId = sakId,
@@ -105,6 +109,7 @@ sealed interface OppdaterSøknadsbehandlingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterSøknadsbehandlingKommando {
             return OppdaterSøknadsbehandlingKommando.IkkeValgtResultat(
                 sakId = sakId,

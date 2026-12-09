@@ -1,7 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.brev
 
 import arrow.core.Tuple5
-import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -85,11 +84,11 @@ interface ForhåndsvisVedtaksbrevForMeldekortbehandlingBuilder {
             """.trimIndent(),
         )
         val pdfBytes = PdfA(response.bytes)
-        if (forventetPdf != null) pdfBytes shouldBe forventetPdf
+        if (forventetPdf != null) check(pdfBytes == forventetPdf) { "Forventet PDF samsvarte ikke med responsen" }
         if (response.statusCode != 200) return null
         val oppdatertSak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
         val meldekortbehandling = oppdatertSak.hentMeldekortbehandling(meldekortId) as MeldekortUnderBehandling
-        meldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
+        check(meldekortbehandling.status == MeldekortbehandlingStatus.UNDER_BEHANDLING) { "Forventet UNDER_BEHANDLING, men var ${meldekortbehandling.status}" }
 
         return Triple(
             oppdatertSak,

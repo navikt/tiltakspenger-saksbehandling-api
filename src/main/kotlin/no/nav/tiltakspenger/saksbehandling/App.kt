@@ -17,7 +17,8 @@ import java.time.Clock
 
 fun main() {
     val log = forberedMiljø()
-    start(log = log, clock = Clock.system(zoneIdOslo))
+    val clock = Clock.system(zoneIdOslo)
+    SaksbehandlingApp(applicationContext = miljøkontekst(clock)).start(log = log)
 }
 
 /** Setter opp logging og feilhåndtering for oppstarten på Nais, og gir loggeren tilbake. */
@@ -52,47 +53,52 @@ fun miljøkontekst(clock: Clock): ApplicationContext = ApplicationContext(
  * Bindingen er nødvendig her fordi [no.nav.tiltakspenger.saksbehandling.infra.metrikker.MetricRegister] registrerer tellerne sine rett på `PrometheusRegistry.defaultRegistry`, og de skal fortsatt bli med i skrapingen.
  * Testkontekstene og den lokale konteksten lager sitt eget register, fordi et prosessnavn bare kan registreres én gang per register.
  */
-fun start(
-    log: KLogger,
-    port: Int = Configuration.httpPort,
-    host: String = "0.0.0.0",
-    isNais: Boolean = Configuration.isNais(),
-    clock: Clock,
-    applicationContext: ApplicationContext = miljøkontekst(clock),
-    rutetilgangService: RutetilgangService = applicationContext.saksbehandlertilgangService,
-    tilleggsruter: Tilleggsruter? = null,
+class SaksbehandlingApp(
+    private val applicationContext: ApplicationContext,
+    private val rutetilgangService: RutetilgangService = applicationContext.saksbehandlertilgangService,
+    private val tilleggsruter: Tilleggsruter? = null,
 ) {
-    log.info { "App context initialized" }
+    private val jobboppsettRegister = JobboppsettRegister(applicationContext)
+    private val kafkaConsumerRegister = KafkaConsumerRegister(applicationContext)
 
-    startApp(
-        log = log,
-        port = port,
-        host = host,
-        isNais = isNais,
-        oppsett = bakgrunnsprosessoppsett(applicationContext = applicationContext, isNais = isNais),
-    ) { readiness ->
-        ktorSetup(
-            applicationContext = applicationContext,
-            readiness = readiness,
-            rutetilgangService = rutetilgangService,
-            tilleggsruter = tilleggsruter,
-        )
+    fun start(
+        log: KLogger,
+        port: Int = Configuration.httpPort,
+        host: String = "0.0.0.0",
+        isNais: Boolean = Configuration.isNais(),
+    ) {
+        log.info { "App context initialized" }
+
+        startApp(
+            log = log,
+            port = port,
+            host = host,
+            isNais = isNais,
+            oppsett = bakgrunnsprosessoppsett(isNais = isNais),
+        ) { readiness ->
+            ktorSetup(
+                applicationContext = applicationContext,
+                readiness = readiness,
+                rutetilgangService = rutetilgangService,
+                tilleggsruter = tilleggsruter,
+            )
+        }
     }
-}
 
-/**
- * Bakgrunnsprosessene appen kjører: de skedulerte jobbene fra [jobber] og Kafka-consumerne fra [kafkaConsumers].
- * Funksjonen ligger i komposisjonsroten fordi lista er komposisjonsrotens: det er her det avgjøres hva appen faktisk starter.
- * Wiring-testen kaller den for å starte de samme jobbene som produksjon, slik at målingene den sjekker er de ekte.
- */
-fun bakgrunnsprosessoppsett(applicationContext: ApplicationContext, isNais: Boolean): Bakgrunnsprosessoppsett = Bakgrunnsprosessoppsett(
-    jobber = Jobboppsett(
-        mdcCallIdKey = CALL_ID_MDC_KEY,
-        electorPath = Configuration::electorPath,
-        clock = applicationContext.clock,
-        meterRegistry = applicationContext.meterRegistry,
-        tasks = applicationContext.jobber(isNais = isNais),
-        taskGrupper = applicationContext.taskGrupper(isNais = isNais),
-    ),
-    kafkaConsumers = kafkaConsumers(isNais = isNais, applicationContext = applicationContext),
-)
+    /**
+     * Bakgrunnsprosessene appen kjører: de skedulerte jobbene fra [JobboppsettRegister] og Kafka-consumerne fra [KafkaConsumerRegister].
+     * Funksjonen ligger i komposisjonsroten fordi lista er komposisjonsrotens: det er her det avgjøres hva appen faktisk starter.
+     * Wiring-testen kaller den for å starte de samme jobbene som produksjon, slik at målingene den sjekker er de ekte.
+     */
+    fun bakgrunnsprosessoppsett(isNais: Boolean): Bakgrunnsprosessoppsett = Bakgrunnsprosessoppsett(
+        jobber = Jobboppsett(
+            mdcCallIdKey = CALL_ID_MDC_KEY,
+            electorPath = Configuration::electorPath,
+            clock = applicationContext.clock,
+            meterRegistry = applicationContext.meterRegistry,
+            tasks = jobboppsettRegister.jobber(isNais = isNais),
+            taskGrupper = jobboppsettRegister.taskGrupper(isNais = isNais),
+        ),
+        kafkaConsumers = kafkaConsumerRegister.kafkaConsumers(isNais = isNais),
+    )
+}

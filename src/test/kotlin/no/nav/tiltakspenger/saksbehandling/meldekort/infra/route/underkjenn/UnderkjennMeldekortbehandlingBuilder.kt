@@ -1,7 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.underkjenn
 
 import arrow.core.Tuple5
-import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -85,12 +84,12 @@ interface UnderkjennMeldekortbehandlingBuilder {
             val jsonObject: MeldeperiodeKjedeDTOJson = JSONObject(bodyAsText)
             val oppdatertSak = tac.sakContext.sakRepo.hentForSakId(sakId)!!
             val meldekortbehandling = oppdatertSak.hentMeldekortbehandling(meldekortId) as MeldekortUnderBehandling
-            meldekortbehandling.status shouldBe MeldekortbehandlingStatus.UNDER_BEHANDLING
-            meldekortbehandling.beslutter shouldBe beslutter.navIdent
+            check(meldekortbehandling.status == MeldekortbehandlingStatus.UNDER_BEHANDLING) { "Forventet UNDER_BEHANDLING, men var ${meldekortbehandling.status}" }
+            check(meldekortbehandling.beslutter == beslutter.navIdent) { "Forventet beslutter ${beslutter.navIdent}, men var ${meldekortbehandling.beslutter}" }
             meldekortbehandling.attesteringer.single().also {
-                it.beslutter shouldBe beslutter.navIdent
-                it.begrunnelse!!.value shouldBe begrunnelse
-                it.status shouldBe Attesteringsstatus.SENDT_TILBAKE
+                check(it.beslutter == beslutter.navIdent) { "Forventet beslutter ${beslutter.navIdent}, men var ${it.beslutter}" }
+                check(it.begrunnelse!!.value == begrunnelse) { "Forventet begrunnelse $begrunnelse, men var ${it.begrunnelse!!.value}" }
+                check(it.status == Attesteringsstatus.SENDT_TILBAKE) { "Forventet SENDT_TILBAKE, men var ${it.status}" }
             }
             return Triple(
                 oppdatertSak,

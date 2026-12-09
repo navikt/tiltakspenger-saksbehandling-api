@@ -31,14 +31,19 @@ class AdressebeskyttelseOgSkjermingServiceTest {
     private val strengtFortrolig = Fnr.random()
     private val strengtFortroligUtland = Fnr.random()
     private val skjermet = Fnr.random()
-    private val samtidigeKall = AtomicInteger(0)
-    private val flestSamtidigeKall = AtomicInteger(0)
 
     /** Teller kallet som i gang mens det venter, så testen kan se hvor mange kall som overlapper. */
-    private suspend fun registrerKall(forsinkelse: Duration) {
-        flestSamtidigeKall.accumulateAndGet(samtidigeKall.incrementAndGet(), ::maxOf)
-        delay(forsinkelse)
-        samtidigeKall.decrementAndGet()
+    private class Samtidighetsteller {
+        private val samtidigeKall = AtomicInteger(0)
+        private val flestSamtidigeKall = AtomicInteger(0)
+
+        val flest: Int get() = flestSamtidigeKall.get()
+
+        suspend fun registrerKall(forsinkelse: Duration) {
+            flestSamtidigeKall.accumulateAndGet(samtidigeKall.incrementAndGet(), ::maxOf)
+            delay(forsinkelse)
+            samtidigeKall.decrementAndGet()
+        }
     }
 
     private val alle = listOf(ubeskyttet, fortrolig, strengtFortrolig, strengtFortroligUtland, skjermet)
@@ -96,15 +101,16 @@ class AdressebeskyttelseOgSkjermingServiceTest {
 
     @Test
     fun `slår opp bolkene og de to registrene samtidig`() = runTest {
+        val teller = Samtidighetsteller()
         val service = AdressebeskyttelseOgSkjermingService(
-            TellendePersonKlient(forsinkelse = 200.milliseconds),
-            TellendeSkjermingsklient(forsinkelse = 200.milliseconds),
+            TellendePersonKlient(forsinkelse = 200.milliseconds, teller = teller),
+            TellendeSkjermingsklient(forsinkelse = 200.milliseconds, teller = teller),
         )
 
         service.hent(List(1001) { Fnr.random() }.distinct(), CorrelationId.generate())
 
         // To bolker med to kall hver; etter hverandre ville det aldri vært mer enn ett kall i gang.
-        flestSamtidigeKall.get() shouldBe 4
+        teller.flest shouldBe 4
     }
 
     @Test
@@ -153,6 +159,7 @@ class AdressebeskyttelseOgSkjermingServiceTest {
         private val feiler: Boolean = false,
         private val finnes: Boolean = true,
         private val forsinkelse: Duration = Duration.ZERO,
+        private val teller: Samtidighetsteller = Samtidighetsteller(),
     ) : PersonKlient {
         val oppslag = CopyOnWriteArrayList<List<Fnr>>()
 
@@ -160,7 +167,7 @@ class AdressebeskyttelseOgSkjermingServiceTest {
             fnrs: List<Fnr>,
         ): Either<KunneIkkeHenteAdressebeskyttelseEllerSkjerming.FeilVedKallMotPdl, Map<Fnr, Adressebeskyttelse>> {
             oppslag.add(fnrs)
-            registrerKall(forsinkelse)
+            teller.registrerKall(forsinkelse)
             if (feiler) {
                 return KunneIkkeHenteAdressebeskyttelseEllerSkjerming.FeilVedKallMotPdl(
                     loggkontekst = Loggkontekst("PDL svarte ikke"),
@@ -192,6 +199,7 @@ class AdressebeskyttelseOgSkjermingServiceTest {
     private inner class TellendeSkjermingsklient(
         private val feiler: Boolean = false,
         private val forsinkelse: Duration = Duration.ZERO,
+        private val teller: Samtidighetsteller = Samtidighetsteller(),
     ) : FellesSkjermingsklient {
         val oppslag = CopyOnWriteArrayList<List<Fnr>>()
 
@@ -200,7 +208,7 @@ class AdressebeskyttelseOgSkjermingServiceTest {
             correlationId: CorrelationId,
         ): Either<FellesSkjermingError, Map<Fnr, Boolean>> {
             oppslag.add(fnrListe.toList())
-            registrerKall(forsinkelse)
+            teller.registrerKall(forsinkelse)
             if (feiler) {
                 return FellesSkjermingError.Ikke2xx(
                     uventetStatus(

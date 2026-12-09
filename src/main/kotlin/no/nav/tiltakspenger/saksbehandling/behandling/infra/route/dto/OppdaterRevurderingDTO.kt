@@ -7,6 +7,7 @@ import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.OppdaterOmgjøringKommando
@@ -42,6 +43,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterRevurderingKommando.Innvilgelse {
             val innvilgelsesperioder = innvilgelsesperioder.tilKommando()
 
@@ -53,7 +55,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
                 begrunnelseVilkårsvurdering = begrunnelseVilkårsvurdering?.toBegrunnelse(),
                 fritekstTilVedtaksbrev = fritekstTilVedtaksbrev?.let { FritekstTilVedtaksbrev.create(it) },
                 innvilgelsesperioder = innvilgelsesperioder,
-                barnetillegg = barnetillegg.tilBarnetillegg(innvilgelsesperioder.perioder),
+                barnetillegg = barnetillegg.tilBarnetillegg(innvilgelsesperioder.perioder, tillaterIdent),
                 skalSendeVedtaksbrev = skalSendeVedtaksbrev,
                 prioritering = prioritering?.tilDomene(),
                 skalJournalføreNotat = skalJournalføreNotat.toDomain(),
@@ -82,6 +84,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterRevurderingKommando.Forlengelse {
             return OppdaterRevurderingKommando.Forlengelse(
                 sakId = sakId,
@@ -91,7 +94,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
                 begrunnelseVilkårsvurdering = begrunnelseVilkårsvurdering?.toBegrunnelse(),
                 fritekstTilVedtaksbrev = fritekstTilVedtaksbrev?.let { FritekstTilVedtaksbrev.create(it) },
                 innvilgelsesperioder = innvilgelsesperioder.tilKommando(),
-                barnetillegg = barnetillegg?.tilValgtBarnetillegg(),
+                barnetillegg = barnetillegg?.tilValgtBarnetillegg(tillaterIdent),
                 skalSendeVedtaksbrev = skalSendeVedtaksbrev,
                 prioritering = prioritering?.tilDomene(),
                 skalJournalføreNotat = skalJournalføreNotat.toDomain(),
@@ -124,6 +127,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterRevurderingKommando.Stans {
             return Stans(
                 sakId = sakId,
@@ -158,6 +162,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterOmgjøringKommando.OmgjøringInnvilgelse {
             val innvilgelsesperioder = innvilgelsesperioder.tilKommando()
 
@@ -169,7 +174,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
                 begrunnelseVilkårsvurdering = begrunnelseVilkårsvurdering?.toBegrunnelse(),
                 fritekstTilVedtaksbrev = fritekstTilVedtaksbrev?.let { FritekstTilVedtaksbrev.create(it) },
                 innvilgelsesperioder = innvilgelsesperioder,
-                barnetillegg = barnetillegg.tilBarnetillegg(innvilgelsesperioder.perioder),
+                barnetillegg = barnetillegg.tilBarnetillegg(innvilgelsesperioder.perioder, tillaterIdent),
                 vedtaksperiode = vedtaksperiode.toDomain(),
                 skalSendeVedtaksbrev = skalSendeVedtaksbrev,
                 prioritering = prioritering?.tilDomene(),
@@ -194,6 +199,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterOmgjøringKommando.OmgjøringOpphør {
             return OppdaterOmgjøringKommando.OmgjøringOpphør(
                 sakId = sakId,
@@ -225,6 +231,7 @@ sealed interface OppdaterRevurderingDTO : OppdaterBehandlingDTO {
             behandlingId: RammebehandlingId,
             saksbehandler: Saksbehandler,
             correlationId: CorrelationId,
+            tillaterIdent: (Fnr) -> Boolean,
         ): OppdaterOmgjøringKommando.OmgjøringIkkeValgt {
             return OppdaterOmgjøringKommando.OmgjøringIkkeValgt(
                 sakId = sakId,

@@ -1,20 +1,20 @@
 package no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll
 
+import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import io.github.oshai.kotlinlogging.Level
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.random
-import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
+import no.nav.tiltakspenger.libs.httpklient.HttpKlientResponse
 import no.nav.tiltakspenger.saksbehandling.common.Loggfanger
 import no.nav.tiltakspenger.saksbehandling.common.Sikkerloggfanger
+import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedInMemoryDb
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import org.junit.jupiter.api.Test
 
@@ -30,12 +30,14 @@ class TilgangskontrollLoggingTest {
 
     @Test
     fun `harTilgangTilPersoner - alle godkjent - logger ingenting og lekker ingen fødselsnumre`() = runTest {
-        val tilgangsmaskinClient = mockk<TilgangsmaskinClient>()
-        val (service, loggfanger, sikkerloggfanger) = serviceMedFangere(tilgangsmaskinClient)
-        coEvery { tilgangsmaskinClient.harTilgangTilPersoner(fnrs, any()) } returns responsMedFnrIRåstrengene(
-            perFnr = mapOf(fnr to TilgangsvurderingBulk.Godkjent, fnr2 to TilgangsvurderingBulk.Godkjent),
-            ukjenteAvvisningskoder = emptySet(),
-        ).right()
+        val (service, loggfanger, sikkerloggfanger) = serviceMedFangere(
+            tilgangsmaskinClientMedBulksvar(
+                responsMedFnrIRåstrengene(
+                    perFnr = mapOf(fnr to TilgangsvurderingBulk.Godkjent, fnr2 to TilgangsvurderingBulk.Godkjent),
+                    ukjenteAvvisningskoder = emptySet(),
+                ).right(),
+            ),
+        )
 
         service.harTilgangTilPersoner(fnrs, "token", saksbehandler, CorrelationId.generate()).isRight() shouldBe true
 
@@ -50,18 +52,20 @@ class TilgangskontrollLoggingTest {
     /** Avviste rader er normal drift nå som benken viser dem, så de skal heller ikke gi logglinjer. */
     @Test
     fun `harTilgangTilPersoner - avvist med kjent årsak - logger ingenting`() = runTest {
-        val tilgangsmaskinClient = mockk<TilgangsmaskinClient>()
-        val (service, loggfanger, sikkerloggfanger) = serviceMedFangere(tilgangsmaskinClient)
-        coEvery { tilgangsmaskinClient.harTilgangTilPersoner(fnrs, any()) } returns responsMedFnrIRåstrengene(
-            perFnr = mapOf(
-                fnr to TilgangsvurderingBulk.Godkjent,
-                fnr2 to TilgangsvurderingBulk.Avvist(
-                    årsak = TilgangsvurderingAvvistÅrsak.GEOGRAFISK,
-                    begrunnelse = "Du har ikke geografisk tilgang",
-                ),
+        val (service, loggfanger, sikkerloggfanger) = serviceMedFangere(
+            tilgangsmaskinClientMedBulksvar(
+                responsMedFnrIRåstrengene(
+                    perFnr = mapOf(
+                        fnr to TilgangsvurderingBulk.Godkjent,
+                        fnr2 to TilgangsvurderingBulk.Avvist(
+                            årsak = TilgangsvurderingAvvistÅrsak.GEOGRAFISK,
+                            begrunnelse = "Du har ikke geografisk tilgang",
+                        ),
+                    ),
+                    ukjenteAvvisningskoder = emptySet(),
+                ).right(),
             ),
-            ukjenteAvvisningskoder = emptySet(),
-        ).right()
+        )
 
         service.harTilgangTilPersoner(fnrs, "token", saksbehandler, CorrelationId.generate()).isRight() shouldBe true
 
@@ -76,18 +80,20 @@ class TilgangskontrollLoggingTest {
     @Test
     fun `harTilgangTilPersoner - ukjent avvisningskode - gir én warn-linje uten fødselsnummer`() = runTest {
         val kode = "AVVIST_EN_REGEL_BARE_LOGGTESTEN_BRUKER"
-        val tilgangsmaskinClient = mockk<TilgangsmaskinClient>()
-        val (service, loggfanger, sikkerloggfanger) = serviceMedFangere(tilgangsmaskinClient)
-        coEvery { tilgangsmaskinClient.harTilgangTilPersoner(fnrs, any()) } returns responsMedFnrIRåstrengene(
-            perFnr = mapOf(
-                fnr to TilgangsvurderingBulk.Godkjent,
-                fnr2 to TilgangsvurderingBulk.Avvist(
-                    årsak = TilgangsvurderingAvvistÅrsak.UKJENT,
-                    begrunnelse = "Avvist av en regel vi ikke kjenner",
-                ),
+        val (service, loggfanger, sikkerloggfanger) = serviceMedFangere(
+            tilgangsmaskinClientMedBulksvar(
+                responsMedFnrIRåstrengene(
+                    perFnr = mapOf(
+                        fnr to TilgangsvurderingBulk.Godkjent,
+                        fnr2 to TilgangsvurderingBulk.Avvist(
+                            årsak = TilgangsvurderingAvvistÅrsak.UKJENT,
+                            begrunnelse = "Avvist av en regel vi ikke kjenner",
+                        ),
+                    ),
+                    ukjenteAvvisningskoder = setOf(kode),
+                ).right(),
             ),
-            ukjenteAvvisningskoder = setOf(kode),
-        ).right()
+        )
 
         service.harTilgangTilPersoner(fnrs, "token", saksbehandler, CorrelationId.generate()).isRight() shouldBe true
 
@@ -107,18 +113,20 @@ class TilgangskontrollLoggingTest {
     @Test
     fun `harTilgangTilPersoner - samme ukjente avvisningskode to ganger - logger bare første gang`() = runTest {
         val kode = "AVVIST_EN_ANNEN_REGEL_BARE_LOGGTESTEN_BRUKER"
-        val tilgangsmaskinClient = mockk<TilgangsmaskinClient>()
-        val (service, loggfanger, _) = serviceMedFangere(tilgangsmaskinClient)
-        coEvery { tilgangsmaskinClient.harTilgangTilPersoner(fnrs, any()) } returns responsMedFnrIRåstrengene(
-            perFnr = mapOf(
-                fnr to TilgangsvurderingBulk.Godkjent,
-                fnr2 to TilgangsvurderingBulk.Avvist(
-                    årsak = TilgangsvurderingAvvistÅrsak.UKJENT,
-                    begrunnelse = "Avvist av en regel vi ikke kjenner",
-                ),
+        val (service, loggfanger, _) = serviceMedFangere(
+            tilgangsmaskinClientMedBulksvar(
+                responsMedFnrIRåstrengene(
+                    perFnr = mapOf(
+                        fnr to TilgangsvurderingBulk.Godkjent,
+                        fnr2 to TilgangsvurderingBulk.Avvist(
+                            årsak = TilgangsvurderingAvvistÅrsak.UKJENT,
+                            begrunnelse = "Avvist av en regel vi ikke kjenner",
+                        ),
+                    ),
+                    ukjenteAvvisningskoder = setOf(kode),
+                ).right(),
             ),
-            ukjenteAvvisningskoder = setOf(kode),
-        ).right()
+        )
 
         repeat(5) {
             service.harTilgangTilPersoner(fnrs, "token", saksbehandler, CorrelationId.generate()).isRight() shouldBe true
@@ -133,16 +141,28 @@ class TilgangskontrollLoggingTest {
      */
     @Test
     fun `harTilgangTilPersoner - teknisk feil - gir én error-linje i vanlig logg`() = runTest {
-        val tilgangsmaskinClient = mockk<TilgangsmaskinClient>()
-        val (service, loggfanger, sikkerloggfanger) = serviceMedFangere(tilgangsmaskinClient)
         val feil = TilgangskontrollFeil.Uventet(ObjectMother.httpKlientUventetStatus(statusCode = 500))
-        coEvery { tilgangsmaskinClient.harTilgangTilPersoner(fnrs, any()) } returns feil.left()
+        val (service, loggfanger, sikkerloggfanger) = serviceMedFangere(tilgangsmaskinClientMedBulksvar(feil.left()))
 
         service.harTilgangTilPersoner(fnrs, "token", saksbehandler, CorrelationId.generate()).isLeft() shouldBe true
 
         loggfanger.logglinjer.size shouldBe 1
         loggfanger.linjerPå(Level.ERROR).single().melding!! shouldContain "Feil ved tilgangskontroll mot tilgangsmaskinen"
         sikkerloggfanger.linjerPå(Sikkerloggfanger.Nivå.ERROR).size shouldBe 1
+    }
+
+    private fun tilgangsmaskinClientMedBulksvar(
+        svar: Either<TilgangskontrollFeil, HttpKlientResponse<Tilgangsvurderinger>>,
+    ): TilgangsmaskinClient = object : TilgangsmaskinClient {
+        override suspend fun harTilgangTilPerson(fnr: Fnr, saksbehandlerToken: String) = error("Skal ikke kalles")
+
+        override suspend fun harTilgangTilPersoner(
+            fnrs: List<Fnr>,
+            saksbehandlerToken: String,
+        ): Either<TilgangskontrollFeil, HttpKlientResponse<Tilgangsvurderinger>> {
+            fnrs shouldBe this@TilgangskontrollLoggingTest.fnrs
+            return svar
+        }
     }
 
     private data class ServiceMedFangere(
@@ -157,7 +177,7 @@ class TilgangskontrollLoggingTest {
         return ServiceMedFangere(
             service = TilgangskontrollService(
                 tilgangsmaskinClient = tilgangsmaskinClient,
-                sakService = mockk<SakService>(),
+                sakService = TestApplicationContextMedInMemoryDb().sakContext.sakService,
                 log = loggfanger,
                 sikkerlogg = sikkerloggfanger,
             ),

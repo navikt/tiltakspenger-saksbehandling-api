@@ -2,13 +2,12 @@ package no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.infra
 
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.AccessToken
 import no.nav.tiltakspenger.libs.httpklient.infra.transport.FakeHttpTransport
 import no.nav.tiltakspenger.libs.texas.IdentityProvider
 import no.nav.tiltakspenger.libs.texas.client.TexasClient
+import no.nav.tiltakspenger.saksbehandling.auth.infra.TexasClientFake
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.AvvistMetadata
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollFeil
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangsvurdering
@@ -39,14 +38,27 @@ class TilgangsmaskinHttpClientTest {
         transport = transport,
     )
 
-    private fun texasClientMedOboVeksling(): TexasClient = mockk<TexasClient>().also {
-        coEvery {
-            it.exchangeToken(
-                userToken = "token",
-                audienceTarget = "scope",
-                identityProvider = IdentityProvider.AZUREAD,
-            )
-        } returns AccessToken("obo-token", Instant.parse("2026-01-01T00:00:00Z"))
+    private fun texasClientMedOboVeksling(): TexasClient = object : TexasClient by TexasClientFake(fixedClock) {
+        override suspend fun exchangeToken(
+            userToken: String,
+            audienceTarget: String,
+            identityProvider: IdentityProvider,
+            skipCache: Boolean,
+        ): AccessToken {
+            userToken shouldBe "token"
+            audienceTarget shouldBe "scope"
+            identityProvider shouldBe IdentityProvider.AZUREAD
+            return AccessToken("obo-token", Instant.parse("2026-01-01T00:00:00Z"))
+        }
+    }
+
+    private fun texasClientMedFeilendeOboVeksling(): TexasClient = object : TexasClient by TexasClientFake(fixedClock) {
+        override suspend fun exchangeToken(
+            userToken: String,
+            audienceTarget: String,
+            identityProvider: IdentityProvider,
+            skipCache: Boolean,
+        ): AccessToken = throw RuntimeException("boom")
     }
 
     @Test
@@ -270,15 +282,7 @@ class TilgangsmaskinHttpClientTest {
 
     @Test
     fun `harTilgangTilPersoner gir Uventet når token-exchange feiler`() = runTest {
-        val texasClient = mockk<TexasClient>()
-        coEvery {
-            texasClient.exchangeToken(
-                userToken = "token",
-                audienceTarget = "scope",
-                identityProvider = IdentityProvider.AZUREAD,
-            )
-        } throws RuntimeException("boom")
-        val client = nyClient(texasClient, FakeHttpTransport())
+        val client = nyClient(texasClientMedFeilendeOboVeksling(), FakeHttpTransport())
 
         val result = client.harTilgangTilPersoner(listOf(fnr), "token")
 
@@ -390,22 +394,14 @@ class TilgangsmaskinHttpClientTest {
         TilgangsmaskinHttpClient(
             baseUrl = "https://tilgangsmaskin.test",
             scope = "scope",
-            texasClient = mockk<TexasClient>(),
+            texasClient = TexasClientFake(fixedClock),
             clock = fixedClock,
         )
     }
 
     @Test
     fun `harTilgangTilPerson gir Uventet når token-exchange feiler`() = runTest {
-        val texasClient = mockk<TexasClient>()
-        coEvery {
-            texasClient.exchangeToken(
-                userToken = "token",
-                audienceTarget = "scope",
-                identityProvider = IdentityProvider.AZUREAD,
-            )
-        } throws RuntimeException("boom")
-        val client = nyClient(texasClient, FakeHttpTransport())
+        val client = nyClient(texasClientMedFeilendeOboVeksling(), FakeHttpTransport())
 
         val result = client.harTilgangTilPerson(fnr, "token")
 

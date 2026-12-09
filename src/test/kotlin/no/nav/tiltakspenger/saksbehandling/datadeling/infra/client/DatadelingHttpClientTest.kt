@@ -4,8 +4,6 @@ import arrow.core.right
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.AccessToken
 import no.nav.tiltakspenger.libs.common.CorrelationId
@@ -113,9 +111,7 @@ class DatadelingHttpClientTest {
     @Test
     fun `send behandling - ukjent type kaster`() {
         val transport = FakeHttpTransport()
-        val ukjentBehandling = mockk<AttesterbarBehandling> {
-            every { id } returns ObjectMother.nyRammevedtakInnvilgelse().rammebehandling.id
-        }
+        val ukjentBehandling = object : AttesterbarBehandling by ObjectMother.nyRammevedtakInnvilgelse().rammebehandling {}
 
         shouldThrow<IllegalStateException> {
             runTest { client(transport).send(ukjentBehandling, correlationId) }
