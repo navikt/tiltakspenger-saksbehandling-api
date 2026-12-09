@@ -52,7 +52,8 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
 
     /**
      * Om vedtaksbrevet også skal distribueres til bruker etter journalføring.
-     * Kan kun være true for manuelle behandlinger der vedtaksbrevet journalføres.
+     * Automatiske behandlinger distribuerer alltid.
+     * Ved manuell behandling velger saksbehandler, og det kan kun være true når vedtaksbrevet journalføres.
      */
     val skalDistribuereVedtaksbrev: Boolean
     val skalJournalføreNotat: Boolean

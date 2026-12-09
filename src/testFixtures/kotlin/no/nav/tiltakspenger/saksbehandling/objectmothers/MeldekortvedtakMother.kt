@@ -12,7 +12,7 @@ import no.nav.tiltakspenger.libs.periodisering.Periodisering
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.felles.Forsøkshistorikk
 import no.nav.tiltakspenger.saksbehandling.journalføring.JournalpostId
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortbehandlingManuell
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.Meldekortvedtak
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.utbetaling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingId
@@ -31,7 +31,7 @@ interface MeldekortvedtakMother : MotherOfAllMothers {
         fnr: Fnr = Fnr.random(),
         periode: Periode = Periode(2.januar(2023), 15.januar(2023)),
         barnetilleggsPerioder: Periodisering<AntallBarn>? = null,
-        meldekortbehandling: MeldekortbehandlingManuell = ObjectMother.meldekortBehandletManuelt(
+        meldekortbehandling: Meldekortbehandling.Behandlet = ObjectMother.meldekortBehandletManuelt(
             sakId = sakId,
             fnr = fnr,
             saksnummer = saksnummer,
@@ -70,7 +70,7 @@ interface MeldekortvedtakMother : MotherOfAllMothers {
                 brukerNavkontor = meldekortbehandling.navkontor,
                 vedtakId = id,
                 opprettet = opprettet,
-                saksbehandler = meldekortbehandling.saksbehandler,
+                saksbehandler = meldekortbehandling.saksbehandler!!,
                 beslutter = meldekortbehandling.beslutter!!,
                 statusMetadata = statusMetadata,
             ),
