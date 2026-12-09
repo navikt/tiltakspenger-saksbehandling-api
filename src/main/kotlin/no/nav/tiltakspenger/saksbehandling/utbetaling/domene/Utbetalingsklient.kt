@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.utbetaling.domene
 
 import arrow.core.Either
 import no.nav.tiltakspenger.libs.common.CorrelationId
+import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.Ulid
@@ -84,11 +85,13 @@ data class SendtUtbetaling(
 /**
  * Utbetalingen er produsert på Kafka til Hel Ved ([Oppdragsversjon.V3]).
  * Hel Ved svarer ikke synkront, så status kommer senere på et eget topic.
+ * Maskerer [request] i [toString] fordi rå utbetalingspayload inneholder personopplysninger.
  * @param request Meldingen vi produserte, som persisteres for notoritet og som grunnlag for neste utbetaling i saken.
  */
 data class ProdusertUtbetaling(
     override val request: String,
-) : UtbetalingResponse {
+) : UtbetalingResponse,
+    Loggmaskert {
     override val response: String? = null
     override val responseStatus: Int? = null
 

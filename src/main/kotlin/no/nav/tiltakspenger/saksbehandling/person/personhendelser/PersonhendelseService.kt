@@ -9,6 +9,7 @@ import no.nav.person.pdl.leesah.adressebeskyttelse.Gradering
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
+import no.nav.tiltakspenger.libs.logging.maskert
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.person.PersonKlient
 import no.nav.tiltakspenger.saksbehandling.statistikk.StatistikkService
@@ -103,7 +104,7 @@ class PersonhendelseService(
                 throw e
             }
         } catch (e: Exception) {
-            log.error(e) { "Noe gikk galt ved mottak av personhendelse med hendelseId ${personhendelse.hendelseId}" }
+            log.error(e.maskert()) { "Noe gikk galt ved mottak av personhendelse med hendelseId ${personhendelse.hendelseId}" }
             throw e
         }
     }

@@ -25,105 +25,123 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.V3Simuleringsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
 
-@TestInstance(TestInstance.Lifecycle.PER_METHOD)
 class SimulerServiceOppdragsversjonTest {
-    private val utbetalingsklient = mockk<Utbetalingsklient>()
-    private val v3Simuleringsklient = mockk<V3Simuleringsklient>()
-    private val utbetalingRepo = mockk<UtbetalingRepo>()
-    private val navkontorService = mockk<NavkontorService>()
-    private val utbetaling = ObjectMother.utbetaling()
-    private val forrigeUtbetaling = ObjectMother.utbetaling(
-        sakId = utbetaling.sakId,
-        saksnummer = utbetaling.saksnummer,
-        fnr = utbetaling.fnr,
-    )
-    private val navkontor = ObjectMother.navkontor()
-    private val meldeperiodeKjeder = MeldeperiodeKjeder(emptyList())
-    private val resultat = SimuleringMedMetadata(
-        simulering = Simulering.IngenEndring(nå(fixedClock)),
-        originalResponseBody = "{}",
-    )
-    private val service = SimulerService(
-        utbetalingsklient = utbetalingsklient,
-        v3Simuleringsklient = v3Simuleringsklient,
-        navkontorService = navkontorService,
-        utbetalingRepo = utbetalingRepo,
-    )
+    private class Oppsett {
+        val utbetalingsklient = mockk<Utbetalingsklient>()
+        val v3Simuleringsklient = mockk<V3Simuleringsklient>()
+        val utbetalingRepo = mockk<UtbetalingRepo>()
+        val navkontorService = mockk<NavkontorService>()
+        val utbetaling = ObjectMother.utbetaling()
+        val forrigeUtbetaling = ObjectMother.utbetaling(
+            sakId = utbetaling.sakId,
+            saksnummer = utbetaling.saksnummer,
+            fnr = utbetaling.fnr,
+        )
+        val navkontor = ObjectMother.navkontor()
+        val meldeperiodeKjeder = MeldeperiodeKjeder(emptyList())
+        val resultat = SimuleringMedMetadata(
+            simulering = Simulering.IngenEndring(nå(fixedClock)),
+            originalResponseBody = "{}",
+        )
+        val service = SimulerService(
+            utbetalingsklient = utbetalingsklient,
+            v3Simuleringsklient = v3Simuleringsklient,
+            navkontorService = navkontorService,
+            utbetalingRepo = utbetalingRepo,
+        )
+
+        suspend fun simuler(forrige: VedtattUtbetaling?) =
+            service.simuler(
+                sakId = utbetaling.sakId,
+                saksnummer = utbetaling.saksnummer,
+                behandlingId = MeldekortId.random(),
+                fnr = utbetaling.fnr,
+                beregning = utbetaling.beregning,
+                forrigeUtbetaling = forrige,
+                meldeperiodeKjeder = meldeperiodeKjeder,
+                saksbehandler = utbetaling.saksbehandler,
+                kanSendeInnHelgForMeldekort = false,
+                brukersNavkontor = { navkontor },
+            )
+    }
 
     @Test
     fun `første og senere simulering i V3-sak bruker direkte V3-klient`() = runTest {
-        every { utbetalingRepo.hentOppdragstilstand(utbetaling.sakId) } returns Oppdragstilstand(Oppdragsversjon.V3, Oppdragsmigrering.FERDIG)
-        every { utbetalingRepo.hentUtbetalingJson(forrigeUtbetaling.id) } returns "forrige-request"
-        coEvery {
-            v3Simuleringsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } returns resultat.right()
+        with(Oppsett()) {
+            every { utbetalingRepo.hentOppdragstilstand(utbetaling.sakId) } returns Oppdragstilstand(Oppdragsversjon.V3, Oppdragsmigrering.FERDIG)
+            every { utbetalingRepo.hentUtbetalingJson(forrigeUtbetaling.id) } returns "forrige-request"
+            coEvery {
+                v3Simuleringsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns resultat.right()
 
-        simuler(forrige = null)
-        simuler(forrige = forrigeUtbetaling)
+            simuler(forrige = null)
+            simuler(forrige = forrigeUtbetaling)
 
-        coVerify(exactly = 1) {
-            v3Simuleringsklient.simuler(
-                sakId = utbetaling.sakId,
-                saksnummer = utbetaling.saksnummer,
-                behandlingId = any(),
-                fnr = utbetaling.fnr,
-                beregning = utbetaling.beregning,
-                forrigeUtbetalingJson = null,
-                meldeperiodeKjeder = meldeperiodeKjeder,
-                saksbehandler = utbetaling.saksbehandler,
-                brukersNavkontor = navkontor,
-            )
+            coVerify(exactly = 1) {
+                v3Simuleringsklient.simuler(
+                    sakId = utbetaling.sakId,
+                    saksnummer = utbetaling.saksnummer,
+                    behandlingId = any(),
+                    fnr = utbetaling.fnr,
+                    beregning = utbetaling.beregning,
+                    forrigeUtbetalingJson = null,
+                    meldeperiodeKjeder = meldeperiodeKjeder,
+                    saksbehandler = utbetaling.saksbehandler,
+                    brukersNavkontor = navkontor,
+                )
+            }
+            coVerify(exactly = 1) {
+                v3Simuleringsklient.simuler(
+                    sakId = utbetaling.sakId,
+                    saksnummer = utbetaling.saksnummer,
+                    behandlingId = any(),
+                    fnr = utbetaling.fnr,
+                    beregning = utbetaling.beregning,
+                    forrigeUtbetalingJson = "forrige-request",
+                    meldeperiodeKjeder = meldeperiodeKjeder,
+                    saksbehandler = utbetaling.saksbehandler,
+                    brukersNavkontor = navkontor,
+                )
+            }
+            coVerify(exactly = 0) { utbetalingsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { utbetalingRepo.hentUtbetalingJson(utbetaling.id) }
         }
-        coVerify(exactly = 1) {
-            v3Simuleringsklient.simuler(
-                sakId = utbetaling.sakId,
-                saksnummer = utbetaling.saksnummer,
-                behandlingId = any(),
-                fnr = utbetaling.fnr,
-                beregning = utbetaling.beregning,
-                forrigeUtbetalingJson = "forrige-request",
-                meldeperiodeKjeder = meldeperiodeKjeder,
-                saksbehandler = utbetaling.saksbehandler,
-                brukersNavkontor = navkontor,
-            )
-        }
-        coVerify(exactly = 0) { utbetalingsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { utbetalingRepo.hentUtbetalingJson(utbetaling.id) }
     }
 
     @Test
     fun `V2-sak fortsetter å bruke den eksisterende utsjekk-klienten`() = runTest {
-        every { utbetalingRepo.hentOppdragstilstand(utbetaling.sakId) } returns Oppdragstilstand(Oppdragsversjon.V2, null)
-        every { utbetalingRepo.hentUtbetalingJson(forrigeUtbetaling.id) } returns "forrige-request"
-        coEvery {
-            utbetalingsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
-        } returns resultat.right()
+        with(Oppsett()) {
+            every { utbetalingRepo.hentOppdragstilstand(utbetaling.sakId) } returns Oppdragstilstand(Oppdragsversjon.V2, null)
+            every { utbetalingRepo.hentUtbetalingJson(forrigeUtbetaling.id) } returns "forrige-request"
+            coEvery {
+                utbetalingsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns resultat.right()
 
-        simuler(forrige = forrigeUtbetaling)
+            simuler(forrige = forrigeUtbetaling)
 
-        coVerify(exactly = 1) {
-            utbetalingsklient.simuler(
-                sakId = utbetaling.sakId,
-                saksnummer = utbetaling.saksnummer,
-                behandlingId = any(),
-                fnr = utbetaling.fnr,
-                saksbehandler = utbetaling.saksbehandler,
-                beregning = utbetaling.beregning,
-                brukersNavkontor = navkontor,
-                kanSendeInnHelgForMeldekort = false,
-                forrigeUtbetalingJson = "forrige-request",
-                forrigeUtbetalingId = forrigeUtbetaling.id,
-                meldeperiodeKjeder = meldeperiodeKjeder,
-            )
+            coVerify(exactly = 1) {
+                utbetalingsklient.simuler(
+                    sakId = utbetaling.sakId,
+                    saksnummer = utbetaling.saksnummer,
+                    behandlingId = any(),
+                    fnr = utbetaling.fnr,
+                    saksbehandler = utbetaling.saksbehandler,
+                    beregning = utbetaling.beregning,
+                    brukersNavkontor = navkontor,
+                    kanSendeInnHelgForMeldekort = false,
+                    forrigeUtbetalingJson = "forrige-request",
+                    forrigeUtbetalingId = forrigeUtbetaling.id,
+                    meldeperiodeKjeder = meldeperiodeKjeder,
+                )
+            }
+            coVerify(exactly = 0) { v3Simuleringsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         }
-        coVerify(exactly = 0) { v3Simuleringsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
-    fun `sak under migrering simuleres ikke`() {
-        runTest {
+    fun `sak under migrering simuleres ikke`() = runTest {
+        with(Oppsett()) {
             every { utbetalingRepo.hentOppdragstilstand(utbetaling.sakId) } returns Oppdragstilstand(Oppdragsversjon.V3, Oppdragsmigrering.MIGRERT_HOS_HEL_VED)
 
             simuler(forrige = forrigeUtbetaling) shouldBe KunneIkkeSimulere.SakenMigreres.left()
@@ -131,18 +149,4 @@ class SimulerServiceOppdragsversjonTest {
             coVerify(exactly = 0) { v3Simuleringsklient.simuler(any(), any(), any(), any(), any(), any(), any(), any(), any()) }
         }
     }
-
-    private suspend fun simuler(forrige: VedtattUtbetaling?) =
-        service.simuler(
-            sakId = utbetaling.sakId,
-            saksnummer = utbetaling.saksnummer,
-            behandlingId = MeldekortId.random(),
-            fnr = utbetaling.fnr,
-            beregning = utbetaling.beregning,
-            forrigeUtbetaling = forrige,
-            meldeperiodeKjeder = meldeperiodeKjeder,
-            saksbehandler = utbetaling.saksbehandler,
-            kanSendeInnHelgForMeldekort = false,
-            brukersNavkontor = { navkontor },
-        )
 }

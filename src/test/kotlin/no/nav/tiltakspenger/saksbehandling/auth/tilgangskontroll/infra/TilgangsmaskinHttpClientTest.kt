@@ -378,7 +378,7 @@ class TilgangsmaskinHttpClientTest {
     fun `harTilgangTilPerson gir Uventet for nettverksfeil`() = runTest {
         val fakeTransport = FakeHttpTransport()
         val client = nyClient(texasClientMedOboVeksling(), fakeTransport)
-        fakeTransport.leggIKøKast(java.io.IOException("simulert nettverksfeil"))
+        fakeTransport.leggIKøException(java.io.IOException("simulert nettverksfeil"))
 
         val result = client.harTilgangTilPerson(fnr, "token")
 

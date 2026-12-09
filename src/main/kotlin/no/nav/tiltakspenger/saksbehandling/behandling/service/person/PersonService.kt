@@ -9,6 +9,7 @@ import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.SøknadId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
+import no.nav.tiltakspenger.libs.logging.maskert
 import no.nav.tiltakspenger.libs.personklient.infra.pdl.dto.ForelderBarnRelasjon
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.PersonRepo
 import no.nav.tiltakspenger.saksbehandling.felles.exceptions.IkkeFunnetException
@@ -54,7 +55,7 @@ class PersonService(
         return Either.catch {
             personClient.hentEnkelPerson(fnr)
         }.mapLeft {
-            logger.error(RuntimeException("Trigger stacktrace for enklere debug.")) { "Feil ved kall mot PDL. Se sikkerlogg for mer kontekst." }
+            logger.error(it.maskert()) { "Feil ved kall mot PDL. Se sikkerlogg for mer kontekst." }
             Sikkerlogg.error(it) { "Feil ved kall mot PDL for fnr: $fnr." }
             KunneIkkeHenteEnkelPerson.FeilVedKallMotPdl
         }
@@ -64,7 +65,7 @@ class PersonService(
         return Either.catch {
             personClient.hentPersonSineForelderBarnRelasjoner(fnr)
         }.mapLeft {
-            logger.error(RuntimeException("Trigger stacktrace for enklere debug.")) { "Feil ved kall mot PDL. Se sikkerlogg for mer kontekst." }
+            logger.error(it.maskert()) { "Feil ved kall mot PDL. Se sikkerlogg for mer kontekst." }
             Sikkerlogg.error(it) { "Feil ved kall mot PDL for fnr: $fnr." }
             KunneIkkeHenteEnkelPerson.FeilVedKallMotPdl
         }
@@ -74,7 +75,7 @@ class PersonService(
         return Either.catch {
             personClient.hentPersonBolk(fnrs = fnrs)
         }.mapLeft {
-            logger.error(RuntimeException("Trigger stacktrace for enklere debug.")) { "Feil ved kall mot PDL. Se sikkerlogg for mer kontekst." }
+            logger.error(it.maskert()) { "Feil ved kall mot PDL. Se sikkerlogg for mer kontekst." }
             Sikkerlogg.error(it) { "Feil ved kall mot PDL for fnr: $fnrs." }
             KunneIkkeHenteEnkelPerson.FeilVedKallMotPdl
         }

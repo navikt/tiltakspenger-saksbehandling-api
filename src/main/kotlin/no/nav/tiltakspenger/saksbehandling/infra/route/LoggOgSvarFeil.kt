@@ -6,6 +6,7 @@ import io.ktor.server.application.ApplicationCall
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
+import no.nav.tiltakspenger.libs.logging.maskert
 import no.nav.tiltakspenger.saksbehandling.felles.Loggbar
 import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 
@@ -44,7 +45,7 @@ suspend fun ApplicationCall.loggOgSvarFeil(
     val (status, errorJson) = statusOgErrorJson
     val sikkerloggkontekst = feil.sikkerloggkontekst
     val henvisning = if (sikkerloggkontekst != null) " $SE_SIKKERLOGG" else ""
-    logger.warn(feil.loggkontekst.underliggendeFeil) {
+    logger.warn(feil.loggkontekst.underliggendeFeil?.maskert()) {
         "$operasjon feilet: ${feil.loggkontekst.melding}. Svarer ${status.value} '${errorJson.kode}'. $kontekst.$henvisning"
     }
     if (sikkerloggkontekst != null) {

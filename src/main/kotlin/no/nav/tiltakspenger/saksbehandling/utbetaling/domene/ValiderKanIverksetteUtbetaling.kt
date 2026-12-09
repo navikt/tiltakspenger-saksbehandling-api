@@ -84,7 +84,7 @@ fun Simulering?.validerKanIverksetteUtbetaling(): Either<KanIkkeIverksetteUtbeta
                 /*
                   Oppdrag omfordeler forskuddstrekk mellom utbetalingsperioder, med justeringer som regnskapsmessig motpost.
                   Trekket beregnes per kalendermåned, så justeringene krysser meldeperiodegrensene -- men summerer til null innenfor måneden, og månedens utbetaling til bruker er uendret.
-                  Sett i dev 2026-07-24 på rene førstegangsutbetalinger uten korrigering (`TrekkMedJusteringFraDevTest`).
+                  Sett i dev 2026-07-24 på rene førstegangsutbetalinger uten korrigering (TrekkMedJusteringFraDevTest).
                   Å sperre der stopper saken uten grunn.
 
                   Tre vilkår må alle holde for å tillate, og da får saksbehandler advarsel i visningen i stedet for sperre:

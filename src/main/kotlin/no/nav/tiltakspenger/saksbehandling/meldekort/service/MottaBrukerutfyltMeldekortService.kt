@@ -5,6 +5,7 @@ import arrow.core.left
 import arrow.core.right
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
+import no.nav.tiltakspenger.libs.logging.maskert
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.BrukersMeldekortRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldeperiodeRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.LagreBrukersMeldekortKommando
@@ -39,7 +40,7 @@ class MottaBrukerutfyltMeldekortService(
 
             if (eksisterendeMeldekort == null) {
                 with("Kunne ikke lagre brukers meldekort $meldekortId - Ukjent feil") {
-                    logger.error(it) { this }
+                    logger.error(it.maskert()) { this }
                     Sikkerlogg.error(it) { "$this - ${it.message}" }
                 }
                 return KanIkkeLagreBrukersMeldekort.UkjentFeil.left()
@@ -51,7 +52,7 @@ class MottaBrukerutfyltMeldekortService(
             }
 
             with("Kunne ikke lagre brukers meldekort $meldekortId - Meldekortet er allerede lagret med andre data") {
-                logger.error(it) { this }
+                logger.error(it.maskert()) { this }
                 Sikkerlogg.error(it) { "$this - ${it.message}" }
             }
 

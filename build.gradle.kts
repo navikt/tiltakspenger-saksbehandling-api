@@ -4,7 +4,7 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 val kotlinxCoroutinesVersion = "1.11.0"
 val kotestVersion = "6.2.4"
-val felleslibVersion = "0.0.20261203164834"
+val felleslibVersion = "0.0.20261209134632"
 val mockkVersion = "1.14.11"
 val ktorVersion = "3.6.0"
 val testContainersVersion = "2.0.5"

@@ -78,7 +78,7 @@ class DatadelingHttpClientTest {
 
     @Test
     fun `send rammevedtak - nettverksfeil videreformidler HttpKlientError som Left`() {
-        val transport = FakeHttpTransport().apply { leggIKøKast(java.io.IOException("simulert nettverksfeil")) }
+        val transport = FakeHttpTransport().apply { leggIKøException(java.io.IOException("simulert nettverksfeil")) }
 
         runTest {
             val result = client(transport).send(ObjectMother.nyRammevedtakInnvilgelse(), correlationId)

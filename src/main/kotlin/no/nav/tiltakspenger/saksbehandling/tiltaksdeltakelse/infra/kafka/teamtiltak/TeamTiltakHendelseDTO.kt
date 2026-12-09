@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.kafka.teamti
 
 import com.fasterxml.jackson.annotation.JsonEnumDefaultValue
 import com.fasterxml.jackson.annotation.JsonFormat
+import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelse
@@ -12,7 +13,7 @@ import java.util.UUID
 /**
  * Et utvalg av feltene i avtalemeldingen fra Team Tiltak (`AvtaleMelding` i tiltaksgjennomforing-api).
  * [tiltakstype] er tiltakstypen slik Team Tiltak oppgir den, f.eks. `MIDLERTIDIG_LONNSTILSKUDD`.
- * [deltakerFnr] er personopplysning, og skal aldri logges.
+ * [deltakerFnr] er personopplysning og maskeres i [toString] for å hindre lekkasje i vanlige logger.
  * Alle meldinger på topicen leses, også for brukere vi ikke kjenner.
  * Ukjente enum-verdier leses derfor som `UKJENT`, og [deltakerFnr] og [tiltakstype] kan mangle, slik at en endring i kontrakten ikke stopper consumeren.
  */
@@ -29,7 +30,7 @@ data class TeamTiltakHendelseDTO(
     val feilregistrert: Boolean,
     val deltakerFnr: String?,
     val tiltakstype: String?,
-) {
+) : Loggmaskert {
     /**
      * Om tiltaket fratar retten til tiltakspenger (lønnstilskudd).
      * Speiler tiltakstypene fra Team Tiltak som fratar rett i libs (`teamTiltakkoderSomFratarRett`), som ikke er tilgjengelig herfra.

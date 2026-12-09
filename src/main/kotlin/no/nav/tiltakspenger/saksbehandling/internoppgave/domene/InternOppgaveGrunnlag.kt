@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.internoppgave.domene
 
+import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseId
 
@@ -7,11 +8,13 @@ sealed interface InternOppgaveGrunnlag {
     val type: InternOppgavetype
     val nøkkel: String
 
+    /** Maskerer [beskrivelse] i [toString] fordi beskrivelsen kan inneholde personopplysninger. */
     data class EndretTiltaksdeltakelse(
         val tiltaksdeltakerId: TiltaksdeltakerId,
         val hendelseId: TiltaksdeltakerHendelseId,
         val beskrivelse: String,
-    ) : InternOppgaveGrunnlag {
+    ) : InternOppgaveGrunnlag,
+        Loggmaskert {
         override val type: InternOppgavetype = InternOppgavetype.ENDRET_TILTAKSDELTAKELSE
         override val nøkkel: String = tiltaksdeltakerId.toString()
 

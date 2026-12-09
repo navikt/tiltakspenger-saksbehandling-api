@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test
 class BenkSorteringDbTest {
 
     @Test
-    fun `søknadskolonner`() {
+    fun søknadskolonner() {
         BenkSøknaderKolonne.entries.associateWith { it.toDbString() } shouldBe mapOf(
             BenkSøknaderKolonne.FNR to "fnr",
             BenkSøknaderKolonne.SØKNADSTYPE to "søknadstype",
@@ -32,7 +32,7 @@ class BenkSorteringDbTest {
     }
 
     @Test
-    fun `revurderingskolonner`() {
+    fun revurderingskolonner() {
         BenkRevurderingerKolonne.entries.associateWith { it.toDbString() } shouldBe mapOf(
             BenkRevurderingerKolonne.FNR to "fnr",
             BenkRevurderingerKolonne.RESULTAT to "resultat",
@@ -47,7 +47,7 @@ class BenkSorteringDbTest {
     }
 
     @Test
-    fun `meldekortkolonner`() {
+    fun meldekortkolonner() {
         BenkMeldekortKolonne.entries.associateWith { it.toDbString() } shouldBe mapOf(
             BenkMeldekortKolonne.FNR to "fnr",
             BenkMeldekortKolonne.TYPE to "type",
@@ -62,7 +62,7 @@ class BenkSorteringDbTest {
     }
 
     @Test
-    fun `klagekolonner`() {
+    fun klagekolonner() {
         BenkKlageKolonne.entries.associateWith { it.toDbString() } shouldBe mapOf(
             BenkKlageKolonne.FNR to "fnr",
             BenkKlageKolonne.RESULTAT to "resultat",
@@ -75,7 +75,7 @@ class BenkSorteringDbTest {
     }
 
     @Test
-    fun `tilbakekrevingskolonner`() {
+    fun tilbakekrevingskolonner() {
         BenkTilbakekrevingKolonne.entries.associateWith { it.toDbString() } shouldBe mapOf(
             BenkTilbakekrevingKolonne.FNR to "fnr",
             BenkTilbakekrevingKolonne.BELØP to "beløp",
@@ -91,7 +91,7 @@ class BenkSorteringDbTest {
     }
 
     @Test
-    fun `sorteringsretning`() {
+    fun sorteringsretning() {
         BenkSorteringRetning.entries.associateWith { it.toDbString() } shouldBe mapOf(
             BenkSorteringRetning.ASC to "ASC",
             BenkSorteringRetning.DESC to "DESC",

@@ -12,6 +12,7 @@ import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
+import no.nav.tiltakspenger.libs.logging.maskert
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Prioritering
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
 import no.nav.tiltakspenger.saksbehandling.beregning.Utbetalingskontroll
@@ -124,7 +125,7 @@ suspend fun Sak.opprettAutomatiskMeldekortbehandling(
         hentNavkontor(fnr)
     }.getOrElse {
         with("Kunne ikke hente navkontor for sak $id") {
-            logger.error(it) { this }
+            logger.error(it.maskert()) { this }
             Sikkerlogg.error(it) { "$this - fnr ${fnr.verdi}" }
         }
         return MeldekortBehandletAutomatiskStatus.HENTE_NAVKONTOR_FEILET.left()

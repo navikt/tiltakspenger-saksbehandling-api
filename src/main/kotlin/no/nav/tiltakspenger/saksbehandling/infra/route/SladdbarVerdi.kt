@@ -1,5 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.infra.route
 
+import no.nav.tiltakspenger.libs.common.Loggmaskert
+
 /**
  * Innpakning av en verdi i en utgående DTO som kan sladdes.
  * Sladdede felter får `{"verdi": null, "erSladdet": true}` i stedet for en erstatningstekst, slik at typen til verdien er den samme uansett om den er sladdet eller ikke.
@@ -21,7 +23,9 @@ sealed interface SladdbarVerdi<out T> {
  * Verdien er typisk en personopplysning, så [toString] maskerer den for å holde den unna logger og feilmeldinger.
  * Serialiseringen til json går via feltene og påvirkes ikke.
  */
-data class IkkeSladdetVerdi<out T>(override val verdi: T) : SladdbarVerdi<T> {
+data class IkkeSladdetVerdi<out T>(override val verdi: T) :
+    SladdbarVerdi<T>,
+    Loggmaskert {
     override val erSladdet: Boolean = false
 
     override fun toString(): String = "IkkeSladdetVerdi(verdi=*****)"

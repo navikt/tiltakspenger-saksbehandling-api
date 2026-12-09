@@ -515,7 +515,7 @@ class UtbetalingsoversiktHttpKlientTest {
 
     @Test
     fun `nettverksfeil gir Tjenestefeil`() {
-        val transport = FakeHttpTransport().apply { leggIKøKast(IOException("forbindelsen ble brutt")) }
+        val transport = FakeHttpTransport().apply { leggIKøException(IOException("forbindelsen ble brutt")) }
 
         runTest {
             hent(transport).leftOrNull().shouldNotBeNull()

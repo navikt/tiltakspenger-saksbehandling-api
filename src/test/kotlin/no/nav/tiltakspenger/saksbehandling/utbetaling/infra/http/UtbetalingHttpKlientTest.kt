@@ -120,7 +120,7 @@ class UtbetalingHttpKlientTest {
 
     @Test
     fun `iverksett - timeout gir KunneIkkeUtbetale uten responsstatus`() {
-        val transport = FakeHttpTransport().apply { leggIKøKast(java.net.http.HttpTimeoutException("simulert timeout")) }
+        val transport = FakeHttpTransport().apply { leggIKøException(java.net.http.HttpTimeoutException("simulert timeout")) }
 
         runTest {
             val kunneIkkeUtbetale =
@@ -289,7 +289,7 @@ class UtbetalingHttpKlientTest {
 
     @Test
     fun `simuler - timeout gir Timeout`() {
-        val transport = FakeHttpTransport().apply { leggIKøKast(java.net.http.HttpTimeoutException("simulert timeout")) }
+        val transport = FakeHttpTransport().apply { leggIKøException(java.net.http.HttpTimeoutException("simulert timeout")) }
 
         runTest {
             simuler(transport).leftOrNull()

@@ -102,7 +102,7 @@ class KabalHttpClientTest {
     fun `returnerer feil ved transportfeil`() {
         runTest {
             val fakeTransport = FakeHttpTransport().apply {
-                leggIKøKast(IllegalStateException("boom"))
+                leggIKøException(IllegalStateException("boom"))
             }
             val kabalclient = KabalHttpClient(
                 baseUrl = "http://example.com",

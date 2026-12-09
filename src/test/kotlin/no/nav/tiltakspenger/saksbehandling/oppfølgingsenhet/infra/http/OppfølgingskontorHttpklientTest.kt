@@ -141,7 +141,7 @@ class OppfølgingskontorHttpklientTest {
 
     @Test
     fun `nettverksfeil gir Left KallFeilet`() {
-        val transport = FakeHttpTransport().apply { leggIKøKast(java.io.IOException("simulert nettverksfeil")) }
+        val transport = FakeHttpTransport().apply { leggIKøException(java.io.IOException("simulert nettverksfeil")) }
 
         runTest {
             val feil = client(transport).hentKontorTilhørighet(fnr).leftOrNull()

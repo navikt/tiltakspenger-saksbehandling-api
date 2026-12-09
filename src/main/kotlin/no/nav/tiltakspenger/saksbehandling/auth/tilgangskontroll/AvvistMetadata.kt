@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll
 
+import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 
 /**
@@ -7,6 +8,7 @@ import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
  *
  * Skal kun brukes til logging (sikkerlogg) og eventuell lagring for notoritet/debugging.
  * Ingen domenelogikk skal baseres på disse feltene – bruk [Tilgangsvurdering.Avvist.årsak] og [Tilgangsvurdering.Avvist.begrunnelse] til det.
+ * Maskerer [brukerIdent] i [toString] fordi feltet inneholder fødselsnummer.
  */
 data class AvvistMetadata(
     /**
@@ -30,7 +32,7 @@ data class AvvistMetadata(
      * PII – kun for sikkerlogg/notoritet, aldri i vanlig logg.
      */
     val brukerIdent: Fnr,
-) {
+) : Loggmaskert {
     /** Maskerer [brukerIdent] (PII) slik at den ikke havner tilfeldigvis i logger. */
     override fun toString(): String = "AvvistMetadata(type=$type, avvisningskode=$avvisningskode, navIdent=$navIdent, brukerIdent=*****)"
 }

@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.domene
 
+import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.saksbehandling.felles.Forsøkshistorikk
@@ -37,6 +38,7 @@ sealed interface Utbetalingskvittering {
     ) : Utbetalingskvittering
 }
 
+/** Utelater rå Kafka-[key] og -[value] i [toString] fordi meldingen kan inneholde personopplysninger og rå utbetalingsdata. */
 data class RåUtbetalingskvittering(
     val id: UtbetalingskvitteringId,
     val key: String?,
@@ -47,7 +49,7 @@ data class RåUtbetalingskvittering(
     val sakId: SakId?,
     val utbetalingId: UtbetalingId?,
     val forsøkshistorikk: Forsøkshistorikk?,
-) {
+) : Loggmaskert {
     val utbetalingskobling: Utbetalingskobling?
         get() = if (utbetalingId != null && sakId != null) Utbetalingskobling(utbetalingId, sakId) else null
 

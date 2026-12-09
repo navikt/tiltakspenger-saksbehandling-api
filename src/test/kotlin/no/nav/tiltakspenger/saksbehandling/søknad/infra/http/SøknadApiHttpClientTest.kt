@@ -130,7 +130,7 @@ class SøknadApiHttpClientTest {
 
     @Test
     fun `nettverksfeil er en teknisk feil`() {
-        val transport = FakeHttpTransport().apply { leggIKøKast(java.io.IOException("simulert nettverksfeil")) }
+        val transport = FakeHttpTransport().apply { leggIKøException(java.io.IOException("simulert nettverksfeil")) }
 
         runTest {
             client(transport).sendSøknadsutfall(søknadsutfall).leftOrNull()

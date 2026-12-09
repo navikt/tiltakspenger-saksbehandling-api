@@ -242,6 +242,6 @@ fun (() -> OppdaterUtbetalingsoversiktJobb).taskGruppe(): TaskGruppe {
         tasks = nonEmptyListOf({ _ -> this().oppdaterUtbetalingsoversikter() }),
         kjøremodus = Kjøremodus.PARALLELT,
         kjørKontinuerligTilTom = true,
-        pauseMellomDrenering = 500.milliseconds,
+        pauseMellomRunder = 500.milliseconds,
     )
 }

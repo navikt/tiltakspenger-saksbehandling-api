@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka
 
+import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.Ulid
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
@@ -19,6 +20,7 @@ import java.time.LocalDateTime
  * Utbetalingen vi produserer på `tpts.utbetaling-v1` til Hel Ved (versjon 3).
  * Speiler `TpUtbetaling` i `navikt/helved-utbetaling` (`models/main/models/TpDto.kt`).
  * Meldingen inneholder alle meldeperiodene i saken som skal utbetales: en meldeperiode som mangler, blir opphørt hos Hel Ved.
+ * Maskerer [personident] i [toString] fordi feltet inneholder fødselsnummer.
  */
 data class HelvedUtbetalingDTO(
     val sakId: String,
@@ -29,7 +31,7 @@ data class HelvedUtbetalingDTO(
     val perioder: List<HelvedPeriodeDTO>,
     val saksbehandler: String?,
     val beslutter: String?,
-) {
+) : Loggmaskert {
     override fun toString(): String = "HelvedUtbetalingDTO(sakId=$sakId, behandlingId=$behandlingId, personident=*****)"
 }
 

@@ -14,6 +14,7 @@ import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
+import no.nav.tiltakspenger.libs.logging.maskert
 import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
@@ -115,7 +116,7 @@ class OpprettMeldekortbehandlingService(
             )
         }.getOrElse {
             with("Kunne ikke hente navkontor for sak $sakId") {
-                logger.error(it) { this }
+                logger.error(it.maskert()) { this }
                 Sikkerlogg.error(it) { "$this - fnr ${sak.fnr.verdi}" }
             }
             return KanIkkeOppretteMeldekortbehandling.HenteNavKontorFeilet.left()

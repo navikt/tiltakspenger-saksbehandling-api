@@ -179,7 +179,7 @@ class DokarkivHttpClientTest {
     @Test
     fun `nettverksfeil gir KallFeilet med NetworkError`() = runTest {
         val transport = FakeHttpTransport().apply {
-            leggIKøKastForAlleForsøk(java.io.IOException("simulert nettverksfeil"), maksForsøk = 4)
+            leggIKøExceptionForAlleForsøk(java.io.IOException("simulert nettverksfeil"), maksForsøk = 4)
         }
 
         val feil = nyKlient(transport)

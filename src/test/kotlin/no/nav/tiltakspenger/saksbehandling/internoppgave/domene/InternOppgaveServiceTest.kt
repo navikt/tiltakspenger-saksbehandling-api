@@ -13,7 +13,6 @@ import no.nav.tiltakspenger.saksbehandling.internoppgave.infra.repo.testbegrunne
 import no.nav.tiltakspenger.saksbehandling.internoppgave.infra.repo.testsaksbehandler
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseId
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
@@ -21,21 +20,22 @@ import java.time.ZoneOffset
 
 class InternOppgaveServiceTest {
     private val clock = Clock.fixed(Instant.parse("2026-09-22T10:00:00Z"), ZoneOffset.UTC)
-    private lateinit var repo: InternOppgaveFakeRepo
-    private lateinit var service: InternOppgaveService
-    private lateinit var sakId: SakId
-    private lateinit var deltakerId: TiltaksdeltakerId
 
-    @BeforeEach
-    fun setUp() {
-        repo = InternOppgaveFakeRepo()
-        service = InternOppgaveService(repo, clock)
-        sakId = SakId.random()
-        deltakerId = TiltaksdeltakerId.random()
+    private inner class Oppsett {
+        val repo = InternOppgaveFakeRepo()
+        val service = InternOppgaveService(repo, clock)
+        val sakId = SakId.random()
+        val deltakerId = TiltaksdeltakerId.random()
+
+        fun grunnlag(beskrivelse: String = "Endret deltakelse") = InternOppgaveGrunnlag.EndretTiltaksdeltakelse(
+            tiltaksdeltakerId = deltakerId,
+            hendelseId = TiltaksdeltakerHendelseId.random(),
+            beskrivelse = beskrivelse,
+        )
     }
 
     @Test
-    fun `systemet oppdaterer samme åpne oppgave og bevarer eier`() {
+    fun `systemet oppdaterer samme åpne oppgave og bevarer eier`() = with(Oppsett()) {
         val oppgave = service.opprettEllerOppdater(sakId, grunnlag()).getOrFail()
         val tildelt = service.ta(oppgave.id, oppgave.versjon, testsaksbehandler).getOrFail()
         val nyttGrunnlag = grunnlag("Ny sluttdato")
@@ -55,7 +55,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `eier kan gi fra seg oppgaven og ny eier kan forkaste den`() {
+    fun `eier kan gi fra seg oppgaven og ny eier kan forkaste den`() = with(Oppsett()) {
         val ny = service.opprettEllerOppdater(sakId, grunnlag()).getOrFail()
         val tildelt = service.ta(ny.id, ny.versjon, testsaksbehandler).getOrFail()
         service.ta(ny.id, tildelt.versjon, annenTestsaksbehandler) shouldBe InternOppgaveFeil.AlleredeTildelt.left()
@@ -77,7 +77,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `saksbehandler kan overta oppgaven fra en annen med gjeldende versjon`() {
+    fun `saksbehandler kan overta oppgaven fra en annen med gjeldende versjon`() = with(Oppsett()) {
         val ny = service.opprettEllerOppdater(sakId, grunnlag()).getOrFail()
         service.overta(ny.id, ny.versjon, annenTestsaksbehandler) shouldBe InternOppgaveFeil.IkkeTildelt.left()
         val tildelt = service.ta(ny.id, ny.versjon, testsaksbehandler).getOrFail()
@@ -96,7 +96,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `oppgaver avgrenses både på sak og deltaker`() {
+    fun `oppgaver avgrenses både på sak og deltaker`() = with(Oppsett()) {
         val første = service.opprettEllerOppdater(sakId, grunnlag()).getOrFail()
         val annenSak = service.opprettEllerOppdater(SakId.random(), grunnlag()).getOrFail()
         val annenDeltaker = service.opprettEllerOppdater(
@@ -108,7 +108,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `ukjent oppgave gir eksplisitt feil`() {
+    fun `ukjent oppgave gir eksplisitt feil`() = with(Oppsett()) {
         val id = InternOppgaveId.random()
         service.ta(id, 0, testsaksbehandler) shouldBe InternOppgaveFeil.FantIkkeOppgave.left()
         service.leggTilbake(id, 0, testsaksbehandler) shouldBe InternOppgaveFeil.FantIkkeOppgave.left()
@@ -118,7 +118,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `dialogen lagres uten versjonsbump og overlever senere endringer`() {
+    fun `dialogen lagres uten versjonsbump og overlever senere endringer`() = with(Oppsett()) {
         val ny = service.opprettEllerOppdater(sakId, grunnlag()).getOrFail()
         val tildelt = service.ta(ny.id, ny.versjon, testsaksbehandler).getOrFail()
         val medInnlegg = service.leggTilDialoginnlegg(ny.id, annenTestsaksbehandler, NonBlankString.create("Sjekk sluttdato")).getOrFail()
@@ -135,7 +135,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `dialoginnlegg avvises når oppgaven løses mellom lesing og lagring`() {
+    fun `dialoginnlegg avvises når oppgaven løses mellom lesing og lagring`() = with(Oppsett()) {
         val ny = service.opprettEllerOppdater(sakId, grunnlag()).getOrFail()
         val tildelt = service.ta(ny.id, ny.versjon, testsaksbehandler).getOrFail()
         val konkurrerendeRepo = object : InternOppgaveRepo by repo {
@@ -150,7 +150,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `samtidig opprettelse gir konflikt og ikke falsk suksess`() {
+    fun `samtidig opprettelse gir konflikt og ikke falsk suksess`() = with(Oppsett()) {
         val konkurrerendeRepo = object : InternOppgaveRepo by repo {
             override fun opprett(oppgave: InternOppgave, sessionContext: SessionContext?): Boolean {
                 service.opprettEllerOppdater(sakId, grunnlag("Konkurrerende endring")).getOrFail()
@@ -164,7 +164,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `endring mellom lesing og lagring overskriver ikke konkurrenten`() {
+    fun `endring mellom lesing og lagring overskriver ikke konkurrenten`() = with(Oppsett()) {
         val ny = service.opprettEllerOppdater(sakId, grunnlag()).getOrFail()
         val konkurrerendeRepo = object : InternOppgaveRepo by repo {
             override fun oppdater(oppgave: InternOppgave, forventetVersjon: Long, sessionContext: SessionContext?): Boolean {
@@ -178,7 +178,7 @@ class InternOppgaveServiceTest {
     }
 
     @Test
-    fun `samtidig systemoppdatering overskriver ikke nytt grunnlag`() {
+    fun `samtidig systemoppdatering overskriver ikke nytt grunnlag`() = with(Oppsett()) {
         val ny = service.opprettEllerOppdater(sakId, grunnlag()).getOrFail()
         val sisteGrunnlag = grunnlag("Nyeste kjente endring")
         val konkurrerendeRepo = object : InternOppgaveRepo by repo {
@@ -191,10 +191,4 @@ class InternOppgaveServiceTest {
             InternOppgaveFeil.OppgavenErEndret.left()
         repo.hent(ny.id)!!.grunnlag shouldBe sisteGrunnlag
     }
-
-    private fun grunnlag(beskrivelse: String = "Endret deltakelse") = InternOppgaveGrunnlag.EndretTiltaksdeltakelse(
-        tiltaksdeltakerId = deltakerId,
-        hendelseId = TiltaksdeltakerHendelseId.random(),
-        beskrivelse = beskrivelse,
-    )
 }

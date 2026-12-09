@@ -1,12 +1,16 @@
 package no.nav.tiltakspenger.saksbehandling.internoppgave.domene
 
+import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.NonBlankString
 
 /** Saksbehandlerens begrunnelse for valgt løsning, enten en forhåndsdefinert årsak eller fritekst. */
 sealed interface Løsningsbegrunnelse {
     data class Forhåndsdefinert(val årsak: Årsak) : Løsningsbegrunnelse
 
-    data class Fritekst(val tekst: NonBlankString) : Løsningsbegrunnelse {
+    /** Maskerer [tekst] i [toString] fordi fritekst fra saksbehandler kan inneholde personopplysninger. */
+    data class Fritekst(val tekst: NonBlankString) :
+        Løsningsbegrunnelse,
+        Loggmaskert {
         override fun toString(): String = "Fritekst(*****)"
     }
 

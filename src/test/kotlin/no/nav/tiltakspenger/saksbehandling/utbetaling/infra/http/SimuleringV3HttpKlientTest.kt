@@ -330,7 +330,7 @@ class SimuleringV3HttpKlientTest {
             .feil.shouldBeInstanceOf<HttpKlientError.UventetStatus>().statusCode shouldBe 408
 
         val transportTimeout = FakeHttpTransport().apply {
-            leggIKøKast(java.net.http.HttpTimeoutException("simulert timeout"))
+            leggIKøException(java.net.http.HttpTimeoutException("simulert timeout"))
         }
         simuler(transportTimeout).leftOrNull()
             .shouldBeInstanceOf<KunneIkkeSimulere.Timeout>()

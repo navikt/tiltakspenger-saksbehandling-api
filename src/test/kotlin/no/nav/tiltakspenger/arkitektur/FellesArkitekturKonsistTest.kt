@@ -3,16 +3,24 @@ package no.nav.tiltakspenger.arkitektur
 import com.lemonappdev.konsist.api.Konsist
 import no.nav.tiltakspenger.libs.konsist.EnSetningPerLinje
 import no.nav.tiltakspenger.libs.konsist.IngenAndreHttpKlienter
+import no.nav.tiltakspenger.libs.konsist.IngenBackticksUtenMellomrom
 import no.nav.tiltakspenger.libs.konsist.IngenClockDefault
+import no.nav.tiltakspenger.libs.konsist.IngenClockSystem
 import no.nav.tiltakspenger.libs.konsist.IngenHardkodedeFnr
 import no.nav.tiltakspenger.libs.konsist.IngenImportKunForKDoc
 import no.nav.tiltakspenger.libs.konsist.IngenInternalModifier
 import no.nav.tiltakspenger.libs.konsist.IngenJUnit4
+import no.nav.tiltakspenger.libs.konsist.IngenJUnitLivssyklus
 import no.nav.tiltakspenger.libs.konsist.IngenJackson2
 import no.nav.tiltakspenger.libs.konsist.IngenJupiterAsserts
 import no.nav.tiltakspenger.libs.konsist.IngenLocalDateTimeNow
 import no.nav.tiltakspenger.libs.konsist.IngenLokaleJacksonMappere
 import no.nav.tiltakspenger.libs.konsist.IngenNowUtenClock
+import no.nav.tiltakspenger.libs.konsist.IsolertDatabasetestKonvensjon
+import no.nav.tiltakspenger.libs.konsist.JsonbSkriving
+import no.nav.tiltakspenger.libs.konsist.LoggmaskertDeklarererToString
+import no.nav.tiltakspenger.libs.konsist.RouteBuilderKontrakt
+import no.nav.tiltakspenger.libs.konsist.Testparallellitet
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
 
@@ -116,6 +124,67 @@ class FellesArkitekturKonsistTest {
     @Test
     fun `ingen ellevesifrede tall er hardkodet`() {
         IngenHardkodedeFnr.assert(repoRot())
+    }
+
+    @Test
+    fun `loggmaskerte data classes deklarerer sin egen toString`() {
+        LoggmaskertDeklarererToString.assert(Konsist.scopeFromProduction())
+    }
+
+    @Test
+    fun `systemklokka hentes kun i komposisjonsrota`() {
+        IngenClockSystem.assert(
+            Konsist.scopeFromProject(),
+            unntatteFilstier = setOf("App.kt", "LokalMain.kt"),
+        )
+    }
+
+    @Test
+    fun `ingen JUnit-livssyklus i tester`() {
+        IngenJUnitLivssyklus.assert(Konsist.scopeFromTest())
+    }
+
+    @Test
+    fun `jsonb-parametre skrives som bar cast`() {
+        JsonbSkriving.assertBarCast(Konsist.scopeFromProduction())
+    }
+
+    @Test
+    fun `ingen bruk av PGobject`() {
+        JsonbSkriving.assertIngenPGobject(Konsist.scopeFromProduction())
+    }
+
+    @Test
+    fun `skanningen finner jsonb-parametre i databaselaget`() {
+        JsonbSkriving.assertFinnerJsonbParametre(Konsist.scopeFromProduction(), minstAntallFiler = 10)
+    }
+
+    @Test
+    fun `ingen backticks uten mellomrom`() {
+        IngenBackticksUtenMellomrom.assert(Konsist.scopeFromProject())
+    }
+
+    @Test
+    fun `testparallellitet er slått på og i sync`() {
+        Testparallellitet.assert(
+            repoRot(),
+            ekstraInnstillinger = mapOf("junit.jupiter.testinstance.lifecycle.default" to "per_class"),
+        )
+    }
+
+    @Test
+    fun `isolert databasetest har annotasjon`() {
+        IsolertDatabasetestKonvensjon.assertRunIsolatedHarAnnotasjon(Konsist.scopeFromTest())
+    }
+
+    @Test
+    fun `route-buildere bruker ForventetRespons`() {
+        RouteBuilderKontrakt.assertForventetParametre(Konsist.scopeFromTest())
+    }
+
+    @Test
+    fun `route-buildere har ingen ReturnerRespons-funksjoner`() {
+        RouteBuilderKontrakt.assertIngenReturnerResponsFunksjoner(Konsist.scopeFromTest())
     }
 
     /** Testene ligger i rotmodulen, så arbeidskatalogen er repo-rota. */

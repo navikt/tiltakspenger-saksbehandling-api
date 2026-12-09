@@ -5,6 +5,7 @@ import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientMetadata
 import no.nav.tiltakspenger.libs.httpklient.loggFeil
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
+import no.nav.tiltakspenger.libs.logging.maskert
 
 /**
  * Mulige feil ved journalføring av brev mot dokarkiv.
@@ -54,7 +55,7 @@ fun KunneIkkeJournalføre.beskrivelse(): String = when (this) {
 fun KunneIkkeJournalføre.loggFeil(logger: KLogger, operasjon: String, kontekst: String) {
     when (this) {
         is KunneIkkeJournalføre.KunneIkkeByggeRequest -> {
-            logger.error(throwable) { "Feil ved $operasjon: kunne ikke bygge dokarkiv-requesten. $kontekst" }
+            logger.error(throwable.maskert()) { "Feil ved $operasjon: kunne ikke bygge dokarkiv-requesten. $kontekst" }
             Sikkerlogg.error(throwable) { "Feil ved $operasjon: kunne ikke bygge dokarkiv-requesten. $kontekst" }
         }
 
