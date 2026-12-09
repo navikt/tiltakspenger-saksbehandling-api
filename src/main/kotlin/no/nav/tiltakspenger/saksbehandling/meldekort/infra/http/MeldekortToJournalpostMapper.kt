@@ -51,8 +51,8 @@ private fun Meldekortvedtak.lagMeldekortTittel(): String {
     val prefix = when {
         erAutomatiskBehandlet && harKorrigering -> "Automatisk korrigert utbetalingsvedtak"
         erAutomatiskBehandlet -> "Automatisk utbetalingsvedtak"
-        harKorrigering -> "Korrigert utbetalingsvedtak"
-        else -> "Utbetalingsvedtak"
+        harKorrigering -> "Manuelt Korrigert utbetalingsvedtak"
+        else -> "Manuelt Utbetalingsvedtak"
     }
     val formatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     return "$prefix for uke ${periode.fraOgMed.get(WeekFields.ISO.weekOfWeekBasedYear())}" +

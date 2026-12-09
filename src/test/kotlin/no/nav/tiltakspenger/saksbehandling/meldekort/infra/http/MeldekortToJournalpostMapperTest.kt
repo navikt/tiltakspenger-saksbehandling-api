@@ -76,6 +76,6 @@ class MeldekortToJournalpostMapperTest {
 
         val request = objectMapper.readTree(vedtak.toJournalpostRequest(pdfOgJson))
 
-        request.get("tittel").asText() shouldStartWith "Utbetalingsvedtak for uke"
+        request.get("tittel").asText() shouldStartWith "Manuelt Utbetalingsvedtak for uke"
     }
 }
