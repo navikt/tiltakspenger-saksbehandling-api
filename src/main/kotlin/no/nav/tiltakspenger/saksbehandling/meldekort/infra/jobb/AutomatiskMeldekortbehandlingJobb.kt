@@ -89,7 +89,7 @@ class AutomatiskMeldekortbehandlingJobb(
         val pauseVedStengt = åpningsstatus == Åpningsstatus.MULIG_ÅPENT
 
         val meldekortListe = Either.catch {
-            brukersMeldekortRepo.hentMeldekortSomSkalBehandlesAutomatisk()
+            brukersMeldekortRepo.hentMeldekortSomSkalBehandlesAutomatisk(limit = ANTALL_PER_BATCH)
         }.getOrElse {
             logger.error(it) { "Feil ved henting av meldekort til automatisk behandling - ${it.message}" }
             return
@@ -433,6 +433,8 @@ class AutomatiskMeldekortbehandlingJobb(
 
         /** Hvor lenge vi prøver på nytt etter at meldekortet ble mottatt, der bare tid på virkedager telles med. */
         val MAKS_DELAY_FOR_AUTOMATISK_BEHANDLING = 2.days.toJavaDuration()
+
+        private const val ANTALL_PER_BATCH = 10
 
         /** Pausen etter første, andre osv. stengt-svar på rad; etter det siste varer hver pause like lenge som den siste. */
         private val PAUSER_NÅR_ØKONOMISYSTEMET_ER_STENGT: List<Duration> = listOf(
