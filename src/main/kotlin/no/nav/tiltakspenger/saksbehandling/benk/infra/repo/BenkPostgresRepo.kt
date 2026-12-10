@@ -25,6 +25,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlagebehandlingResult
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlagebehandlingStatus
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekort
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortFiltrering
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortInnsendingstype
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortKolonne
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortType
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkOversikt
@@ -254,6 +255,8 @@ class BenkPostgresRepo(
         params = command.tilParams() + arrayOf(
             "status" to command.filtrering.status.tilParam(),
             "typer" to command.filtrering.kategori?.let { kategori -> kategori.typer.map { it.name }.toTypedArray() },
+            "med_forste_innsending" to (command.filtrering.innsendingstype == BenkMeldekortInnsendingstype.FØRSTE_INNSENDING),
+            "med_korrigering" to (command.filtrering.innsendingstype == BenkMeldekortInnsendingstype.KORRIGERING),
         ),
         sortering = "$PRIORITERTE_FØRST, ${command.sortering.tilOrderBy { it.toDbString() }}",
         limit = limit,
@@ -797,10 +800,13 @@ class BenkPostgresRepo(
         /**
          * Kategorien avgjøres av radens type, så hver rad hører til nøyaktig én kategori.
          * Typene i kategorien sendes inn som parameter, slik at koblingen mellom type og kategori bare står i domenet.
+         * Innsendingstypen filtrerer på om raden har minst én meldeperiode av typen, så en rad med begge typene hører til begge.
          */
         const val MELDEKORT_FILTER = """
             (:status::text is null or status = :status::text)
             and (:typer::text[] is null or type = any(:typer::text[]))
+            and (not :med_forste_innsending or antall_første_innsendinger > 0)
+            and (not :med_korrigering or antall_korrigeringer > 0)
             and $SAKSBEHANDLER_FILTER
             and $PÅ_VENT_FILTER
             and $PERSON_FILTER

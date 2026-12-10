@@ -36,6 +36,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlagebehandlingResult
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlagebehandlingStatus
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekort
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortFiltrering
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortInnsendingstype
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortKategori
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortKolonne
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortType
@@ -172,11 +173,12 @@ class BenkAggregatTest {
     private fun meldekortCommand(
         status: BenkBehandlingsstatus? = null,
         kategori: BenkMeldekortKategori? = null,
+        innsendingstype: BenkMeldekortInnsendingstype? = null,
         saksbehandler: String? = null,
         skjulPåVent: Boolean = false,
         skjulVenterPåAnnenSaksbehandler: Boolean = false,
     ) = command(
-        BenkMeldekortFiltrering(status, kategori, saksbehandler, skjulPåVent, skjulVenterPåAnnenSaksbehandler),
+        BenkMeldekortFiltrering(status, kategori, innsendingstype, saksbehandler, skjulPåVent, skjulVenterPåAnnenSaksbehandler),
         BenkMeldekortKolonne.PERIODE,
     )
 
@@ -945,7 +947,7 @@ class BenkAggregatTest {
 
             fun sorterteRader(retning: BenkSorteringRetning) =
                 repo.hentMeldekort(
-                    command(BenkMeldekortFiltrering(null, null, null), BenkMeldekortKolonne.FNR, retning),
+                    command(BenkMeldekortFiltrering(null, null, null, null), BenkMeldekortKolonne.FNR, retning),
                 ).behandlinger
 
             sorterteRader(BenkSorteringRetning.ASC).map { it.felles.fnr } shouldBe listOf(fnrPrioritert, fnrEn, fnrTre)
@@ -1014,6 +1016,9 @@ class BenkAggregatTest {
             repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER)).totalAntall shouldBe 1
             repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 0
             repo.hentMeldekort(meldekortCommand(saksbehandler = BenkFiltrering.IKKE_TILDELT)).totalAntall shouldBe 1
+            // Raden har begge innsendingstypene, og hører derfor til begge i filteret.
+            repo.hentMeldekort(meldekortCommand(innsendingstype = BenkMeldekortInnsendingstype.FØRSTE_INNSENDING)).totalAntall shouldBe 1
+            repo.hentMeldekort(meldekortCommand(innsendingstype = BenkMeldekortInnsendingstype.KORRIGERING)).totalAntall shouldBe 1
 
             // Når kjeden med korrigeringen er under behandling, står det innsendte meldekortet igjen alene på raden.
             // Behandlingen og meldekortet er i samme kategori.
@@ -1030,6 +1035,12 @@ class BenkAggregatTest {
                 it.felles.startet shouldBe innsendt.mottatt
                 it.meldeperioder shouldBe listOf(sak.meldeperiodeKjeder[1].periode)
             }
+
+            // Når typene er fordelt på hver sin rad, gir filteret bare raden med typen.
+            repo.hentMeldekort(meldekortCommand(innsendingstype = BenkMeldekortInnsendingstype.FØRSTE_INNSENDING))
+                .behandlinger.map { it.typeOgAntall() } shouldBe listOf(Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 0))
+            repo.hentMeldekort(meldekortCommand(innsendingstype = BenkMeldekortInnsendingstype.KORRIGERING))
+                .behandlinger.map { it.typeOgAntall() } shouldBe listOf(Triple(BenkMeldekortType.MELDEKORTBEHANDLING, 0, 1))
         }
     }
 
@@ -1069,7 +1080,7 @@ class BenkAggregatTest {
             behandling.prioritering?.begrunnelse?.verdi shouldBe forventetPrioritering.begrunnelse
             // Synkende periode ville lagt den andre kjeden øverst, men prioriteringen går foran.
             repo.hentMeldekort(
-                command(BenkMeldekortFiltrering(null, null, null), BenkMeldekortKolonne.PERIODE, BenkSorteringRetning.DESC),
+                command(BenkMeldekortFiltrering(null, null, null, null), BenkMeldekortKolonne.PERIODE, BenkSorteringRetning.DESC),
             ).behandlinger.map { it.type to it.prioritering } shouldBe listOf(
                 BenkMeldekortType.MELDEKORTBEHANDLING to forventetPrioritering,
                 BenkMeldekortType.UBEHANDLET_MELDEKORT to null,

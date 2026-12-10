@@ -4,6 +4,7 @@ import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.PrioriteringDTO
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekort
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortInnsendingstype
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortKategori
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortType
 import no.nav.tiltakspenger.saksbehandling.benk.domene.finnGyldigeKommandoer
@@ -20,6 +21,12 @@ import no.nav.tiltakspenger.saksbehandling.saksbehandler.tilDTO
 enum class BenkMeldekortKategoriDTO {
     MELDEKORT_OG_BEHANDLINGER,
     MELDEKORT_TIL_ETTERKONTROLL,
+}
+
+/** Filterverdien for om raden har meldeperioder som er første innsending eller korrigering. */
+enum class BenkMeldekortInnsendingstypeDTO {
+    FØRSTE_INNSENDING,
+    KORRIGERING,
 }
 
 data class BenkMeldekortDTO(
@@ -82,4 +89,9 @@ private fun BenkMeldekortType.toDTO(): BenkBehandlingstypeDTO = when (this) {
 fun BenkMeldekortKategoriDTO.tilDomene(): BenkMeldekortKategori = when (this) {
     BenkMeldekortKategoriDTO.MELDEKORT_OG_BEHANDLINGER -> BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER
     BenkMeldekortKategoriDTO.MELDEKORT_TIL_ETTERKONTROLL -> BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL
+}
+
+fun BenkMeldekortInnsendingstypeDTO.tilDomene(): BenkMeldekortInnsendingstype = when (this) {
+    BenkMeldekortInnsendingstypeDTO.FØRSTE_INNSENDING -> BenkMeldekortInnsendingstype.FØRSTE_INNSENDING
+    BenkMeldekortInnsendingstypeDTO.KORRIGERING -> BenkMeldekortInnsendingstype.KORRIGERING
 }

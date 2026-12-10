@@ -57,6 +57,7 @@ data class BenkRevurderingerFiltrering(
 data class BenkMeldekortFiltrering(
     val status: BenkBehandlingsstatus?,
     val kategori: BenkMeldekortKategori?,
+    val innsendingstype: BenkMeldekortInnsendingstype?,
     override val saksbehandler: String?,
     override val skjulPåVent: Boolean = false,
     override val skjulVenterPåAnnenSaksbehandler: Boolean = false,
@@ -155,6 +156,7 @@ data class HentMineKommando(
         BenkMeldekortFiltrering(
             status = null,
             kategori = null,
+            innsendingstype = null,
             saksbehandler = null,
             skjulPåVent = skjulPåVent,
             skjulVenterPåAnnenSaksbehandler = skjulVenterPåAnnenSaksbehandler,

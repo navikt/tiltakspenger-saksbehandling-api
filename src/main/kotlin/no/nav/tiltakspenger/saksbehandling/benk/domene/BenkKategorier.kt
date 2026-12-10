@@ -78,6 +78,15 @@ enum class BenkMeldekortKategori {
 }
 
 /**
+ * Om meldeperiodene på en rad i meldekortfanen er første innsending eller korrigering.
+ * En rad kan ha begge typene, og hører da til begge i filteret.
+ */
+enum class BenkMeldekortInnsendingstype {
+    FØRSTE_INNSENDING,
+    KORRIGERING,
+}
+
+/**
  * Tilbakekreving har en egen saksbehandlingsflyt, og derfor egne statuser.
  * Speiler tilbakekrevingens statuser uten de avsluttede behandlingene, og skiller «til» fra «under» på om noen har tatt behandlingen.
  */
