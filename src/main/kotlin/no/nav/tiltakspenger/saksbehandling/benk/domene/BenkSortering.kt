@@ -68,6 +68,7 @@ enum class BenkRevurderingerKolonne(override val verdi: String) : BenkSorteringK
 enum class BenkMeldekortKolonne(override val verdi: String) : BenkSorteringKolonne {
     FNR("fnr"),
     TYPE("type"),
+    INNSENDINGSTYPE("innsendingstype"),
     PERIODE("periode"),
     STATUS("status"),
     SIST_ENDRET("sist_endret"),
