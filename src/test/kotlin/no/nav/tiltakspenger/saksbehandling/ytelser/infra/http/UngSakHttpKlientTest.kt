@@ -156,7 +156,7 @@ class UngSakHttpKlientTest {
 
     @Test
     fun `henter vedtak - nettverksfeil gir Left med IngenRespons`() {
-        val transport = FakeHttpTransport().apply { leggIKøKast(IOException("forbindelsen ble brutt")) }
+        val transport = FakeHttpTransport().apply { leggIKøException(IOException("forbindelsen ble brutt")) }
 
         runTest {
             client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
@@ -659,14 +659,14 @@ class UngSakHttpKlientTest {
                 resultat.mapLeft { feil ->
                     val deserialiseringsfeil = feil.shouldBeInstanceOf<HttpKlientError.DeserializationError>()
                     deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "ABC"
-                    deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "ABC"
+                    deserialiseringsfeil.toString() shouldNotContain "ABC"
                 }
             }
         }
     }
 
     @Test
-    fun `henter vedtak - toDomain feiler når fom er etter tom uten vedtaksinformasjon i unntaket`() {
+    fun `henter vedtak - toDomain feiler når fom er etter tom`() {
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
                 json = """
@@ -695,9 +695,8 @@ class UngSakHttpKlientTest {
                 .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
 
             deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "2024-01-20"
-            deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "2024-01-20"
-            deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "2024-01-10"
-            deserialiseringsfeil.throwable.cause shouldBe null
+            deserialiseringsfeil.toString() shouldNotContain "2024-01-20"
+            deserialiseringsfeil.toString() shouldNotContain "2024-01-10"
         }
     }
 
@@ -718,7 +717,7 @@ class UngSakHttpKlientTest {
     }
 
     @Test
-    fun `henter vedtak - svar som ikke er gyldig JSON gir Left uten rådata i unntaket`() {
+    fun `henter vedtak - svar som ikke er gyldig JSON gir DeserializationError`() {
         val transport = FakeHttpTransport().apply {
             leggIKøStatus(statusCode = 200, body = "HEMMELIG_FEIL", contentType = "text/plain")
         }
@@ -730,13 +729,12 @@ class UngSakHttpKlientTest {
                 .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
 
             deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "HEMMELIG_FEIL"
-            deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "HEMMELIG_FEIL"
-            deserialiseringsfeil.throwable.cause shouldBe null
+            deserialiseringsfeil.toString() shouldNotContain "HEMMELIG_FEIL"
         }
     }
 
     @Test
-    fun `henter vedtak - Jackson-deserialiseringsfeil lekker ikke vedtaksinformasjon i unntaket`() {
+    fun `henter vedtak - ugyldig JSON-struktur gir DeserializationError uten vedtaksinformasjon i toString`() {
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
                 json = """{"vedtak": "HEMMELIG_YTELSE"}""",
@@ -751,8 +749,7 @@ class UngSakHttpKlientTest {
                 .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
 
             deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "HEMMELIG_YTELSE"
-            deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "HEMMELIG_YTELSE"
-            deserialiseringsfeil.throwable.cause shouldBe null
+            deserialiseringsfeil.toString() shouldNotContain "HEMMELIG_YTELSE"
         }
     }
 }

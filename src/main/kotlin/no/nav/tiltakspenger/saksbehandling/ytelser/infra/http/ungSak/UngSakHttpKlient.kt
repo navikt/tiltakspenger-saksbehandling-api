@@ -96,29 +96,6 @@ class UngSakHttpKlient(
             )
         }.flatMap { response ->
             response.tryMap { it.toDomain(periode) }
-        }.mapLeft { klientError ->
-            klientError.utenVedtaksinformasjonIVanligLogg()
         }
     }
-
-    /**
-     * Svaret fra ung-sak viser hvilke ytelser personen har vedtak om og i hvilke perioder, og skal derfor aldri havne i vanlig logg.
-     * Svaret i `body` og `rawResponseString` går bare til sikkerlogg via `loggFeil`, og beholdes for feilsøking.
-     * Unntaket går derimot til vanlig logg som `cause`, og meldingen kan sitere verdier fra svaret.
-     * Det byttes derfor ut med et unntak som bare navngir typen.
-     */
-    private fun HttpKlientError.utenVedtaksinformasjonIVanligLogg(): HttpKlientError =
-        when (this) {
-            is HttpKlientError.DeserializationError -> copy(
-                throwable = IllegalStateException(
-                    "${throwable::class.simpleName} ved deserialisering av svar fra ung-sak. " +
-                        "Meldingen er fjernet fordi den kan inneholde vedtaksinformasjon; se responsen i sikkerlogg.",
-                ),
-            )
-
-            is HttpKlientError.UventetStatus,
-            is HttpKlientError.IngenRespons,
-            is HttpKlientError.RequestIkkeSendt,
-            -> this
-        }
 }
