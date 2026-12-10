@@ -4,6 +4,7 @@ import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.PrioriteringDTO
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekort
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortKategori
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortType
 import no.nav.tiltakspenger.saksbehandling.benk.domene.finnGyldigeKommandoer
 import no.nav.tiltakspenger.saksbehandling.infra.route.SladdbarVerdi
@@ -12,14 +13,12 @@ import no.nav.tiltakspenger.saksbehandling.saksbehandler.SaksbehandlerBehandling
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.tilDTO
 
 /**
- * Filterverdien for meldekorttypen i meldekortfanen.
- * Til forskjell fra [BenkBehandlingstypeDTO], som er radens typeunion ut, er dette bare typene fanen kan filtrere på.
- * Filteret treffer rader som inneholder typen, så en rad med både innsendte og korrigerte meldekort trenger ingen egen filterverdi.
+ * Filterverdien for kategorien i meldekortfanen.
+ * Til forskjell fra [BenkBehandlingstypeDTO], som er radens type ut, skiller filteret bare ut meldekortene til etterkontroll.
+ * TODO: Fjernes sammen med [BenkMeldekortKategori].
  */
-enum class BenkMeldekortTypeDTO {
-    MELDEKORTBEHANDLING,
-    INNSENDT_MELDEKORT,
-    KORRIGERT_MELDEKORT,
+enum class BenkMeldekortKategoriDTO {
+    MELDEKORT_OG_BEHANDLINGER,
     MELDEKORT_TIL_ETTERKONTROLL,
 }
 
@@ -39,7 +38,6 @@ data class BenkMeldekortDTO(
     override val personmarkører: BenkPersonmarkørerDTO,
     val status: BenkBehandlingsstatusDTO,
     val meldeperioder: List<PeriodeDTO>,
-    val beløp: Int?,
     /** null når behandlingen ikke er prioritert. */
     val prioritering: PrioriteringDTO?,
     val gyldigeKommandoer: List<SaksbehandlerBehandlingKommandoDTO>,
@@ -65,7 +63,6 @@ fun BenkMeldekort.toDTO(
     status = status.toDTO(),
     type = type.toDTO(),
     meldeperioder = meldeperioder.map { PeriodeDTO(it.fraOgMed.toString(), it.tilOgMed.toString()) },
-    beløp = beløp,
     prioritering = prioritering?.toDTO(),
     gyldigeKommandoer = finnGyldigeKommandoer(saksbehandler).tilDTO(),
 )
@@ -78,9 +75,7 @@ private fun BenkMeldekortType.toDTO(): BenkBehandlingstypeDTO = when (this) {
     BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL -> BenkBehandlingstypeDTO.MELDEKORT_TIL_ETTERKONTROLL
 }
 
-fun BenkMeldekortTypeDTO.tilDomene(): BenkMeldekortType = when (this) {
-    BenkMeldekortTypeDTO.MELDEKORTBEHANDLING -> BenkMeldekortType.MELDEKORTBEHANDLING
-    BenkMeldekortTypeDTO.INNSENDT_MELDEKORT -> BenkMeldekortType.INNSENDT_MELDEKORT
-    BenkMeldekortTypeDTO.KORRIGERT_MELDEKORT -> BenkMeldekortType.KORRIGERT_MELDEKORT
-    BenkMeldekortTypeDTO.MELDEKORT_TIL_ETTERKONTROLL -> BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL
+fun BenkMeldekortKategoriDTO.tilDomene(): BenkMeldekortKategori = when (this) {
+    BenkMeldekortKategoriDTO.MELDEKORT_OG_BEHANDLINGER -> BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER
+    BenkMeldekortKategoriDTO.MELDEKORT_TIL_ETTERKONTROLL -> BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL
 }

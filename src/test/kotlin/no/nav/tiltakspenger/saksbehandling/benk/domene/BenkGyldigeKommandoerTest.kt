@@ -141,7 +141,6 @@ class BenkGyldigeKommandoerTest {
         status = status,
         type = type,
         meldeperioder = listOf(Periode(LocalDate.of(2025, 1, 6), LocalDate.of(2025, 1, 19))),
-        beløp = null,
         prioritering = null,
     )
 

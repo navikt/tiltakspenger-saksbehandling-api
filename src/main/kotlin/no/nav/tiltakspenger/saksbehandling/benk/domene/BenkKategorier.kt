@@ -47,21 +47,35 @@ enum class BenkKlagebehandlingStatus {
 
 /**
  * Meldekortfanen samler både meldekortbehandlinger saksbehandler har startet, og meldekort fra bruker som venter på behandling.
+ * Typen vises per rad, mens filteret bare skiller på [kategori].
  */
-enum class BenkMeldekortType {
-    MELDEKORTBEHANDLING,
-    INNSENDT_MELDEKORT,
-    KORRIGERT_MELDEKORT,
+enum class BenkMeldekortType(val kategori: BenkMeldekortKategori) {
+    MELDEKORTBEHANDLING(BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER),
+    INNSENDT_MELDEKORT(BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER),
+    KORRIGERT_MELDEKORT(BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER),
 
     /** Benken samler brukers ventende meldekort på én rad per sak, og denne typen er raden med både innsendte og korrigerte meldekort. */
-    INNSENDT_OG_KORRIGERT_MELDEKORT,
+    INNSENDT_OG_KORRIGERT_MELDEKORT(BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER),
 
     /**
      * Midlertidig kategori for korrigeringer den gamle benk-regelen feilaktig regnet som behandlet.
      * Se V289, som markerer dem.
      * TODO: Fjernes når alle de markerte meldekortene er kontrollert.
      */
+    MELDEKORT_TIL_ETTERKONTROLL(BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL),
+}
+
+/**
+ * Kategoriene meldekortfanen kan filtreres på, ut fra radens type.
+ * Filteret finnes bare for å skille ut meldekortene til etterkontroll.
+ * TODO: Fjernes sammen med [BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL].
+ */
+enum class BenkMeldekortKategori {
+    MELDEKORT_OG_BEHANDLINGER,
     MELDEKORT_TIL_ETTERKONTROLL,
+    ;
+
+    val typer: List<BenkMeldekortType> get() = BenkMeldekortType.entries.filter { it.kategori == this }
 }
 
 /**

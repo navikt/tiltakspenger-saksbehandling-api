@@ -95,8 +95,6 @@ data class BenkMeldekort(
      * For meldekortbehandlinger er det kjedene behandlingen dekker.
      */
     val meldeperioder: List<Periode>,
-    /** Beregnet beløp for meldekortbehandlinger som er beregnet, ellers null. */
-    val beløp: Int?,
     /**
      * null når behandlingen ikke er prioritert.
      * Brukers meldekort er prioritert når det er en korrigering som ikke kunne behandles automatisk, og som må behandles raskt for å rekke utbetalingen.

@@ -36,6 +36,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlagebehandlingResult
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkKlagebehandlingStatus
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekort
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortFiltrering
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortKategori
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortKolonne
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortType
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMineSortering
@@ -170,12 +171,12 @@ class BenkAggregatTest {
 
     private fun meldekortCommand(
         status: BenkBehandlingsstatus? = null,
-        type: BenkMeldekortType? = null,
+        kategori: BenkMeldekortKategori? = null,
         saksbehandler: String? = null,
         skjulPåVent: Boolean = false,
         skjulVenterPåAnnenSaksbehandler: Boolean = false,
     ) = command(
-        BenkMeldekortFiltrering(status, type, saksbehandler, skjulPåVent, skjulVenterPåAnnenSaksbehandler),
+        BenkMeldekortFiltrering(status, kategori, saksbehandler, skjulPåVent, skjulVenterPåAnnenSaksbehandler),
         BenkMeldekortKolonne.PERIODE,
     )
 
@@ -880,14 +881,13 @@ class BenkAggregatTest {
                 it.id shouldBe meldekortbehandling.id
                 it.type shouldBe BenkMeldekortType.MELDEKORTBEHANDLING
                 it.meldeperioder shouldBe emptyList()
-                it.beløp shouldBe null
             }
         }
     }
 
     @Test
     @IsolatedDatabaseTest
-    fun `meldekortfanen viser meldekortbehandlinger med beregnet beløp og periode`() {
+    fun `meldekortfanen viser meldekortbehandlinger med status og periode`() {
         withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
             val (sakUtenBeregning, _, _, meldekortbehandling) =
                 iverksettSøknadsbehandlingOgOpprettMeldekortbehandling(tac = tac)!!
@@ -903,20 +903,18 @@ class BenkAggregatTest {
                 it.type shouldBe BenkMeldekortType.MELDEKORTBEHANDLING
                 it.status shouldBe BenkBehandlingsstatus.UNDER_BEHANDLING
                 it.meldeperioder shouldBe listOf(meldekortbehandling.periode)
-                it.beløp shouldBe null
                 it.felles.saksbehandler shouldBe ObjectMother.saksbehandler().navIdent
                 it.finnGyldigeKommandoer(ObjectMother.saksbehandler()) shouldBe
                     meldekortbehandling.finnGyldigeKommandoer(ObjectMother.saksbehandler()) - SaksbehandlerBehandlingKommando.Avbryt
             }
             oversikt.behandlinger.single { it.felles.sakId == sakMedBeregning.id }.let {
                 it.status shouldBe BenkBehandlingsstatus.KLAR_TIL_BESLUTNING
-                (it.beløp!! > 0) shouldBe true
                 it.finnGyldigeKommandoer(ObjectMother.saksbehandler()) shouldBe
                     meldekortbehandlingMedBeregning.finnGyldigeKommandoer(ObjectMother.saksbehandler()) - SaksbehandlerBehandlingKommando.Avbryt
             }
 
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.MELDEKORTBEHANDLING)).totalAntall shouldBe 2
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.INNSENDT_MELDEKORT)).totalAntall shouldBe 0
+            repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER)).totalAntall shouldBe 2
+            repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 0
             repo.hentMeldekort(
                 meldekortCommand(status = BenkBehandlingsstatus.KLAR_TIL_BESLUTNING),
             ).totalAntall shouldBe 1
@@ -1007,23 +1005,24 @@ class BenkAggregatTest {
                 it.felles.startet shouldBe korrigering.mottatt
                 it.felles.sistEndret shouldBe innsendt.mottatt
                 it.meldeperioder shouldBe sak.meldeperiodeKjeder.take(2).map { kjede -> kjede.periode }
-                it.beløp shouldBe null
                 it.status shouldBe BenkBehandlingsstatus.KLAR_TIL_BEHANDLING
                 it.felles.saksbehandler shouldBe null
                 // Meldekort som venter på at noen starter en behandling, har ingen behandling å utføre kommandoer på.
                 it.finnGyldigeKommandoer(ObjectMother.saksbehandler()) shouldBe emptyList()
             }
 
-            // Typefilteret treffer rader som inneholder typen.
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.KORRIGERT_MELDEKORT)).totalAntall shouldBe 1
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.INNSENDT_MELDEKORT)).totalAntall shouldBe 1
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.MELDEKORTBEHANDLING)).totalAntall shouldBe 0
+            repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER)).totalAntall shouldBe 1
+            repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 0
             repo.hentMeldekort(meldekortCommand(saksbehandler = BenkFiltrering.IKKE_TILDELT)).totalAntall shouldBe 1
 
             // Når kjeden med korrigeringen er under behandling, står det innsendte meldekortet igjen alene på raden.
+            // Behandlingen og meldekortet er i samme kategori.
             opprettMeldekortbehandlingForSakId(tac = tac, sakId = sak.id, kjedeId = korrigering.kjedeId)!!
 
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.INNSENDT_MELDEKORT)).behandlinger.single().let {
+            val kategori = repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER))
+            kategori.behandlinger.map { it.type }.toSet() shouldBe
+                setOf(BenkMeldekortType.MELDEKORTBEHANDLING, BenkMeldekortType.INNSENDT_MELDEKORT)
+            kategori.behandlinger.single { it.type == BenkMeldekortType.INNSENDT_MELDEKORT }.let {
                 it.type shouldBe BenkMeldekortType.INNSENDT_MELDEKORT
                 it.id shouldBe innsendt.id
                 it.felles.startet shouldBe innsendt.mottatt
@@ -1292,16 +1291,16 @@ class BenkAggregatTest {
                 )
             }
 
-            // Etterkontrollen går foran de andre typene på raden, men typefilteret treffer fortsatt det innsendte meldekortet.
+            // Etterkontrollen går foran de andre typene på raden, og raden hører bare til etterkontrollkategorien.
             repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 1
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.INNSENDT_MELDEKORT)).totalAntall shouldBe 1
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.KORRIGERT_MELDEKORT)).totalAntall shouldBe 0
+            repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 1
+            repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER)).totalAntall shouldBe 0
 
             opprettOgIverksettMeldekortbehandling(tac = tac, sakId = sak.id, kjedeId = innsendt.kjedeId)!!
 
             repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.INNSENDT_MELDEKORT
-            repo.hentMeldekort(meldekortCommand(type = BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 0
+            repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 0
+            repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER)).totalAntall shouldBe 1
         }
     }
 

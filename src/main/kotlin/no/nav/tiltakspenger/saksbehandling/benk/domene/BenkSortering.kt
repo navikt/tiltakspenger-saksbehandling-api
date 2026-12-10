@@ -69,7 +69,6 @@ enum class BenkMeldekortKolonne(override val verdi: String) : BenkSorteringKolon
     FNR("fnr"),
     TYPE("type"),
     PERIODE("periode"),
-    BELØP("beløp"),
     STATUS("status"),
     SIST_ENDRET("sist_endret"),
     SAKSBEHANDLER("saksbehandler"),

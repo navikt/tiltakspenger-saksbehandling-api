@@ -43,7 +43,7 @@ import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkBeskyttelse
 import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkFaneDTO
 import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkKlagebehandlingResultatDTO
 import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkKlagebehandlingStatusDTO
-import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkMeldekortTypeDTO
+import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkMeldekortKategoriDTO
 import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkRevurderingResultatDTO
 import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkSøknadsbehandlingResultatDTO
 import no.nav.tiltakspenger.saksbehandling.benk.infra.routes.dto.BenkSøknadstypeDTO
@@ -172,7 +172,7 @@ private fun HentRevurderingerBody.tilKommando(saksbehandler: Saksbehandler, corr
 private fun HentMeldekortBody.tilKommando(saksbehandler: Saksbehandler, correlationId: CorrelationId) = HentBenkKommando(
     filtrering = BenkMeldekortFiltrering(
         status = filters.status?.tilDomene(),
-        type = filters.type?.tilDomene(),
+        kategori = filters.kategori?.tilDomene(),
         saksbehandler = filters.saksbehandler,
         skjulPåVent = filters.skjulPåVent,
         skjulVenterPåAnnenSaksbehandler = filters.skjulEgneTilBeslutning,
@@ -361,7 +361,7 @@ private data class HentMeldekortBody(
 ) {
     data class Filters(
         val status: BenkBehandlingsstatusDTO? = null,
-        val type: BenkMeldekortTypeDTO? = null,
+        val kategori: BenkMeldekortKategoriDTO? = null,
         val saksbehandler: String? = null,
         val beskyttelse: BenkBeskyttelseDTO? = null,
         val skjulPåVent: Boolean = false,

@@ -53,11 +53,11 @@ class BenkSorteringTest {
 
     @Test
     fun `en fanes kolonne gjelder ikke for en annen fane`() {
-        // «beløp» finnes på meldekortfanen, men ikke på søknadsfanen, og skal derfor ikke slippe gjennom der.
+        // «beløp» finnes på tilbakekrevingsfanen, men ikke på søknadsfanen, og skal derfor ikke slippe gjennom der.
         sorter("beløp,ASC").kolonne shouldBe BenkSøknaderKolonne.KRAVTIDSPUNKT
         "beløp,ASC".tilSortering(
-            kolonner = BenkMeldekortKolonne.entries,
-            default = BenkMeldekortKolonne.PERIODE,
-        ).kolonne shouldBe BenkMeldekortKolonne.BELØP
+            kolonner = BenkTilbakekrevingKolonne.entries,
+            default = BenkTilbakekrevingKolonne.STANDARD,
+        ).kolonne shouldBe BenkTilbakekrevingKolonne.BELØP
     }
 }

@@ -210,7 +210,6 @@ class BenkDTOSladdingTest {
                     personmarkører = personmarkørerDTO(),
                     status = BenkBehandlingsstatusDTO.UNDER_BEHANDLING,
                     meldeperioder = listOf(PeriodeDTO(1.januar(2025).toString(), 14.januar(2025).toString())),
-                    beløp = 1000,
                     prioritering = prioriteringDTO(),
                     gyldigeKommandoer = gyldigeKommandoer,
                 ),

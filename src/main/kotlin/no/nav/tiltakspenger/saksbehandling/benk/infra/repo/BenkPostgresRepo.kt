@@ -253,7 +253,7 @@ class BenkPostgresRepo(
         filterSql = MELDEKORT_FILTER,
         params = command.tilParams() + arrayOf(
             "status" to command.filtrering.status.tilParam(),
-            "type" to command.filtrering.type.tilParam(),
+            "typer" to command.filtrering.kategori?.let { kategori -> kategori.typer.map { it.name }.toTypedArray() },
         ),
         sortering = "$PRIORITERTE_FØRST, ${command.sortering.tilOrderBy { it.toDbString() }}",
         limit = limit,
@@ -452,10 +452,7 @@ class BenkPostgresRepo(
                                'KLAR_TIL_BESLUTNING', 'UNDER_BESLUTNING')
         """
 
-        /**
-         * Meldekortbehandlingene saksbehandler har startet.
-         * Beløpet finnes bare for behandlinger som er beregnet, og summeres ut av `beregninger`-jsonb-en.
-         */
+        /** Meldekortbehandlingene saksbehandler har startet. */
         @Language("PostgreSQL")
         const val MELDEKORTBEHANDLINGER = """
             select
@@ -473,19 +470,10 @@ class BenkPostgresRepo(
                 null::timestamptz               as venter_til,
                 m.status::text                  as status,
                 'MELDEKORTBEHANDLING'::text     as type,
-                array['MELDEKORTBEHANDLING']    as typer,
                 coalesce((
                     select jsonb_agg(el ->> 'kjedeId' order by el ->> 'kjedeId')
                     from jsonb_array_elements(m.meldeperioder) el
                 ), '[]'::jsonb)                 as meldeperioder,
-                (
-                    select sum(
-                        (dag->'beregningsdag'->>'beløp')::int
-                        + coalesce((dag->'beregningsdag'->>'beløpBarnetillegg')::int, 0)
-                    )::int
-                    from jsonb_array_elements(m.beregninger->'beregninger') beregning,
-                         jsonb_array_elements(beregning->'dager') dag
-                )                               as beløp,
                 m.prioritering_begrunnelse      as prioritering_begrunnelse,
                 m.id                            as id
             from meldekortbehandling m
@@ -500,7 +488,6 @@ class BenkPostgresRepo(
          * Hver kjede bidrar med siste ubehandlede innsending, og raden får id-en til den sist mottatte av dem.
          * Har minst én kjede et meldekort til etterkontroll, får raden den typen.
          * Ellers får raden typen kjedene har felles, eller `INNSENDT_OG_KORRIGERT_MELDEKORT` når typene er blandet.
-         * `typer` er typene raden inneholder, og er det typefilteret treffer.
          */
         @Language("PostgreSQL")
         const val MELDEKORT_FRA_BRUKER = """
@@ -521,9 +508,7 @@ class BenkPostgresRepo(
                 case when bool_or(ventende.type = 'MELDEKORT_TIL_ETTERKONTROLL') then 'MELDEKORT_TIL_ETTERKONTROLL'::text
                 when count(distinct ventende.type) > 1 then 'INNSENDT_OG_KORRIGERT_MELDEKORT'::text
                 else min(ventende.type) end,
-                array_agg(distinct ventende.type),
                 jsonb_agg(mp.kjede_id order by mp.kjede_id),
-                null::int,
                 (array_agg(ventende.prioritering_begrunnelse order by ventende.mottatt desc)
                     filter (where ventende.prioritering_begrunnelse is not null))[1],
                 (array_agg(ventende.id order by ventende.mottatt desc, ventende.id desc))[1]
@@ -798,12 +783,12 @@ class BenkPostgresRepo(
         """
 
         /**
-         * Typefilteret treffer rader som inneholder typen.
-         * En rad med både innsendte og korrigerte meldekort treffes altså av begge filtrene.
+         * Kategorien avgjøres av radens type, så hver rad hører til nøyaktig én kategori.
+         * Typene i kategorien sendes inn som parameter, slik at koblingen mellom type og kategori bare står i domenet.
          */
         const val MELDEKORT_FILTER = """
             (:status::text is null or status = :status::text)
-            and (:type::text is null or :type::text = any(typer))
+            and (:typer::text[] is null or type = any(:typer::text[]))
             and $SAKSBEHANDLER_FILTER
             and $PÅ_VENT_FILTER
             and $PERSON_FILTER
@@ -917,7 +902,6 @@ private fun Row.tilMeldekort(): BenkMeldekort = BenkMeldekort(
     status = tilBehandlingsstatus(),
     type = enum("type", BenkMeldekortType.entries),
     meldeperioder = tilMeldeperioder(),
-    beløp = intOrNull("beløp"),
     prioritering = tilPrioritering(),
 )
 

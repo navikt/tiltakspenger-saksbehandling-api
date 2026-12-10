@@ -52,7 +52,6 @@ class BenkSorteringDbTest {
             BenkMeldekortKolonne.FNR to "fnr",
             BenkMeldekortKolonne.TYPE to "type",
             BenkMeldekortKolonne.PERIODE to "meldeperioder",
-            BenkMeldekortKolonne.BELØP to "beløp",
             BenkMeldekortKolonne.STATUS to "status",
             BenkMeldekortKolonne.SIST_ENDRET to "sist_endret",
             BenkMeldekortKolonne.SAKSBEHANDLER to "saksbehandler",
