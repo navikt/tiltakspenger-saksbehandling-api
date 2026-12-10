@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.oppfølgingsenhet
 
 import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
+import no.nav.tiltakspenger.libs.common.personopplysning.Stedsinformasjon
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientMetadata
 
 /**
@@ -12,11 +13,17 @@ data class KontorTilhørighet(
     val kontorId: String,
     val kontorNavn: String,
     val kontorType: KontorType,
-) {
+) : Stedsinformasjon {
     fun tilNavkontor(): Navkontor = Navkontor(
         kontornummer = kontorId,
         kontornavn = kontorNavn,
     )
+
+    override fun begrunnelse(): String =
+        "Kontortilhørigheten inneholder Nav-kontornummer og kontornavn som kan røpe hvor brukeren bor."
+
+    override fun toString(): String =
+        "KontorTilhørighet(kontorId=****, kontorNavn=****, kontorType=$kontorType)"
 }
 
 /**

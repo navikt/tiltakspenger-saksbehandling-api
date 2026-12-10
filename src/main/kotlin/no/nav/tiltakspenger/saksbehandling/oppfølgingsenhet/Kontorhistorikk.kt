@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.oppfølgingsenhet
 
 import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
+import no.nav.tiltakspenger.libs.common.personopplysning.Stedsinformasjon
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientMetadata
 import java.time.LocalDateTime
 
@@ -33,11 +34,17 @@ data class Kontorhistorikk(
         val kontorNavn: String?,
         val kontorType: KontorType,
         val endretTidspunkt: LocalDateTime,
-    ) {
+    ) : Stedsinformasjon {
         fun tilNavkontor(): Navkontor = Navkontor(
             kontornummer = kontorId,
             kontornavn = kontorNavn,
         )
+
+        override fun begrunnelse(): String =
+            "Kontorhistorikkinnslaget inneholder Nav-kontornummer og kontornavn som kan røpe hvor brukeren bor."
+
+        override fun toString(): String =
+            "Kontorhistorikkinnslag(kontorId=****, kontorNavn=****, kontorType=$kontorType, endretTidspunkt=$endretTidspunkt)"
     }
 }
 
