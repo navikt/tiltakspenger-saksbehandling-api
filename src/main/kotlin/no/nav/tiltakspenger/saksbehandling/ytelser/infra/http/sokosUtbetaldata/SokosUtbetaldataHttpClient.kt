@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http
+package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata
 
 import arrow.core.Either
 import arrow.core.flatMap

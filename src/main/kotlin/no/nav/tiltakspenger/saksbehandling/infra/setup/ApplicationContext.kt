@@ -63,7 +63,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.HelvedStatusCo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingContext
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataHttpClient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.SokosUtbetaldataHttpClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.UngSakHttpKlient
 import java.time.Clock
 import java.time.LocalDateTime

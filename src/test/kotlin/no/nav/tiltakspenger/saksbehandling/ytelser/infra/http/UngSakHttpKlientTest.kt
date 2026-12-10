@@ -22,8 +22,9 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.UngSakHttpKlient
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.UngSakVedtaksResponse
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.UngSakVedtakJsonResponse
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 
@@ -44,6 +45,7 @@ class UngSakHttpKlientTest {
     private fun client(
         transport: FakeHttpTransport,
         meterRegistry: MeterRegistry = SimpleMeterRegistry(),
+        authTokenProvider: AuthTokenProvider = this.authTokenProvider,
     ) = UngSakHttpKlient(
         baseUrl = baseUrl,
         meterRegistry = meterRegistry,
@@ -53,7 +55,7 @@ class UngSakHttpKlientTest {
     )
 
     @Test
-    fun `bygger default HttpKlient når httpKlient ikke sendes inn`() {
+    fun `bygger default JavaHttpTransport når transport ikke sendes inn`() {
         UngSakHttpKlient(
             baseUrl = baseUrl,
             meterRegistry = SimpleMeterRegistry(),
@@ -134,23 +136,56 @@ class UngSakHttpKlientTest {
         transport.mottatteKall.single().also { kall ->
             kall.metode shouldBe "POST"
             kall.uri.toString() shouldBe "$baseUrl/ung/sak/api/ekstern/ytelse/v1/vedtak"
+            kall.request.headers().firstValue("Nav-Callid").get() shouldBe correlationId.value
         }
     }
 
     @Test
-    fun `henter vedtak - uventet status gir Left`() {
+    fun `henter vedtak - uventet status gir Left med UventetStatus og statuskode`() {
         val transport = FakeHttpTransport().apply { leggIKøStatus(statusCode = 500, body = "feil", contentType = "text/plain") }
 
         runTest {
-            client(transport).hentYtelserFraUngSak(fnr, periode, correlationId).also { resultat ->
-                resultat.isLeft() shouldBe true
-            }
+            val feil = client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.UventetStatus>()
+
+            feil.statusCode shouldBe 500
         }
+    }
+
+    @Test
+    fun `henter vedtak - nettverksfeil gir Left med IngenRespons`() {
+        val transport = FakeHttpTransport().apply { leggIKøKast(IOException("forbindelsen ble brutt")) }
+
+        runTest {
+            client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.IngenRespons>()
+        }
+    }
+
+    @Test
+    fun `henter vedtak - feil ved henting av token gir Left med RequestIkkeSendt uten at kallet sendes`() {
+        val transport = FakeHttpTransport()
+        val feilendeAuth = object : AuthTokenProvider {
+            override suspend fun hentToken(skipCache: Boolean): AccessToken = throw IllegalStateException("ingen token")
+        }
+
+        runTest {
+            client(transport, authTokenProvider = feilendeAuth).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.RequestIkkeSendt>()
+        }
+
+        transport.mottatteKall shouldBe emptyList()
     }
 
     @Test
     fun `henter vedtak - sender ident, fom og tom i body`() {
-        val transport = FakeHttpTransport().apply { leggIKøJson(dto = UngSakVedtaksResponse(vedtak = emptyList())) }
+        val transport = FakeHttpTransport().apply { leggIKøJson(dto = UngSakVedtakJsonResponse(vedtak = emptyList())) }
 
         runTest {
             client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
@@ -183,14 +218,14 @@ class UngSakHttpKlientTest {
 
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
-                UngSakVedtaksResponse(
+                UngSakVedtakJsonResponse(
                     vedtak = listOf(
-                        UngSakVedtaksResponse.UngSakVedtaksResponseBody(
+                        UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
                             ytelse = "NY_YTELSE",
                             perioder = listOf(
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2024-01-08",
-                                    tom = "2024-01-19",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2024, 1, 8),
+                                    tom = LocalDate.of(2024, 1, 19),
                                 ),
                             ),
                         ),
@@ -228,14 +263,14 @@ class UngSakHttpKlientTest {
 
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
-                UngSakVedtaksResponse(
+                UngSakVedtakJsonResponse(
                     vedtak = listOf(
-                        UngSakVedtaksResponse.UngSakVedtaksResponseBody(
+                        UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
                             ytelse = "AKTIVITETSPENGER",
                             perioder = listOf(
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2024-01-08",
-                                    tom = "2024-01-19",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2024, 1, 8),
+                                    tom = LocalDate.of(2024, 1, 19),
                                 ),
                             ),
                         ),
@@ -254,15 +289,15 @@ class UngSakHttpKlientTest {
     }
 
     @Test
-    fun `henter vedtak - klipper perioder til søkeperioden`() {
+    fun `henter vedtak - klipper ikke perioder til søkeperioden`() {
         val forventedeYtelserFraUngSak: List<Ytelse> = listOf(
             Ytelse.Kjent(
                 ytelsetype = Ytelsetype.AKTIVITETSPENGER,
                 kildetekst = "AKTIVITETSPENGER",
                 perioder = listOf(
                     Periode(
-                        fraOgMed = LocalDate.of(2024, 1, 1),
-                        tilOgMed = LocalDate.of(2024, 1, 31),
+                        fraOgMed = LocalDate.of(2023, 12, 1),
+                        tilOgMed = LocalDate.of(2024, 2, 27),
                     ),
                 ),
             ),
@@ -270,14 +305,14 @@ class UngSakHttpKlientTest {
 
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
-                UngSakVedtaksResponse(
+                UngSakVedtakJsonResponse(
                     vedtak = listOf(
-                        UngSakVedtaksResponse.UngSakVedtaksResponseBody(
+                        UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
                             ytelse = "AKTIVITETSPENGER",
                             perioder = listOf(
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2023-12-01",
-                                    tom = "2024-02-27",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2023, 12, 1),
+                                    tom = LocalDate.of(2024, 2, 27),
                                 ),
                             ),
                         ),
@@ -308,23 +343,23 @@ class UngSakHttpKlientTest {
 
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
-                UngSakVedtaksResponse(
+                UngSakVedtakJsonResponse(
                     vedtak = listOf(
-                        UngSakVedtaksResponse.UngSakVedtaksResponseBody(
+                        UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
                             ytelse = "AKTIVITETSPENGER",
                             perioder = listOf(
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2024-01-01",
-                                    tom = "2024-01-15",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2024, 1, 1),
+                                    tom = LocalDate.of(2024, 1, 15),
                                 ),
                             ),
                         ),
-                        UngSakVedtaksResponse.UngSakVedtaksResponseBody(
+                        UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
                             ytelse = "AKTIVITETSPENGER",
                             perioder = listOf(
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2024-01-13",
-                                    tom = "2024-01-31",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2024, 1, 13),
+                                    tom = LocalDate.of(2024, 1, 31),
                                 ),
                             ),
                         ),
@@ -406,18 +441,18 @@ class UngSakHttpKlientTest {
 
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
-                UngSakVedtaksResponse(
+                UngSakVedtakJsonResponse(
                     vedtak = listOf(
-                        UngSakVedtaksResponse.UngSakVedtaksResponseBody(
+                        UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
                             ytelse = "AKTIVITETSPENGER",
                             perioder = listOf(
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2024-01-01",
-                                    tom = "2024-01-15",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2024, 1, 1),
+                                    tom = LocalDate.of(2024, 1, 15),
                                 ),
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2024-01-18",
-                                    tom = "2024-01-31",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2024, 1, 18),
+                                    tom = LocalDate.of(2024, 1, 31),
                                 ),
                             ),
                         ),
@@ -448,32 +483,140 @@ class UngSakHttpKlientTest {
 
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
-                UngSakVedtaksResponse(
+                UngSakVedtakJsonResponse(
                     vedtak = listOf(
-                        UngSakVedtaksResponse.UngSakVedtaksResponseBody(
+                        UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
                             ytelse = "AKTIVITETSPENGER",
                             perioder = listOf(
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2024-01-08",
-                                    tom = "2024-01-19",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2024, 1, 8),
+                                    tom = LocalDate.of(2024, 1, 19),
                                 ),
                             ),
                         ),
-                        UngSakVedtaksResponse.UngSakVedtaksResponseBody(
+                        UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
                             ytelse = "UNGDOMSPROGRAMYTELSE",
                             perioder = listOf(
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2023-12-30",
-                                    tom = "2023-12-31",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2023, 12, 30),
+                                    tom = LocalDate.of(2023, 12, 31),
                                 ),
-                                UngSakVedtaksResponse.Vedtaksperiode(
-                                    fom = "2024-02-01",
-                                    tom = "2024-02-02",
+                                UngSakVedtakJsonResponse.Rettighetsperiode(
+                                    fom = LocalDate.of(2024, 2, 1),
+                                    tom = LocalDate.of(2024, 2, 2),
                                 ),
                             ),
                         ),
                     ),
                 ),
+            )
+        }
+
+        runTest {
+            client(transport).hentYtelserFraUngSak(fnr, periode, correlationId) shouldBe forventedeYtelserFraUngSak.right()
+        }
+    }
+
+    @Test
+    fun `henter vedtak - slår sammen tilstøtende perioder før overlappsfiltrering slik at tilstøtende del utenfor søkeperioden blir med`() {
+        val forventedeYtelserFraUngSak: List<Ytelse> = listOf(
+            Ytelse.Kjent(
+                ytelsetype = Ytelsetype.AKTIVITETSPENGER,
+                kildetekst = "AKTIVITETSPENGER",
+                perioder = listOf(
+                    Periode(
+                        fraOgMed = LocalDate.of(2023, 12, 1),
+                        tilOgMed = LocalDate.of(2024, 1, 18),
+                    ),
+                ),
+            ),
+        )
+
+        val transport = FakeHttpTransport().apply {
+            leggIKøJson(
+                json = """
+                    {
+                        "vedtak": [
+                            {
+                                "ytelse": "AKTIVITETSPENGER",
+                                "saksnummer": "SAK1",
+                                "vedtakReferanse": "11111111-1111-1111-1111-111111111111",
+                                "vedtattTidspunkt": "2024-01-05T12:00:00+01:00",
+                                "perioder": [
+                                    {
+                                        "fom": "2023-12-01",
+                                        "tom": "2023-12-31",
+                                        "dagsats": 800,
+                                        "beløp": 8000
+                                    },
+                                    {
+                                        "fom": "2024-01-01",
+                                        "tom": "2024-01-18",
+                                        "dagsats": 850,
+                                        "beløp": 8500
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                """.trimIndent(),
+            )
+        }
+
+        runTest {
+            client(transport).hentYtelserFraUngSak(fnr, periode, correlationId) shouldBe forventedeYtelserFraUngSak.right()
+        }
+    }
+
+    @Test
+    fun `henter vedtak - filtrerer bort atskilte perioder uten overlapp på samme ytelse`() {
+        val forventedeYtelserFraUngSak: List<Ytelse> = listOf(
+            Ytelse.Kjent(
+                ytelsetype = Ytelsetype.UNGDOMSPROGRAMYTELSE,
+                kildetekst = "UNGDOMSPROGRAMYTELSE",
+                perioder = listOf(
+                    Periode(
+                        fraOgMed = LocalDate.of(2023, 5, 20),
+                        tilOgMed = LocalDate.of(2025, 1, 18),
+                    ),
+                ),
+            ),
+        )
+
+        val transport = FakeHttpTransport().apply {
+            leggIKøJson(
+                json = """
+                    {
+                        "vedtak": [
+                            {
+                                "ytelse": "UNGDOMSPROGRAMYTELSE",
+                                "saksnummer": "SAK1",
+                                "vedtakReferanse": "11111111-1111-1111-1111-111111111111",
+                                "vedtattTidspunkt": "2024-01-05T12:00:00+01:00",
+                                "perioder": [
+                                    {
+                                        "fom": "2023-05-20",
+                                        "tom": "2025-01-18",
+                                        "dagsats": 800,
+                                        "beløp": 8000
+                                    },
+                                    {
+                                        "fom": "2022-05-20",
+                                        "tom": "2022-08-18",
+                                        "dagsats": 800,
+                                        "beløp": 8000
+                                    },
+                                    {
+                                        "fom": "2022-09-20",
+                                        "tom": "2022-10-18",
+                                        "dagsats": 800,
+                                        "beløp": 8000
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                """.trimIndent(),
             )
         }
 
@@ -523,12 +666,48 @@ class UngSakHttpKlientTest {
     }
 
     @Test
+    fun `henter vedtak - toDomain feiler når fom er etter tom uten vedtaksinformasjon i unntaket`() {
+        val transport = FakeHttpTransport().apply {
+            leggIKøJson(
+                json = """
+                    {
+                        "vedtak": [
+                            {
+                                "ytelse": "AKTIVITETSPENGER",
+                                "perioder": [
+                                    {
+                                        "fom": "2024-01-20",
+                                        "tom": "2024-01-10"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                """.trimIndent(),
+                statusCode = 200,
+            )
+        }
+
+        runTest {
+            val deserialiseringsfeil = client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
+
+            deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "2024-01-20"
+            deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "2024-01-20"
+            deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "2024-01-10"
+            deserialiseringsfeil.throwable.cause shouldBe null
+        }
+    }
+
+    @Test
     fun `henter vedtak - tom vedtaksliste gir tom liste`() {
         val forventedeYtelserFraUngSak: List<Ytelse> = emptyList()
 
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
-                UngSakVedtaksResponse(vedtak = emptyList()),
+                UngSakVedtakJsonResponse(vedtak = emptyList()),
                 statusCode = 200,
             )
         }
@@ -539,16 +718,41 @@ class UngSakHttpKlientTest {
     }
 
     @Test
-    fun `henter vedtak - svar som ikke er gyldig JSON gir Left`() {
-        val transport = FakeHttpTransport().apply { leggIKøStatus(statusCode = 200, body = "feil", contentType = "text/plain") }
+    fun `henter vedtak - svar som ikke er gyldig JSON gir Left uten rådata i unntaket`() {
+        val transport = FakeHttpTransport().apply {
+            leggIKøStatus(statusCode = 200, body = "HEMMELIG_FEIL", contentType = "text/plain")
+        }
 
         runTest {
-            client(transport).hentYtelserFraUngSak(fnr, periode, correlationId).also { resultat ->
-                resultat.isLeft() shouldBe true
-                resultat.mapLeft { feil ->
-                    feil.shouldBeInstanceOf<HttpKlientError.DeserializationError>()
-                }
-            }
+            val deserialiseringsfeil = client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
+
+            deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "HEMMELIG_FEIL"
+            deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "HEMMELIG_FEIL"
+            deserialiseringsfeil.throwable.cause shouldBe null
+        }
+    }
+
+    @Test
+    fun `henter vedtak - Jackson-deserialiseringsfeil lekker ikke vedtaksinformasjon i unntaket`() {
+        val transport = FakeHttpTransport().apply {
+            leggIKøJson(
+                json = """{"vedtak": "HEMMELIG_YTELSE"}""",
+                statusCode = 200,
+            )
+        }
+
+        runTest {
+            val deserialiseringsfeil = client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
+
+            deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "HEMMELIG_YTELSE"
+            deserialiseringsfeil.throwable.stackTraceToString() shouldNotContain "HEMMELIG_YTELSE"
+            deserialiseringsfeil.throwable.cause shouldBe null
         }
     }
 }

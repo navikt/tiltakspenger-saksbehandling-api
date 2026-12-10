@@ -24,6 +24,7 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.person.Fødselsnumre
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.SokosUtbetaldataHttpClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.SokosUtbetalingResponse
 import org.junit.jupiter.api.Test
 import java.time.Clock
