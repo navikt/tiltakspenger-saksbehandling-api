@@ -4,7 +4,7 @@ import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.Ulid
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
-import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
+import no.nav.tiltakspenger.libs.common.personopplysning.Stedsinformasjon
 import no.nav.tiltakspenger.libs.json.serialize
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
@@ -31,7 +31,7 @@ data class HelvedUtbetalingDTO(
     val perioder: List<HelvedPeriodeDTO>,
     val saksbehandler: String?,
     val beslutter: String?,
-) : Personopplysning {
+) : Stedsinformasjon {
     override fun begrunnelse(): String =
         "Utbetalingsmeldingen inneholder fødselsnummer, utbetalingsbeløp og betalende enhet for bruker."
 
@@ -53,7 +53,13 @@ data class HelvedPeriodeDTO(
     val barnetillegg: Boolean,
     val beløp: UInt,
     val stønad: String,
-)
+) : Stedsinformasjon {
+    override fun begrunnelse(): String =
+        "Utbetalingsperioden inneholder betalende enhet, som røper hvilket Nav-kontor brukeren hører til."
+
+    override fun toString(): String =
+        "HelvedPeriodeDTO(meldeperiode=$meldeperiode, fom=$fom, tom=$tom, betalendeEnhet=****, barnetillegg=$barnetillegg, beløp=$beløp, stønad=$stønad)"
+}
 
 /**
  * @param forrigeUtbetalingJson Forrige utbetaling vi sendte til Hel Ved, enten med versjon 2 eller versjon 3.

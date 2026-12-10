@@ -7,7 +7,7 @@ import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.Ulid
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
-import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
+import no.nav.tiltakspenger.libs.common.personopplysning.Stedsinformasjon
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.rawResponseString
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
@@ -91,7 +91,7 @@ data class SendtUtbetaling(
 data class ProdusertUtbetaling(
     override val request: String,
 ) : UtbetalingResponse,
-    Personopplysning {
+    Stedsinformasjon {
     override val response: String? = null
     override val responseStatus: Int? = null
 
