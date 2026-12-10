@@ -67,14 +67,13 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
 
     /**
      * Om behandlingen samler opp meldekort fra bruker som ikke kunne behandles automatisk.
-     * Jobben for automatisk behandling legger slike meldekort i sakens åpne akkumulator, eller oppretter en ny dersom saken ikke har en.
-     * Saksbehandler kan slå flagget av og på mens behandlingen er under behandling, også for behandlinger som er opprettet manuelt.
-     * Saksbehandler kan ikke slå på flagget dersom saken allerede har en annen åpen akkumulator.
+     * Bare jobben for automatisk behandling oppretter akkumulatorer, og de er klare til behandling uten saksbehandler.
+     * Flagget fjernes når en saksbehandler tar behandlingen, og settes aldri på igjen.
      */
     val erAkkumulator: Boolean
 
-    /** Akkumulatoren er åpen for nye meldekort fra bruker så lenge den ikke er sendt til beslutning. */
-    val erÅpenAkkumulator: Boolean get() = erAkkumulator && this is MeldekortUnderBehandling
+    /** Akkumulatoren tar imot nye meldekort fra bruker fram til en saksbehandler tar den. */
+    val erÅpenAkkumulator: Boolean get() = erAkkumulator && status == MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING
 
     /**
      * Null dersom behandlingen ikke har noen meldeperioder.

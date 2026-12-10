@@ -18,7 +18,7 @@ import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettMeldekortAkkumulatorKommando
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.avbryt.AvbrytMeldekortbehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.KanIkkeOppdatereMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.oppdater.OppdaterMeldekortbehandlingKommando
@@ -439,7 +439,10 @@ class OppdaterMeldekortServiceTest {
         }
     }
 
-    /** Den automatiske behandlingen kan for eksempel legge et meldekort i akkumulatoren mens oppdateringen simuleres. */
+    /**
+     * Saksbehandler kan for eksempel lagre den samme behandlingen fra en annen fane mens oppdateringen simuleres.
+     * Den siste oppdateringen bygger da på en utdatert behandling og skal ikke overskrive den første.
+     */
     @Test
     fun `Kan ikke lagre en oppdatering når behandlingen endres under simuleringen`() {
         val clock = TikkendeKlokke(fixedClockAt(3.mars(2025)))
@@ -458,16 +461,12 @@ class OppdaterMeldekortServiceTest {
                     saksbehandler = saksbehandler,
                 )
 
+                lateinit var lagretFraAnnenFane: MeldekortUnderBehandling
                 tac.utbetalingFakeKlient.underSimulering = {
-                    tac.meldekortContext.settMeldekortAkkumulatorService.settMeldekortAkkumulator(
-                        SettMeldekortAkkumulatorKommando(
-                            sakId = sak.id,
-                            meldekortId = behandling.id,
-                            saksbehandler = saksbehandler,
-                            erAkkumulator = true,
-                            correlationId = CorrelationId.generate(),
-                        ),
-                    ).getOrFail()
+                    lagretFraAnnenFane = tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
+                        kommando = behandling.tilOppdaterMeldekortKommando(saksbehandler),
+                        clock = clock,
+                    ).getOrFail().second
                 }
 
                 tac.meldekortContext.oppdaterMeldekortbehandlingService.oppdaterMeldekort(
@@ -475,9 +474,7 @@ class OppdaterMeldekortServiceTest {
                     clock = clock,
                 ) shouldBe KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig.left()
 
-                val lagret = tac.meldekortContext.meldekortbehandlingRepo.hent(behandling.id)!!
-                lagret.erAkkumulator shouldBe true
-                lagret.beregning shouldBe null
+                tac.meldekortContext.meldekortbehandlingRepo.hent(behandling.id) shouldBe lagretFraAnnenFane
             }
         }
     }

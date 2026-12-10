@@ -293,10 +293,11 @@ class AutomatiskMeldekortbehandlingJobb(
     /**
      * Legger meldekortet i sakens akkumulator, se [leggTilIMeldekortAkkumulator].
      * Saken hentes på nytt, og akkumulatoren lagres under sakens lås bare dersom ingen andre har endret den eller tatt kjeden i mellomtiden.
+     * En ny akkumulator lagres bare dersom saken fortsatt ikke har en åpen behandling som ikke er sendt til beslutning.
      * Akkumulatoren lagres før gosysoppgaven opprettes og statusen oppdateres, og et nytt forsøk legger ikke meldekortet til på nytt.
      *
      * @param prioritering prioriteringen meldekortet får i benken, som akkumulatoren arver dersom den ikke er prioritert fra før.
-     * @return false dersom meldekortet ikke kunne legges i akkumulatoren, men kan prøves på nytt, for eksempel fordi navkontoret ikke kunne hentes eller saksbehandler endret akkumulatoren samtidig.
+     * @return false dersom meldekortet ikke kunne legges i akkumulatoren, men kan prøves på nytt, for eksempel fordi navkontoret ikke kunne hentes eller saksbehandler tok akkumulatoren samtidig.
      */
     private suspend fun leggIAkkumulator(
         meldekort: BrukersMeldekort,
@@ -337,7 +338,7 @@ class AutomatiskMeldekortbehandlingJobb(
                 }
                 when (endring) {
                     is MeldekortAkkumulatorendring.Opprettet -> {
-                        if (lagrede.åpenAkkumulator != null) {
+                        if (lagrede.harÅpenBehandlingFørBeslutning) {
                             return@withTransactionContext false
                         }
                         meldekortbehandlingRepo.lagre(akkumulator, null, tx)

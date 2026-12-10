@@ -2,7 +2,6 @@ package no.nav.tiltakspenger.saksbehandling.meldekort.infra.jobb
 
 import arrow.core.nonEmptyListOf
 import io.kotest.matchers.collections.shouldBeEmpty
-import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -10,9 +9,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.CorrelationId
-import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
-import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.common.fixedClockAt
 import no.nav.tiltakspenger.libs.common.getOrFail
@@ -40,7 +37,6 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortbehandlingStatus
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.SettMeldekortAkkumulatorKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.avbryt.AvbrytMeldekortbehandlingKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.skalHaAkkumulatorKlarTilBehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandlingIverksatt
@@ -2021,81 +2017,83 @@ class AutomatiskMeldekortbehandlingJobbTest {
     }
 
     /**
-     * Saksbehandler har slått på akkumulatoren på en manuell behandling av kjeden, uten å prioritere den.
-     * Korrigeringen fra bruker gis opp med en gang og legges i akkumulatoren.
-     * Korrigeringen er mottatt før fristen for prioritering, så akkumulatoren arver prioriteringen.
+     * Saksbehandler har en åpen korrigering av første kjede som ikke er sendt til beslutning.
+     * Meldekortet på andre kjede kan da tas med i den behandlingen, så det opprettes ingen akkumulator.
+     * Meldekortet gis opp og må behandles manuelt fra benken.
      */
     @Test
-    fun `skal legge korrigering i åpen akkumulator på samme kjede og la akkumulatoren arve prioriteringen`() {
+    fun `skal ikke opprette akkumulator når saken har en åpen behandling som ikke er sendt til beslutning`() {
         runTest {
             withTestApplicationContext(clock = clock) { tac ->
                 val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
                 val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
-                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
-                val saksbehandler = ObjectMother.saksbehandler()
+                val sak = tac.sakMedFørsteKjedeBehandletAutomatisk()
 
-                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
-                    periode = vedtaksperiode,
-                    clock = clock,
-                )
-                val kjede = sak.meldeperiodeKjeder.first()
-                val meldeperiode = kjede.hentSisteMeldeperiode()
-
-                val korrigering = ObjectMother.brukersMeldekort(
-                    behandlesAutomatisk = true,
+                val (_, åpenBehandling) = tac.nyOpprettetMeldekortbehandling(
                     sakId = sak.id,
-                    meldeperiode = meldeperiode,
-                    mottatt = nå(clock).plusHours(1),
+                    kjedeId = sak.meldeperiodeKjeder.first().kjedeId,
                 )
-                val førsteMeldekort = ObjectMother.brukersMeldekort(
-                    behandlesAutomatisk = true,
-                    sakId = sak.id,
-                    meldeperiode = meldeperiode,
-                    mottatt = nå(clock),
-                    dager = korrigering.dager.let { dager ->
-                        val glemtDag = dager.first { it.status == InnmeldtStatus.DELTATT_UTEN_LØNN_I_TILTAKET }
-                        dager.map { if (it == glemtDag) it.copy(status = InnmeldtStatus.IKKE_TILTAKSDAG) else it }
-                    },
-                )
-                brukersMeldekortRepo.lagre(førsteMeldekort)
-                service.behandleBrukersMeldekort(clock)
-                brukersMeldekortRepo.hentForMeldekortId(førsteMeldekort.id)!!
-                    .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.BEHANDLET
+                val brukersMeldekort = tac.lagreMeldekortMedHelg(sak, kjedeIndeks = 1)
+                tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
 
-                val (_, akkumulator) = tac.nyOpprettetMeldekortbehandling(
-                    sakId = sak.id,
-                    kjedeId = kjede.kjedeId,
-                    saksbehandler = saksbehandler,
-                )
-                tac.settMeldekortAkkumulator(sak, akkumulator.id, saksbehandler)
-                akkumulator.prioritering shouldBe null
-
-                brukersMeldekortRepo.lagre(korrigering)
-                service.behandleBrukersMeldekort(fixedClockAt(korrigering.mottatt))
-
-                val prioritering =
-                    "Korrigert meldekort ble mottatt kort tid etter forrige meldekort for perioden, men kunne ikke behandles automatisk."
-                brukersMeldekortRepo.hentForMeldekortId(korrigering.id)!!.let {
-                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.HAR_ÅPEN_BEHANDLING
+                brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!.let {
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.KAN_IKKE_MELDE_HELG
                     it.behandlesAutomatisk shouldBe false
-                    it.prioritering!!.begrunnelse.verdi shouldBe prioritering
+                    it.behandlingId shouldBe null
                 }
-                meldekortbehandlingRepo.hent(akkumulator.id).shouldBeInstanceOf<MeldekortUnderBehandling>().let {
-                    it.erAkkumulator shouldBe true
-                    it.meldeperioder!!.brukersMeldekort.map { bm -> bm.id } shouldContain korrigering.id
-                    it.prioritering!!.begrunnelse.verdi shouldBe prioritering
+                meldekortbehandlingRepo.hentForSakId(sak.id)!!.let { behandlinger ->
+                    behandlinger.filter { it.erAkkumulator }.shouldBeEmpty()
+                    behandlinger.single { it.id == åpenBehandling.id } shouldBe åpenBehandling
                 }
             }
         }
     }
 
     /**
-     * En akkumulator som er sendt til beslutning, er ikke åpen, så meldekortet legges ikke i den.
-     * Kjeden regnes som behandlet manuelt, så meldekortet gis opp og må behandles manuelt fra benken.
-     * Det opprettes heller ingen ny akkumulator, siden kjeden fortsatt ligger i behandlingen hos beslutter.
+     * En korrigering av første kjede er sendt til beslutning, så saksbehandler kan ikke lenger ta med meldekortet der.
+     * Meldekortet på andre kjede legges derfor i en ny akkumulator.
      */
     @Test
-    fun `skal ikke legge meldekort i akkumulator som er sendt til beslutning`() {
+    fun `skal opprette akkumulator når saken bare har en åpen behandling som er sendt til beslutning`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
+                val sak = tac.sakMedFørsteKjedeBehandletAutomatisk()
+                val saksbehandler = ObjectMother.saksbehandler()
+
+                val (_, korrigering) = tac.oppdatertMeldekortbehandling(
+                    sakId = sak.id,
+                    kjedeId = sak.meldeperiodeKjeder.first().kjedeId,
+                    saksbehandler = saksbehandler,
+                )
+                tac.meldekortContext.sendMeldekortbehandlingTilBeslutterService.sendMeldekortTilBeslutter(
+                    korrigering.tilSendMeldekortTilBeslutterKommando(saksbehandler),
+                    clock,
+                ).getOrFail()
+                val brukersMeldekort = tac.lagreMeldekortMedHelg(sak, kjedeIndeks = 1)
+                tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
+
+                tac.meldekortContext.brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!.let {
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.KAN_IKKE_MELDE_HELG
+                    it.behandlesAutomatisk shouldBe false
+                }
+                val akkumulator = meldekortbehandlingRepo.hentForSakId(sak.id)!!.single { it.erAkkumulator }
+                    .shouldBeInstanceOf<MeldekortUnderBehandling>()
+                akkumulator.status shouldBe MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING
+                akkumulator.kjedeIder shouldBe listOf(sak.meldeperiodeKjeder[1].kjedeId)
+                akkumulator.meldeperioder!!.brukersMeldekort.map { it.id } shouldBe listOf(brukersMeldekort.id)
+                meldekortbehandlingRepo.hent(korrigering.id)!!.status shouldBe MeldekortbehandlingStatus.KLAR_TIL_BESLUTNING
+            }
+        }
+    }
+
+    /**
+     * En behandling som er sendt til beslutning, kan ikke ta imot flere meldekort.
+     * Kjeden regnes som behandlet manuelt, så meldekortet gis opp og må behandles manuelt fra benken.
+     * Det opprettes heller ingen akkumulator, siden kjeden fortsatt ligger i behandlingen hos beslutter.
+     */
+    @Test
+    fun `skal ikke opprette akkumulator for en kjede som ligger i en behandling som er sendt til beslutning`() {
         runTest {
             withTestApplicationContext(clock = clock) { tac ->
                 val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
@@ -2108,14 +2106,13 @@ class AutomatiskMeldekortbehandlingJobbTest {
                 )
                 val kjede = sak.meldeperiodeKjeder.first()
 
-                val (_, akkumulator) = tac.oppdatertMeldekortbehandling(
+                val (_, behandling) = tac.oppdatertMeldekortbehandling(
                     sakId = sak.id,
                     kjedeId = kjede.kjedeId,
                     saksbehandler = saksbehandler,
                 )
-                tac.settMeldekortAkkumulator(sak, akkumulator.id, saksbehandler)
                 tac.meldekortContext.sendMeldekortbehandlingTilBeslutterService.sendMeldekortTilBeslutter(
-                    akkumulator.tilSendMeldekortTilBeslutterKommando(saksbehandler),
+                    behandling.tilSendMeldekortTilBeslutterKommando(saksbehandler),
                     clock,
                 ).getOrFail()
 
@@ -2134,7 +2131,8 @@ class AutomatiskMeldekortbehandlingJobbTest {
                     it.behandlingId shouldBe null
                 }
                 meldekortbehandlingRepo.hentForSakId(sak.id)!!.single().let {
-                    it.erAkkumulator shouldBe true
+                    it.id shouldBe behandling.id
+                    it.erAkkumulator shouldBe false
                     it.status shouldBe MeldekortbehandlingStatus.KLAR_TIL_BESLUTNING
                     it.meldeperioder!!.brukersMeldekort.map { bm -> bm.id } shouldNotContain brukersMeldekort.id
                 }
@@ -2231,20 +2229,45 @@ class AutomatiskMeldekortbehandlingJobbTest {
         }
     }
 
-    private suspend fun TestApplicationContext.settMeldekortAkkumulator(
+    /** Iverksatt sak der første kjede er behandlet automatisk, slik at et meldekort på andre kjede kan valideres. */
+    private suspend fun TestApplicationContext.sakMedFørsteKjedeBehandletAutomatisk(): Sak {
+        val sak = søknadsbehandlingIverksattMedMeldeperioder(
+            periode = vedtaksperiode,
+            clock = clock,
+        )
+        val brukersMeldekort = ObjectMother.brukersMeldekort(
+            behandlesAutomatisk = true,
+            sakId = sak.id,
+            meldeperiode = sak.meldeperiodeKjeder.first().hentSisteMeldeperiode(),
+            mottatt = nå(clock),
+        )
+        meldekortContext.brukersMeldekortRepo.lagre(brukersMeldekort)
+        meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(clock)
+        meldekortContext.brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!
+            .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.BEHANDLET
+        return sak
+    }
+
+    /** Lagrer et meldekort med registrert helg, som saken ikke tillater, slik at det ikke kan behandles automatisk eller prøves på nytt. */
+    private fun TestApplicationContext.lagreMeldekortMedHelg(
         sak: Sak,
-        meldekortId: MeldekortId,
-        saksbehandler: Saksbehandler,
-    ) {
-        meldekortContext.settMeldekortAkkumulatorService.settMeldekortAkkumulator(
-            SettMeldekortAkkumulatorKommando(
-                sakId = sak.id,
-                meldekortId = meldekortId,
-                saksbehandler = saksbehandler,
-                erAkkumulator = true,
-                correlationId = CorrelationId.generate(),
-            ),
-        ).getOrFail()
+        kjedeIndeks: Int,
+    ): BrukersMeldekort {
+        val meldeperiode = sak.meldeperiodeKjeder[kjedeIndeks].hentSisteMeldeperiode()
+        val brukersMeldekort = ObjectMother.brukersMeldekort(
+            behandlesAutomatisk = true,
+            sakId = sak.id,
+            meldeperiode = meldeperiode,
+            mottatt = nå(clock),
+            dager = List(14) {
+                BrukersMeldekort.BrukersMeldekortDag(
+                    dato = meldeperiode.periode.fraOgMed.plusDays(it.toLong()),
+                    status = if (it < 7) InnmeldtStatus.DELTATT_UTEN_LØNN_I_TILTAKET else InnmeldtStatus.IKKE_BESVART,
+                )
+            },
+        )
+        meldekortContext.brukersMeldekortRepo.lagre(brukersMeldekort)
+        return brukersMeldekort
     }
 
     /** Lar alle senere oppslag av navkontor feile. */

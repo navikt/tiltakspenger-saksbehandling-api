@@ -19,7 +19,7 @@ sealed interface MeldekortAkkumulatorendring {
     val sak: Sak
     val akkumulator: MeldekortUnderBehandling
 
-    /** Saken hadde ingen åpen akkumulator, så det er opprettet en ny som er klar til behandling. */
+    /** Saken hadde verken en åpen akkumulator eller en annen åpen behandling som ikke er sendt til beslutning, så det er opprettet en ny akkumulator som er klar til behandling. */
     data class Opprettet(
         override val sak: Sak,
         override val akkumulator: MeldekortUnderBehandling,
@@ -38,12 +38,14 @@ sealed interface MeldekortAkkumulatorendring {
 
 /**
  * Legger meldekortet fra bruker i sakens akkumulator, når den automatiske behandlingen av meldekortet er gitt opp.
- * Ligger kjeden allerede i akkumulatoren, knyttes meldekortet til kjedens meldeperiodebehandling, og utfyllingen, beregningen og simuleringen beholdes.
- * Ellers legges kjeden til i den åpne akkumulatoren, også når den ikke har noen meldeperioder fra før, og beregningen, simuleringen og utbetalingskontrollen nulles ut, siden de ikke omfatter den nye kjeden.
+ * Ligger kjeden allerede i akkumulatoren, knyttes meldekortet til kjedens meldeperiodebehandling.
+ * Ellers legges kjeden til i den åpne akkumulatoren.
+ * En åpen akkumulator har aldri vært tatt av en saksbehandler, så den har verken beregning, simulering eller utbetalingskontroll som må nulles ut.
  * Har saken ingen åpen akkumulator, opprettes en ny som er klar til behandling, med navkontoret fra [hentNavkontor].
+ * Det opprettes ingen akkumulator dersom saken har en annen åpen behandling som ikke er sendt til beslutning, siden saksbehandler da kan ta med meldekortet der.
  *
  * @param prioritering prioriteringen meldekortet får i benken, som akkumulatoren arver dersom den ikke er prioritert fra før.
- * @return null dersom meldekortet ikke venter på behandling, eller kjeden har en annen åpen behandling som tar seg av meldekortet.
+ * @return null dersom meldekortet ikke venter på behandling, kjeden har en annen åpen behandling som tar seg av meldekortet, eller saken har en annen åpen behandling som ikke er sendt til beslutning.
  */
 suspend fun Sak.leggTilIMeldekortAkkumulator(
     brukersMeldekort: BrukersMeldekort,
@@ -62,7 +64,7 @@ suspend fun Sak.leggTilIMeldekortAkkumulator(
         null -> Unit
 
         is MeldekortUnderBehandling -> {
-            if (!åpenBehandlingForKjede.erAkkumulator) {
+            if (!åpenBehandlingForKjede.erÅpenAkkumulator) {
                 return null
             }
             // Behandlingen omfatter kjeden, så den har meldeperioder.
@@ -88,15 +90,15 @@ suspend fun Sak.leggTilIMeldekortAkkumulator(
 
     val akkumulator = meldekortbehandlinger.åpenAkkumulator
     if (akkumulator != null) {
+        // Akkumulatoren er opprettet med en kjede, og kjedene kan bare endres av en saksbehandler som har tatt den.
+        val meldeperioder = checkNotNull(akkumulator.meldeperioder)
         val oppdatert = akkumulator.copy(
             meldeperioder = Meldeperiodebehandlinger(
-                meldeperioder = (akkumulator.meldeperioder.orEmpty() + nyMeldeperiodebehandling(kjedeId, akkumulator.id))
+                meldeperioder = (meldeperioder + nyMeldeperiodebehandling(kjedeId, akkumulator.id))
                     .sortedBy { it.periode.fraOgMed }
                     .toNonEmptyListOrThrow(),
                 beregning = null,
             ),
-            simulering = null,
-            utbetalingskontroll = null,
             prioritering = akkumulator.prioritering ?: prioritering,
             sistEndret = nå,
         )
@@ -105,6 +107,10 @@ suspend fun Sak.leggTilIMeldekortAkkumulator(
             akkumulator = oppdatert,
             forventetSistEndret = akkumulator.sistEndret,
         )
+    }
+
+    if (meldekortbehandlinger.harÅpenBehandlingFørBeslutning) {
+        return null
     }
 
     val opprettet = nyMeldekortUnderBehandling(

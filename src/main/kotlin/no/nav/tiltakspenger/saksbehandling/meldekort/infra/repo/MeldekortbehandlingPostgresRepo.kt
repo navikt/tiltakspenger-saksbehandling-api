@@ -179,6 +179,7 @@ class MeldekortbehandlingPostgresRepo(
                     "skal_distribuere_vedtaksbrev" to meldekortbehandling.skalDistribuereVedtaksbrev,
                     "skal_journalfore_notat" to meldekortbehandling.skalJournalføreNotat,
                     "beslutter_endringer" to meldekortbehandling.beslutterEndringer.toDbJson(),
+                    "er_akkumulator" to meldekortbehandling.erAkkumulator,
                 ).asUpdate,
             )
             meldekortbehandling.klagebehandling?.let {
@@ -224,7 +225,8 @@ class MeldekortbehandlingPostgresRepo(
                         skal_journalfore_notat = :skal_journalfore_notat,
                         beslutter_endringer = :beslutter_endringer::jsonb,
                         prioritering_begrunnelse = :prioritering_begrunnelse,
-                        klagebehandling_id = :klagebehandling_id
+                        klagebehandling_id = :klagebehandling_id,
+                        er_akkumulator = er_akkumulator and :er_akkumulator
                     where id = :id
                     """,
                     "id" to meldekortbehandling.id.toString(),
@@ -248,6 +250,7 @@ class MeldekortbehandlingPostgresRepo(
                     "skal_distribuere_vedtaksbrev" to meldekortbehandling.skalDistribuereVedtaksbrev,
                     "skal_journalfore_notat" to meldekortbehandling.skalJournalføreNotat,
                     "beslutter_endringer" to meldekortbehandling.beslutterEndringer.toDbJson(),
+                    "er_akkumulator" to meldekortbehandling.erAkkumulator,
                     "prioritering_begrunnelse" to meldekortbehandling.prioritering?.begrunnelse?.verdi,
                     "klagebehandling_id" to meldekortbehandling.klagebehandling?.let { it.id.toString() },
                 ).asUpdate,
@@ -337,13 +340,15 @@ class MeldekortbehandlingPostgresRepo(
                         saksbehandler = :saksbehandler,
                         status = :status,
                         beslutter = CASE WHEN beslutter = :saksbehandler THEN null ELSE beslutter END,
-                        sist_endret = :sist_endret
+                        sist_endret = :sist_endret,
+                        er_akkumulator = :er_akkumulator
                     where id = :id and saksbehandler is null
                     """,
                     "id" to meldekortbehandling.id.toString(),
                     "saksbehandler" to meldekortbehandling.saksbehandler,
                     "status" to meldekortbehandling.status.toDb(),
                     "sist_endret" to meldekortbehandling.sistEndret,
+                    "er_akkumulator" to meldekortbehandling.erAkkumulator,
                 ).asUpdate,
             ) > 0
         }
@@ -498,6 +503,7 @@ class MeldekortbehandlingPostgresRepo(
                     "skal_distribuere_vedtaksbrev" to meldekortbehandling.skalDistribuereVedtaksbrev,
                     "skal_journalfore_notat" to meldekortbehandling.skalJournalføreNotat,
                     "beslutter_endringer" to meldekortbehandling.beslutterEndringer.toDbJson(),
+                    "er_akkumulator" to meldekortbehandling.erAkkumulator,
                 ).asUpdate,
             ) > 0
             if (oppdatert) {
@@ -506,28 +512,6 @@ class MeldekortbehandlingPostgresRepo(
                 }
             }
             oppdatert
-        }
-    }
-
-    override fun oppdaterErAkkumulator(
-        meldekortbehandling: Meldekortbehandling,
-        transactionContext: TransactionContext?,
-    ): Boolean {
-        return sessionFactory.withTransaction(transactionContext) { tx ->
-            tx.run(
-                sqlQuery(
-                    """
-                    update meldekortbehandling set
-                        er_akkumulator = :er_akkumulator,
-                        sist_endret = :sist_endret
-                    where id = :id and status = 'UNDER_BEHANDLING' and saksbehandler = :saksbehandler
-                    """,
-                    "id" to meldekortbehandling.id.toString(),
-                    "er_akkumulator" to meldekortbehandling.erAkkumulator,
-                    "sist_endret" to meldekortbehandling.sistEndret,
-                    "saksbehandler" to meldekortbehandling.saksbehandler,
-                ).asUpdate,
-            ) > 0
         }
     }
 
@@ -542,23 +526,16 @@ class MeldekortbehandlingPostgresRepo(
                     """
                     update meldekortbehandling set
                         meldeperioder = :meldeperioder::jsonb,
-                        beregninger = :beregninger::jsonb,
-                        simulering = case when :nullstill_simulering then null else simulering end,
-                        simulering_metadata = case when :nullstill_simulering then null else simulering_metadata end,
-                        utbetalingskontroll = :utbetalingskontroll::jsonb,
                         prioritering_begrunnelse = :prioritering_begrunnelse,
                         sist_endret = :sist_endret
                     where id = :id
                       and sist_endret = :forventet_sist_endret
                       and er_akkumulator
-                      and status in ('KLAR_TIL_BEHANDLING', 'UNDER_BEHANDLING')
+                      and status = 'KLAR_TIL_BEHANDLING'
                     """,
                     "id" to akkumulator.id.toString(),
                     "meldeperioder" to akkumulator.meldeperioder.tilDbJson(),
-                    "beregninger" to akkumulator.beregning?.tilBeregningerDbJsonString(),
-                    "utbetalingskontroll" to akkumulator.utbetalingskontroll?.tilUtbetalingskontrollDbJson(),
                     "prioritering_begrunnelse" to akkumulator.prioritering?.begrunnelse?.verdi,
-                    "nullstill_simulering" to (akkumulator.simulering == null),
                     "sist_endret" to akkumulator.sistEndret,
                     "forventet_sist_endret" to forventetSistEndret,
                 ).asUpdate,
@@ -641,7 +618,8 @@ class MeldekortbehandlingPostgresRepo(
                 skal_journalfore_notat = :skal_journalfore_notat,
                 skal_journalfore_vedtaksbrev = :skal_journalfore_vedtaksbrev,
                 skal_distribuere_vedtaksbrev = :skal_distribuere_vedtaksbrev,
-                beslutter_endringer = :beslutter_endringer::jsonb
+                beslutter_endringer = :beslutter_endringer::jsonb,
+                er_akkumulator = er_akkumulator and :er_akkumulator
         """
 
         fun hentForMeldekortId(

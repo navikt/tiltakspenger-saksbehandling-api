@@ -27,7 +27,7 @@ sealed interface KanIkkeOppdatereMeldekortbehandling {
     ) : KanIkkeOppdatereMeldekortbehandling
 
     /**
-     * Behandlingen er endret siden saksbehandleren hentet den, for eksempel fordi automatisk behandling har lagt et nytt meldekort i akkumulatoren.
+     * Behandlingen er endret siden saksbehandleren hentet den, for eksempel fordi saksbehandleren har lagret den fra en annen fane.
      * Oppdateringen ville ellers overskrevet endringen.
      */
     data object BehandlingenErEndretSamtidig : KanIkkeOppdatereMeldekortbehandling
