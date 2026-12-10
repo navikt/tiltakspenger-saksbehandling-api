@@ -90,6 +90,18 @@ data class BenkMeldekort(
     val status: BenkBehandlingsstatus,
     val type: BenkMeldekortType,
     /**
+     * Antallet meldeperioder raden dekker som er første innsending.
+     * For brukers meldekort er det kjedene der bruker ikke har sendt inn et meldekort før.
+     * For meldekortbehandlinger er det meldeperiodene som behandles for første gang.
+     */
+    val antallFørsteInnsendinger: Int,
+    /**
+     * Antallet meldeperioder raden dekker som er korrigering.
+     * For brukers meldekort er det kjedene der bruker har sendt inn et meldekort før.
+     * For meldekortbehandlinger er det meldeperiodene som er behandlet før.
+     */
+    val antallKorrigeringer: Int,
+    /**
      * Kjedene raden dekker, i kronologisk rekkefølge.
      * For brukers meldekort er det alle kjedene i saken med meldekort som venter på behandling.
      * For meldekortbehandlinger er det kjedene behandlingen dekker.

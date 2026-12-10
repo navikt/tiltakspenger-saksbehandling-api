@@ -140,6 +140,8 @@ class BenkGyldigeKommandoerTest {
         id = MeldekortId.random(),
         status = status,
         type = type,
+        antallFørsteInnsendinger = 1,
+        antallKorrigeringer = 0,
         meldeperioder = listOf(Periode(LocalDate.of(2025, 1, 6), LocalDate.of(2025, 1, 19))),
         prioritering = null,
     )
@@ -317,11 +319,11 @@ class BenkGyldigeKommandoerTest {
     inner class Meldekort {
 
         @Test
-        fun `innsendt meldekort har ingen kommandoer`() {
+        fun `ubehandlet meldekort har ingen kommandoer`() {
             meldekort(
                 status = BenkBehandlingsstatus.KLAR_TIL_BEHANDLING,
                 felles = felles(),
-                type = BenkMeldekortType.INNSENDT_MELDEKORT,
+                type = BenkMeldekortType.UBEHANDLET_MELDEKORT,
             ).finnGyldigeKommandoer(saksbehandler) shouldBe emptyList()
         }
 

@@ -452,7 +452,10 @@ class BenkPostgresRepo(
                                'KLAR_TIL_BESLUTNING', 'UNDER_BESLUTNING')
         """
 
-        /** Meldekortbehandlingene saksbehandler har startet. */
+        /**
+         * Meldekortbehandlingene saksbehandler har startet.
+         * Antallet første innsendinger og korrigeringer telles ut fra typen til hver meldeperiode i behandlingen.
+         */
         @Language("PostgreSQL")
         const val MELDEKORTBEHANDLINGER = """
             select
@@ -470,6 +473,14 @@ class BenkPostgresRepo(
                 null::timestamptz               as venter_til,
                 m.status::text                  as status,
                 'MELDEKORTBEHANDLING'::text     as type,
+                (
+                    select count(*) from jsonb_array_elements(m.meldeperioder) el
+                    where el ->> 'type' = 'FØRSTE_BEHANDLING'
+                )::int                          as antall_første_innsendinger,
+                (
+                    select count(*) from jsonb_array_elements(m.meldeperioder) el
+                    where el ->> 'type' = 'KORRIGERING'
+                )::int                          as antall_korrigeringer,
                 coalesce((
                     select jsonb_agg(el ->> 'kjedeId' order by el ->> 'kjedeId')
                     from jsonb_array_elements(m.meldeperioder) el
@@ -486,8 +497,8 @@ class BenkPostgresRepo(
          * Meldekortene fra bruker som ingen har tatt tak i (har aldri en tildelt saksbehandler eller beslutter).
          * Benken viser én rad per sak, med alle kjedene som venter, slik at en bruker ikke fyller benken med én rad per meldeperiode.
          * Hver kjede bidrar med siste ubehandlede innsending, og raden får id-en til den sist mottatte av dem.
-         * Har minst én kjede et meldekort til etterkontroll, får raden den typen.
-         * Ellers får raden typen kjedene har felles, eller `INNSENDT_OG_KORRIGERT_MELDEKORT` når typene er blandet.
+         * Har minst én kjede et meldekort til etterkontroll, får raden den typen, og ellers `UBEHANDLET_MELDEKORT`.
+         * Innsendingen er en korrigering når bruker har sendt inn et annet meldekort for samme kjede, og ellers en første innsending.
          */
         @Language("PostgreSQL")
         const val MELDEKORT_FRA_BRUKER = """
@@ -505,9 +516,11 @@ class BenkPostgresRepo(
                 null::date,
                 null::timestamptz,
                 'KLAR_TIL_BEHANDLING'::text,
-                case when bool_or(ventende.type = 'MELDEKORT_TIL_ETTERKONTROLL') then 'MELDEKORT_TIL_ETTERKONTROLL'::text
-                when count(distinct ventende.type) > 1 then 'INNSENDT_OG_KORRIGERT_MELDEKORT'::text
-                else min(ventende.type) end,
+                /* TODO: Fjern MELDEKORT_TIL_ETTERKONTROLL og kolonnen til_etterkontroll når alle meldekortene V289 markerte, er kontrollert. */
+                case when bool_or(ventende.til_etterkontroll) then 'MELDEKORT_TIL_ETTERKONTROLL'::text
+                else 'UBEHANDLET_MELDEKORT'::text end,
+                (count(*) filter (where not ventende.er_korrigering))::int,
+                (count(*) filter (where ventende.er_korrigering))::int,
                 jsonb_agg(mp.kjede_id order by mp.kjede_id),
                 (array_agg(ventende.prioritering_begrunnelse order by ventende.mottatt desc)
                     filter (where ventende.prioritering_begrunnelse is not null))[1],
@@ -519,14 +532,13 @@ class BenkPostgresRepo(
                     siste.meldeperiode_id,
                     siste.mottatt,
                     siste.prioritering_begrunnelse,
-                    /* TODO: Fjern MELDEKORT_TIL_ETTERKONTROLL og kolonnen til_etterkontroll når alle meldekortene V289 markerte, er kontrollert. */
-                    case when siste.til_etterkontroll then 'MELDEKORT_TIL_ETTERKONTROLL'::text
-                    when exists (
+                    siste.til_etterkontroll,
+                    exists (
                         select 1 from meldekort_bruker tidligere
                         where tidligere.sak_id = siste.sak_id
                           and tidligere.meldeperiode_kjede_id = siste.meldeperiode_kjede_id
                           and tidligere.id != siste.id
-                    ) then 'KORRIGERT_MELDEKORT'::text else 'INNSENDT_MELDEKORT'::text end as type
+                    ) as er_korrigering
                 from (
                     /*
                      * Siste ubehandlede innsending per kjede.
@@ -901,6 +913,8 @@ private fun Row.tilMeldekort(): BenkMeldekort = BenkMeldekort(
     id = MeldekortId.fromString(string("id")),
     status = tilBehandlingsstatus(),
     type = enum("type", BenkMeldekortType.entries),
+    antallFørsteInnsendinger = int("antall_første_innsendinger"),
+    antallKorrigeringer = int("antall_korrigeringer"),
     meldeperioder = tilMeldeperioder(),
     prioritering = tilPrioritering(),
 )

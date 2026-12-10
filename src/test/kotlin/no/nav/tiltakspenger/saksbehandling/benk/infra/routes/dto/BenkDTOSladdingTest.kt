@@ -209,6 +209,8 @@ class BenkDTOSladdingTest {
                     tilgang = tilgangDTO(),
                     personmarkører = personmarkørerDTO(),
                     status = BenkBehandlingsstatusDTO.UNDER_BEHANDLING,
+                    antallFørsteInnsendinger = 1,
+                    antallKorrigeringer = 0,
                     meldeperioder = listOf(PeriodeDTO(1.januar(2025).toString(), 14.januar(2025).toString())),
                     prioritering = prioriteringDTO(),
                     gyldigeKommandoer = gyldigeKommandoer,

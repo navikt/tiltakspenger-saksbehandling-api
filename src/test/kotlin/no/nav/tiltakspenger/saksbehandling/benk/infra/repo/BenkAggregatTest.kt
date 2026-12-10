@@ -879,7 +879,7 @@ class BenkAggregatTest {
 
             tac.benkContext.benkRepo.hentMeldekort(meldekortCommand()).behandlinger.single().let {
                 it.id shouldBe meldekortbehandling.id
-                it.type shouldBe BenkMeldekortType.MELDEKORTBEHANDLING
+                it.typeOgAntall() shouldBe Triple(BenkMeldekortType.MELDEKORTBEHANDLING, 0, 0)
                 it.meldeperioder shouldBe emptyList()
             }
         }
@@ -900,7 +900,7 @@ class BenkAggregatTest {
             oversikt.totalAntall shouldBe 2
             oversikt.behandlinger.single { it.felles.sakId == sakUtenBeregning.id }.let {
                 it.id shouldBe meldekortbehandling.id
-                it.type shouldBe BenkMeldekortType.MELDEKORTBEHANDLING
+                it.typeOgAntall() shouldBe Triple(BenkMeldekortType.MELDEKORTBEHANDLING, 1, 0)
                 it.status shouldBe BenkBehandlingsstatus.UNDER_BEHANDLING
                 it.meldeperioder shouldBe listOf(meldekortbehandling.periode)
                 it.felles.saksbehandler shouldBe ObjectMother.saksbehandler().navIdent
@@ -1000,7 +1000,7 @@ class BenkAggregatTest {
 
             // Raden dekker begge kjedene, og har id-en til det sist mottatte meldekortet.
             oversikt.behandlinger.single().let {
-                it.type shouldBe BenkMeldekortType.INNSENDT_OG_KORRIGERT_MELDEKORT
+                it.typeOgAntall() shouldBe Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 1)
                 it.id shouldBe innsendt.id
                 it.felles.startet shouldBe korrigering.mottatt
                 it.felles.sistEndret shouldBe innsendt.mottatt
@@ -1020,10 +1020,12 @@ class BenkAggregatTest {
             opprettMeldekortbehandlingForSakId(tac = tac, sakId = sak.id, kjedeId = korrigering.kjedeId)!!
 
             val kategori = repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER))
-            kategori.behandlinger.map { it.type }.toSet() shouldBe
-                setOf(BenkMeldekortType.MELDEKORTBEHANDLING, BenkMeldekortType.INNSENDT_MELDEKORT)
-            kategori.behandlinger.single { it.type == BenkMeldekortType.INNSENDT_MELDEKORT }.let {
-                it.type shouldBe BenkMeldekortType.INNSENDT_MELDEKORT
+            // Kjeden er behandlet automatisk før, så behandlingen er en korrigering.
+            kategori.behandlinger.map { it.typeOgAntall() }.toSet() shouldBe setOf(
+                Triple(BenkMeldekortType.MELDEKORTBEHANDLING, 0, 1),
+                Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 0),
+            )
+            kategori.behandlinger.single { it.type == BenkMeldekortType.UBEHANDLET_MELDEKORT }.let {
                 it.id shouldBe innsendt.id
                 it.felles.startet shouldBe innsendt.mottatt
                 it.meldeperioder shouldBe listOf(sak.meldeperiodeKjeder[1].periode)
@@ -1059,7 +1061,7 @@ class BenkAggregatTest {
 
             // Raden med alle meldekortene i saken er prioritert når minst ett av dem er det.
             repo.hentMeldekort(meldekortCommand()).behandlinger.map { it.type to it.prioritering } shouldBe listOf(
-                BenkMeldekortType.INNSENDT_OG_KORRIGERT_MELDEKORT to forventetPrioritering,
+                BenkMeldekortType.UBEHANDLET_MELDEKORT to forventetPrioritering,
             )
 
             val (_, behandling, _) = opprettMeldekortbehandlingForSakId(tac = tac, sakId = sak.id, kjedeId = korrigering.kjedeId)!!
@@ -1070,7 +1072,7 @@ class BenkAggregatTest {
                 command(BenkMeldekortFiltrering(null, null, null), BenkMeldekortKolonne.PERIODE, BenkSorteringRetning.DESC),
             ).behandlinger.map { it.type to it.prioritering } shouldBe listOf(
                 BenkMeldekortType.MELDEKORTBEHANDLING to forventetPrioritering,
-                BenkMeldekortType.INNSENDT_MELDEKORT to null,
+                BenkMeldekortType.UBEHANDLET_MELDEKORT to null,
             )
         }
     }
@@ -1135,7 +1137,7 @@ class BenkAggregatTest {
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
             val repo = tac.benkContext.benkRepo
 
-            repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.INNSENDT_MELDEKORT
+            repo.hentMeldekort(meldekortCommand()).behandlinger.single().typeOgAntall() shouldBe Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 0)
 
             // Behandlingen har behandlet meldekortet, så det faller bort fra benken.
             opprettOgIverksettMeldekortbehandling(tac = tac, sakId = sak.id, kjedeId = innsendt.kjedeId)!!
@@ -1146,7 +1148,7 @@ class BenkAggregatTest {
             mottaManueltMeldekortForKjede(tac, sak, kjedeIndeks = 0)
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
 
-            repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.KORRIGERT_MELDEKORT
+            repo.hentMeldekort(meldekortCommand()).behandlinger.single().typeOgAntall() shouldBe Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 0, 1)
 
             opprettOgIverksettMeldekortbehandling(tac = tac, sakId = sak.id, kjedeId = innsendt.kjedeId)!!
 
@@ -1166,7 +1168,7 @@ class BenkAggregatTest {
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
             val repo = tac.benkContext.benkRepo
 
-            repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.INNSENDT_MELDEKORT
+            repo.hentMeldekort(meldekortCommand()).behandlinger.single().typeOgAntall() shouldBe Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 0)
 
             val (_, behandling, _) = opprettMeldekortbehandlingForSakId(tac = tac, sakId = sak.id, kjedeId = innsendt.kjedeId)!!
 
@@ -1202,7 +1204,7 @@ class BenkAggregatTest {
             repo.hentMeldekort(meldekortCommand()).let {
                 it.totalAntall shouldBe 2
                 it.behandlinger.map { rad -> rad.type }.toSet() shouldBe
-                    setOf(BenkMeldekortType.MELDEKORTBEHANDLING, BenkMeldekortType.KORRIGERT_MELDEKORT)
+                    setOf(BenkMeldekortType.MELDEKORTBEHANDLING, BenkMeldekortType.UBEHANDLET_MELDEKORT)
             }
 
             // Når behandlingen lagres, knyttes den til korrigeringen, og korrigeringen faller bort.
@@ -1232,7 +1234,7 @@ class BenkAggregatTest {
             // Iverksettelsen er nyere enn korrigeringen, men behandlingen ble ikke lagret etter at korrigeringen kom, så korrigeringen er ikke behandlet.
             iverksettMeldekortbehandling(tac = tac, sakId = sak.id, meldekortId = tilBeslutning.id)!!
 
-            repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.KORRIGERT_MELDEKORT
+            repo.hentMeldekort(meldekortCommand()).behandlinger.single().typeOgAntall() shouldBe Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 0, 1)
         }
     }
 
@@ -1248,7 +1250,7 @@ class BenkAggregatTest {
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
             val repo = tac.benkContext.benkRepo
 
-            repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.INNSENDT_MELDEKORT
+            repo.hentMeldekort(meldekortCommand()).behandlinger.single().typeOgAntall() shouldBe Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 0)
 
             val meldeperiode = sak.meldeperiodeKjeder[0].hentSisteMeldeperiode()
             val (_, nyere) = mottaMeldekortRequest(
@@ -1292,13 +1294,13 @@ class BenkAggregatTest {
             }
 
             // Etterkontrollen går foran de andre typene på raden, og raden hører bare til etterkontrollkategorien.
-            repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL
+            repo.hentMeldekort(meldekortCommand()).behandlinger.single().typeOgAntall() shouldBe Triple(BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL, 2, 0)
             repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 1
             repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER)).totalAntall shouldBe 0
 
             opprettOgIverksettMeldekortbehandling(tac = tac, sakId = sak.id, kjedeId = innsendt.kjedeId)!!
 
-            repo.hentMeldekort(meldekortCommand()).behandlinger.single().type shouldBe BenkMeldekortType.INNSENDT_MELDEKORT
+            repo.hentMeldekort(meldekortCommand()).behandlinger.single().typeOgAntall() shouldBe Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 0)
             repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL)).totalAntall shouldBe 0
             repo.hentMeldekort(meldekortCommand(kategori = BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER)).totalAntall shouldBe 1
         }
@@ -1975,4 +1977,7 @@ class BenkAggregatTest {
         )
         return oppdatertSak to brukersMeldekort!!
     }
+
+    /** Kategorien vises i én kolonne og antallet første innsendinger og korrigeringer i en annen, så de sjekkes samlet. */
+    private fun BenkMeldekort.typeOgAntall() = Triple(type, antallFørsteInnsendinger, antallKorrigeringer)
 }
