@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.oppfølgingsenhet
 
+import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientMetadata
 
 /**

@@ -4,8 +4,8 @@ import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.raise.ensureNotNull
-import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangsvurderingAvvistÅrsak
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangsvurderingBulk
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangsvurderinger
@@ -28,7 +28,10 @@ data class TilgangBulkResponseDto(
         val brukerId: String,
         val status: Int,
         val detaljer: TilgangDetaljer?,
-    ) : Loggmaskert {
+    ) : Personopplysning {
+        override fun begrunnelse(): String =
+            "Inneholder fødselsnummer og resultat fra tilgangskontroll, som kan røpe at bruker har skjerming eller adressebeskyttelse."
+
         /** Maskerer [brukerId] (fnr, PII) slik at den ikke havner tilfeldigvis i logger. */
         override fun toString(): String = "TilgangResponse(brukerId=*****, status=$status)"
     }

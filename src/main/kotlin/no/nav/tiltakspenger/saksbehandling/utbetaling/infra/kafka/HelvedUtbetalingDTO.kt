@@ -1,12 +1,12 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka
 
-import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.Ulid
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
+import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
 import no.nav.tiltakspenger.libs.json.serialize
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
-import no.nav.tiltakspenger.saksbehandling.oppfølgingsenhet.Navkontor
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.tilUtbetalingerDTO
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utsjekk.kontrakter.felles.Satstype
@@ -31,7 +31,10 @@ data class HelvedUtbetalingDTO(
     val perioder: List<HelvedPeriodeDTO>,
     val saksbehandler: String?,
     val beslutter: String?,
-) : Loggmaskert {
+) : Personopplysning {
+    override fun begrunnelse(): String =
+        "Utbetalingsmeldingen inneholder fødselsnummer, utbetalingsbeløp og betalende enhet for bruker."
+
     override fun toString(): String = "HelvedUtbetalingDTO(sakId=$sakId, behandlingId=$behandlingId, personident=*****)"
 }
 

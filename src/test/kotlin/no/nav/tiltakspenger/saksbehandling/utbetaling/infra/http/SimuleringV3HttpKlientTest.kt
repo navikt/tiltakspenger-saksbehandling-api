@@ -11,6 +11,7 @@ import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.AuthTokenProvider
@@ -399,6 +400,6 @@ class SimuleringV3HttpKlientTest {
         val forrigeUtbetalingJson: String? = null,
         val meldeperiodeKjeder: MeldeperiodeKjeder,
         val saksbehandler: String,
-        val brukersNavkontor: no.nav.tiltakspenger.saksbehandling.oppfølgingsenhet.Navkontor,
+        val brukersNavkontor: Navkontor,
     )
 }

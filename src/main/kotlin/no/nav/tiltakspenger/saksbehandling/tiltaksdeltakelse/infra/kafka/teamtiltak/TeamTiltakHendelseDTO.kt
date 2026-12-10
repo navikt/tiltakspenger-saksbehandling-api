@@ -2,8 +2,8 @@ package no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.kafka.teamti
 
 import com.fasterxml.jackson.annotation.JsonEnumDefaultValue
 import com.fasterxml.jackson.annotation.JsonFormat
-import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.SakId
+import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelse
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.hendelse.TiltaksdeltakerHendelseId
@@ -30,7 +30,10 @@ data class TeamTiltakHendelseDTO(
     val feilregistrert: Boolean,
     val deltakerFnr: String?,
     val tiltakstype: String?,
-) : Loggmaskert {
+) : Personopplysning {
+    override fun begrunnelse(): String =
+        "Avtalemelding fra Team Tiltak inneholder fødselsnummer og opplysninger om brukers tiltaksdeltakelse."
+
     /**
      * Om tiltaket fratar retten til tiltakspenger (lønnstilskudd).
      * Speiler tiltakstypene fra Team Tiltak som fratar rett i libs (`teamTiltakkoderSomFratarRett`), som ikke er tilgjengelig herfra.

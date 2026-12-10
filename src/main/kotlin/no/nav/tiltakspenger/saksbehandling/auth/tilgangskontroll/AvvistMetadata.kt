@@ -1,7 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll
 
-import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
 
 /**
  * Metadata om en avvist tilgangsvurdering fra tilgangsmaskinen.
@@ -32,7 +32,10 @@ data class AvvistMetadata(
      * PII – kun for sikkerlogg/notoritet, aldri i vanlig logg.
      */
     val brukerIdent: Fnr,
-) : Loggmaskert {
+) : Personopplysning {
+    override fun begrunnelse(): String =
+        "Inneholder fødselsnummer og avvisningskode fra tilgangskontroll, som kan røpe at bruker har skjerming eller adressebeskyttelse."
+
     /** Maskerer [brukerIdent] (PII) slik at den ikke havner tilfeldigvis i logger. */
     override fun toString(): String = "AvvistMetadata(type=$type, avvisningskode=$avvisningskode, navIdent=$navIdent, brukerIdent=*****)"
 }

@@ -2,16 +2,16 @@ package no.nav.tiltakspenger.saksbehandling.utbetaling.domene
 
 import arrow.core.Either
 import no.nav.tiltakspenger.libs.common.CorrelationId
-import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.Ulid
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
+import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.rawResponseString
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.MeldeperiodeKjeder
-import no.nav.tiltakspenger.saksbehandling.oppfølgingsenhet.Navkontor
 
 interface Utbetalingsklient {
     suspend fun iverksett(
@@ -91,9 +91,12 @@ data class SendtUtbetaling(
 data class ProdusertUtbetaling(
     override val request: String,
 ) : UtbetalingResponse,
-    Loggmaskert {
+    Personopplysning {
     override val response: String? = null
     override val responseStatus: Int? = null
+
+    override fun begrunnelse(): String =
+        "Rå utbetalingspayload til Hel Ved inneholder fødselsnummer, utbetalingsbeløp og betalende enhet for bruker."
 
     override fun toString(): String = "ProdusertUtbetaling(request=*****)"
 }

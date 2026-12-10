@@ -1,8 +1,8 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.domene
 
-import no.nav.tiltakspenger.libs.common.Loggmaskert
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.nå
+import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
 import no.nav.tiltakspenger.saksbehandling.felles.Forsøkshistorikk
 import no.nav.tiltakspenger.saksbehandling.felles.Kafkaposisjon
 import java.time.Clock
@@ -49,9 +49,12 @@ data class RåUtbetalingskvittering(
     val sakId: SakId?,
     val utbetalingId: UtbetalingId?,
     val forsøkshistorikk: Forsøkshistorikk?,
-) : Loggmaskert {
+) : Personopplysning {
     val utbetalingskobling: Utbetalingskobling?
         get() = if (utbetalingId != null && sakId != null) Utbetalingskobling(utbetalingId, sakId) else null
+
+    override fun begrunnelse(): String =
+        "Rå utbetalingskvittering fra Kafka kan inneholde fødselsnummer og utbetalingsopplysninger om bruker."
 
     fun skalBehandles(clock: Clock): Boolean =
         behandlet == null && (forsøkshistorikk?.nesteForsøk?.let { it <= nå(clock) } ?: true)
