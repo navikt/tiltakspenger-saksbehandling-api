@@ -47,43 +47,34 @@ enum class BenkKlagebehandlingStatus {
 
 /**
  * Meldekortfanen samler både meldekortbehandlinger saksbehandler har startet, og meldekort fra bruker som venter på behandling.
- * Typen vises som radens kategori, mens filteret bare skiller på [kategori].
+ * Typen vises som radens kategori.
  * Om meldekortene er første innsending eller korrigering, telles per rad i [BenkMeldekort].
  */
-enum class BenkMeldekortType(val kategori: BenkMeldekortKategori) {
-    MELDEKORTBEHANDLING(BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER),
+enum class BenkMeldekortType {
+    MELDEKORTBEHANDLING,
 
     /** Benken samler brukers ventende meldekort på én rad per sak, både første innsendinger og korrigeringer. */
-    UBEHANDLET_MELDEKORT(BenkMeldekortKategori.MELDEKORT_OG_BEHANDLINGER),
+    UBEHANDLET_MELDEKORT,
 
     /**
      * Midlertidig kategori for korrigeringer den gamle benk-regelen feilaktig regnet som behandlet.
      * Se V289, som markerer dem.
      * TODO: Fjernes når alle de markerte meldekortene er kontrollert.
      */
-    MELDEKORT_TIL_ETTERKONTROLL(BenkMeldekortKategori.MELDEKORT_TIL_ETTERKONTROLL),
-}
-
-/**
- * Kategoriene meldekortfanen kan filtreres på, ut fra radens type.
- * Filteret finnes bare for å skille ut meldekortene til etterkontroll.
- * TODO: Fjernes sammen med [BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL].
- */
-enum class BenkMeldekortKategori {
-    MELDEKORT_OG_BEHANDLINGER,
     MELDEKORT_TIL_ETTERKONTROLL,
-    ;
-
-    val typer: List<BenkMeldekortType> get() = BenkMeldekortType.entries.filter { it.kategori == this }
 }
 
 /**
- * Om meldeperiodene på en rad i meldekortfanen er første innsending eller korrigering.
- * En rad kan ha begge typene, og hører da til begge i filteret.
+ * Typene meldekortfanen kan filtreres på.
+ * En rad med både første innsendinger og korrigeringer hører til begge de to typene.
+ * Rader til etterkontroll hører bare til [MELDEKORT_TIL_ETTERKONTROLL], selv om de også har første innsendinger eller korrigeringer.
  */
-enum class BenkMeldekortInnsendingstype {
+enum class BenkMeldekortTypefilter {
     FØRSTE_INNSENDING,
     KORRIGERING,
+
+    /** TODO: Fjernes sammen med [BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL]. */
+    MELDEKORT_TIL_ETTERKONTROLL,
 }
 
 /**
