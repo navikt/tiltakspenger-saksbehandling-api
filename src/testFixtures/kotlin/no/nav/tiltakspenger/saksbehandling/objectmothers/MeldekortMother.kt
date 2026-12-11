@@ -1113,6 +1113,7 @@ interface MeldekortMother : MotherOfAllMothers {
         skalDistribuereVedtaksbrev: Boolean = false,
         skalJournalføreNotat: Boolean = false,
         prioritering: Prioritering? = null,
+        sistEndret: LocalDateTime? = null,
     ): OppdaterMeldekortbehandlingKommando {
         return OppdaterMeldekortbehandlingKommando(
             sakId = sakId,
@@ -1126,7 +1127,7 @@ interface MeldekortMother : MotherOfAllMothers {
             skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
             skalJournalføreNotat = skalJournalføreNotat,
             prioritering = prioritering,
-            sistEndret = null,
+            sistEndret = sistEndret,
         )
     }
 

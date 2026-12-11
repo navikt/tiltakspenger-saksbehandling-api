@@ -152,6 +152,7 @@ private fun Meldekortbehandling.avbryt(
         prioritering = prioritering,
         ventestatus = ventestatus,
         klagebehandling = klagebehandling,
-        erAkkumulator = erAkkumulator,
+        // En avbrutt behandling samler ikke lenger meldekort.
+        erAkkumulator = false,
     )
 }

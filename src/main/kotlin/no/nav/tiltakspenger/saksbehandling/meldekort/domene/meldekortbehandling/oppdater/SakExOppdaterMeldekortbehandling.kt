@@ -21,11 +21,13 @@ suspend fun Sak.oppdaterMeldekort(
     simuler: (suspend (Meldekortbehandling) -> Either<KunneIkkeSimulere, SimuleringMedMetadata>),
     clock: Clock,
 ): Either<KanIkkeOppdatereMeldekortbehandling, Triple<Sak, MeldekortUnderBehandling, SimuleringMedMetadata?>> {
-    val meldekortbehandling = this.meldekortbehandlinger.hentMeldekortbehandling(kommando.meldekortId) as MeldekortUnderBehandling
+    val behandling = this.meldekortbehandlinger.hentMeldekortbehandling(kommando.meldekortId)
 
-    if (kommando.sistEndret != null && kommando.sistEndret != meldekortbehandling.sistEndret) {
+    // Sjekkes før typen, siden behandlingen kan være sendt til beslutning eller avbrutt fra en annen fane.
+    if (kommando.sistEndret != null && kommando.sistEndret != behandling?.sistEndret) {
         return KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig.left()
     }
+    val meldekortbehandling = behandling as MeldekortUnderBehandling
 
     this.meldekortbehandlinger.kjederMedAnnenÅpenBehandling(
         kjedeIder = kommando.meldeperioder.map { it.kjedeId },
