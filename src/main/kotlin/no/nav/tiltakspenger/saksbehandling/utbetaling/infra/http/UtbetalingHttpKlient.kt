@@ -18,6 +18,7 @@ import no.nav.tiltakspenger.libs.httpklient.infra.HttpKlientConfig
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.AuthTokenProvider
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.KlientAuth
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.NavHeadere
+import no.nav.tiltakspenger.libs.httpklient.infra.kall.Nullregel
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.SerialisertJson
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.Statusregel
 import no.nav.tiltakspenger.libs.httpklient.infra.transport.HttpTransport
@@ -156,7 +157,7 @@ class UtbetalingHttpKlient(
         return simuleringsKlient.postJsonEllerNull<SimuleringResponseDTO>(
             uri = simuleringUri,
             body = SerialisertJson(jsonPayload),
-            nullVedStatus = setOf(204),
+            nullVed = Nullregel.VedStatus(204),
             godta = Statusregel.Eksakt(200),
         ).mapLeft { it.tilKunneIkkeSimulere() }
             .flatMap { response ->

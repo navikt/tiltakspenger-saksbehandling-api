@@ -309,6 +309,16 @@ class UtbetalingHttpKlientTest {
     }
 
     @Test
+    fun `simuler - 200 med json null gir UkjentFeil med DeserializationError`() {
+        val transport = FakeHttpTransport().apply { leggIKøJson("null") }
+
+        runTest {
+            val feil = simuler(transport).leftOrNull().shouldBeInstanceOf<KunneIkkeSimulere.UkjentFeil>().feil
+            feil.shouldBeInstanceOf<HttpKlientError.DeserializationError>().body shouldBe "null"
+        }
+    }
+
+    @Test
     fun `simuler - annen feilstatus gir UkjentFeil`() {
         val transport = FakeHttpTransport().apply { leggIKøStatus(statusCode = 500, body = "feil", contentType = "text/plain") }
 
