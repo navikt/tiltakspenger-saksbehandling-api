@@ -9,4 +9,4 @@ private val ytelsetypePerKode: Map<String, Ytelsetype> = mapOf(
 
 val henteteYtelsestyperUngSak: Set<String> = ytelsetypePerKode.keys
 
-fun String.tilYtelsetypeFraUngSak(): Ytelsetype? = ytelsetypePerKode[this]
+fun String.ungSakTilYtelsetype(): Ytelsetype? = ytelsetypePerKode[this]

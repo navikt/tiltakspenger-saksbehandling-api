@@ -23,7 +23,7 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.request.UngSakHentVedtakJsonRequest
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.UngSakVedtakJsonResponse
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.tellUkjenteYtelsestyperFraUngSak
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.ungSakTellUkjenteYtelsestyper
 import java.net.URI
 import java.time.Clock
 import kotlin.time.Duration
@@ -39,10 +39,10 @@ import kotlin.time.Duration.Companion.seconds
  * Slack: #team-sykdom-i-familien
  * Teamkatalog: https://teamkatalogen.nav.no/team/ab88a5cb-8955-4921-afd3-e78caf14c694
  *
- * Tidsbudsjett: ett forsøk med 3 s oppkobling og 6 s svar gir verste tilfelle 9 s per kall.
+ * Tidsbudsjett: hvert HTTP-kall har 3 s oppkobling og 6 s total timeout (som dekker både oppkobling og svar), pluss opptil 5 s for Texas-tokenkall, altså opptil 11 s per forsøk.
  * Vi kaller tjenesten synkront når saksbehandlingen henter saksopplysninger, så grensene må være stramme for å begrense ventetiden.
  * Ung-sak slår selv opp historiske aktør-ID-er, så klienten sender bare ett kall per person.
- * Klienten bruker ingen generell retry (`Retry.Ingen`), men `HttpKlient` gjør ett ekstra forsøk med ferskt token ved 401 (verste tilfelle opptil 18 s).
+ * Klienten bruker ingen generell retry (`Retry.Ingen`), men `HttpKlient` gjør ett ekstra forsøk med ferskt token ved 401 (verste tilfelle opptil 22 s).
  * Tidsgrensene er foreløpige inntil vi har målt responstidene i dev.
  */
 class UngSakHttpKlient(
@@ -86,16 +86,17 @@ class UngSakHttpKlient(
             headere = listOf(NavHeadere.navCallid(verdi = correlationId.toString())),
             body = SerialisertJson(jsonPayload),
             godta = Statusregel.Eksakt(200),
-        ).onRight { response ->
-            // Teller ukjente ytelsestyper før toDomain slik at vi fanger dem også hvis mappingen feiler.
-            // Telleren brukes bare som signal på at en ukjent type har forekommet, ikke til eksakt antall.
-            meterRegistry.tellUkjenteYtelsestyperFraUngSak(
-                ytelsestyper = response.body.vedtak.map { ungSakVedtakJsonResponseBody ->
-                    ungSakVedtakJsonResponseBody.ytelse
-                },
-            )
-        }.flatMap { response ->
-            response.tryMap { it.toDomain(periode) }
+        ).flatMap { response ->
+            response.tryMap { body ->
+                // Teller ukjente ytelsestyper før toDomain slik at vi fanger dem også hvis mappingen feiler.
+                // Telleren brukes bare som signal på at en ukjent type har forekommet, ikke til eksakt antall.
+                meterRegistry.ungSakTellUkjenteYtelsestyper(
+                    ytelsestyper = body.vedtak.map { ungSakVedtakJsonResponseBody ->
+                        ungSakVedtakJsonResponseBody.ytelse
+                    },
+                )
+                body.toDomain(periode)
+            }
         }
     }
 }

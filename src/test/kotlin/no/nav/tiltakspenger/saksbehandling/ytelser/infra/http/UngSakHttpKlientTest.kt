@@ -22,11 +22,13 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.UngSakHttpKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.request.UngSakHentVedtakJsonRequest
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.UngSakVedtakJsonResponse
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.collections.emptyList
 
 class UngSakHttpKlientTest {
     private val baseUrl = "http://ung-sak.test"
@@ -136,6 +138,7 @@ class UngSakHttpKlientTest {
         transport.mottatteKall.single().also { kall ->
             kall.metode shouldBe "POST"
             kall.uri.toString() shouldBe "$baseUrl/ung/sak/api/ekstern/ytelse/v1/vedtak"
+            kall.request.headers().firstValue("Accept").get() shouldBe "application/json"
             kall.request.headers().firstValue("Nav-Callid").get() shouldBe correlationId.value
         }
     }
@@ -626,7 +629,7 @@ class UngSakHttpKlientTest {
     }
 
     @Test
-    fun `henter vedtak - toDomain feiler ved ugyldig dato`() {
+    fun `henter vedtak - ugyldig datoformat i JSON gir DeserializationError`() {
         val transport = FakeHttpTransport().apply {
             leggIKøJson(
                 json = """
@@ -654,14 +657,13 @@ class UngSakHttpKlientTest {
         }
 
         runTest {
-            client(transport).hentYtelserFraUngSak(fnr, periode, correlationId).also { resultat ->
-                resultat.isLeft() shouldBe true
-                resultat.mapLeft { feil ->
-                    val deserialiseringsfeil = feil.shouldBeInstanceOf<HttpKlientError.DeserializationError>()
-                    deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "ABC"
-                    deserialiseringsfeil.toString() shouldNotContain "ABC"
-                }
-            }
+            val deserialiseringsfeil = client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
+
+            deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "ABC"
+            deserialiseringsfeil.toString() shouldNotContain "ABC"
         }
     }
 
@@ -751,5 +753,129 @@ class UngSakHttpKlientTest {
             deserialiseringsfeil.metadata.rawResponseString.shouldNotBeNull() shouldContain "HEMMELIG_YTELSE"
             deserialiseringsfeil.toString() shouldNotContain "HEMMELIG_YTELSE"
         }
+    }
+
+    @Test
+    fun `henter vedtak - ukjent kode telles selv om perioden filtreres bort`() {
+        val transport = FakeHttpTransport().apply {
+            leggIKøJson(
+                json = """
+                    {
+                        "vedtak": [
+                            {
+                                "ytelse": "UKJENT_YTELSE",
+                                "perioder": [
+                                    {
+                                        "fom": "2025-01-20",
+                                        "tom": "2025-05-18"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                """.trimIndent(),
+                statusCode = 200,
+            )
+        }
+
+        val meterRegistry = SimpleMeterRegistry()
+
+        runTest {
+            client(transport, meterRegistry).hentYtelserFraUngSak(fnr, periode, correlationId) shouldBe emptyList<Ytelse>().right()
+        }
+
+        fun antall(årsak: String) =
+            meterRegistry.get("tpts_saksbehandlingapi_ungsak_ukjente_ytelser").tag("ytelsestype", årsak).counter().count()
+
+        antall("UKJENT_YTELSE") shouldBe 1.0
+    }
+
+    @Test
+    fun `henter vedtak - ukjent kode telles selv om toDomain feiler`() {
+        val transport = FakeHttpTransport().apply {
+            leggIKøJson(
+                json = """
+                    {
+                        "vedtak": [
+                            {
+                                "ytelse": "UKJENT_YTELSE",
+                                "perioder": [
+                                    {
+                                        "tom": "2025-01-20",
+                                        "fom": "2025-05-18"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                """.trimIndent(),
+                statusCode = 200,
+            )
+        }
+
+        val meterRegistry = SimpleMeterRegistry()
+
+        runTest {
+            client(transport, meterRegistry).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
+        }
+
+        fun antall(årsak: String) =
+            meterRegistry.get("tpts_saksbehandlingapi_ungsak_ukjente_ytelser").tag("ytelsestype", årsak).counter().count()
+
+        antall("UKJENT_YTELSE") shouldBe 1.0
+    }
+
+    @Test
+    fun `henter vedtak - JSON null i 200-svar gir DeserializationError`() {
+        val transport = FakeHttpTransport().apply {
+            leggIKøJson(
+                json = "null",
+                statusCode = 200,
+            )
+        }
+
+        runTest {
+            client(transport).hentYtelserFraUngSak(fnr, periode, correlationId)
+                .leftOrNull()
+                .shouldNotBeNull()
+                .shouldBeInstanceOf<HttpKlientError.DeserializationError>()
+        }
+    }
+
+    @Test
+    fun `UngSakHentVedtakJsonRequest maskerer ident i toString`() {
+        val request = UngSakHentVedtakJsonRequest(
+            ident = fnr.verdi,
+            fom = periode.fraOgMed,
+            tom = periode.tilOgMed,
+        )
+
+        request.toString() shouldNotContain fnr.verdi
+        request.toString() shouldBe "UngSakHentVedtakJsonRequest(ident=*****, fom=2024-01-01, tom=2024-01-31)"
+    }
+
+    @Test
+    fun `UngSakVedtakJsonResponse maskerer vedtak i toString`() {
+        val response = UngSakVedtakJsonResponse(
+            vedtak = listOf(
+                UngSakVedtakJsonResponse.UngSakVedtakJsonResponseBody(
+                    ytelse = "AKTIVITETSPENGER",
+                    perioder = listOf(
+                        UngSakVedtakJsonResponse.Rettighetsperiode(
+                            fom = LocalDate.of(2024, 1, 5),
+                            tom = LocalDate.of(2024, 1, 20),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        response.toString() shouldNotContain "AKTIVITETSPENGER"
+        response.toString() shouldNotContain "2024-01-05"
+        response.toString() shouldNotContain "2024-01-20"
+        response.toString() shouldBe "UngSakVedtakJsonResponse(vedtak=*****)"
     }
 }

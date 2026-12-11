@@ -45,4 +45,4 @@ private val ytelsetypePerTekst: Map<String, Ytelsetype> = mapOf(
 val henteteYtelsestyperSokosUtbetal: Set<String> = ytelsetypePerTekst.keys
 
 /** Null når teksten ikke er en type vi henter. */
-fun String.tilYtelsetype(): Ytelsetype? = ytelsetypePerTekst[this]
+fun String.sokosTilYtelsetype(): Ytelsetype? = ytelsetypePerTekst[this]

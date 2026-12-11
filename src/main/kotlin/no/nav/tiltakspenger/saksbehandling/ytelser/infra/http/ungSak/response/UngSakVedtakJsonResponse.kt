@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response
 
+import no.nav.tiltakspenger.libs.common.personopplysning.Personopplysning
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.leggSammen
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
@@ -7,7 +8,7 @@ import java.time.LocalDate
 
 class UngSakVedtakJsonResponse(
     val vedtak: List<UngSakVedtakJsonResponseBody>,
-) {
+) : Personopplysning {
     class UngSakVedtakJsonResponseBody(
         val ytelse: String,
         val perioder: List<Rettighetsperiode>,
@@ -22,6 +23,11 @@ class UngSakVedtakJsonResponse(
         val fom: LocalDate,
         val tom: LocalDate,
     )
+
+    override fun begrunnelse(): String =
+        "Inneholder opplysninger om hvilke ytelser personen har vedtak om fra ung-sak (aktivitetspenger og ungdomsprogramytelsen) og periodene vedtakene gjelder."
+
+    override fun toString(): String = "UngSakVedtakJsonResponse(vedtak=*****)"
 
     /**
      * Slår sammen tilstøtende og overlappende rettighetsperioder per ytelseskode før overlapp mot [periode] sjekkes, mens hull mellom perioder består.
@@ -41,7 +47,7 @@ class UngSakVedtakJsonResponse(
 
             if (sammenslåttePerioder.isEmpty()) return@mapNotNull null
 
-            val ytelsetype = kode.tilYtelsetypeFraUngSak()
+            val ytelsetype = kode.ungSakTilYtelsetype()
 
             if (ytelsetype != null) {
                 Ytelse.Kjent(

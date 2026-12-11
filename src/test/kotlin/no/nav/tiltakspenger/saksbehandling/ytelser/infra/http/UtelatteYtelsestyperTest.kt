@@ -6,10 +6,10 @@ import io.kotest.matchers.collections.shouldNotContainAnyOf
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetal
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tilYtelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.sokosTilYtelsetype
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.henteteYtelsestyperUngSak
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.tilYtelsetypeFraUngSak
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.ungSakTilYtelsetype
 import org.junit.jupiter.api.Test
 
 class UtelatteYtelsestyperTest {
@@ -17,22 +17,22 @@ class UtelatteYtelsestyperTest {
 
     @Test
     fun `alle typene kommer fra sokos-utbetaldata eller ung-sak, så en ny type ikke glemmes`() {
-        val fraSokos = henteteYtelsestyperSokosUtbetal.map { it.tilYtelsetype() }.toSet()
-        val fraUngSak = henteteYtelsestyperUngSak.map { it.tilYtelsetypeFraUngSak() }.toSet()
+        val fraSokos = henteteYtelsestyperSokosUtbetal.map { it.sokosTilYtelsetype() }.toSet()
+        val fraUngSak = henteteYtelsestyperUngSak.map { it.ungSakTilYtelsetype() }.toSet()
 
         fraSokos + fraUngSak shouldBe Ytelsetype.entries.toSet()
     }
 
     @Test
     fun `begge stavemåtene av Statens pensjonskasse gir SPK`() {
-        "Statens pensjonskasse".tilYtelsetype() shouldBe Ytelsetype.SPK
-        "Statens pensjonkasse".tilYtelsetype() shouldBe Ytelsetype.SPK
+        "Statens pensjonskasse".sokosTilYtelsetype() shouldBe Ytelsetype.SPK
+        "Statens pensjonkasse".sokosTilYtelsetype() shouldBe Ytelsetype.SPK
     }
 
     // Fellestesten består selv om vi fjerner koblingen i Sokos, fordi ung-sak også dekker ungdomsprogramytelsen.
     @Test
     fun `Ungdomsprogram ytelse fra sokos-utbetaldata gir UNGDOMSPROGRAMYTELSE`() {
-        "Ungdomsprogram ytelse".tilYtelsetype() shouldBe Ytelsetype.UNGDOMSPROGRAMYTELSE
+        "Ungdomsprogram ytelse".sokosTilYtelsetype() shouldBe Ytelsetype.UNGDOMSPROGRAMYTELSE
     }
 
     @Test

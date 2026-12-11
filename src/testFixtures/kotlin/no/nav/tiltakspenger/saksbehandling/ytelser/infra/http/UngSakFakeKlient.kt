@@ -21,7 +21,7 @@ class UngSakFakeKlient : UngSakKlient {
     private val mottatteOppslag = CopyOnWriteArrayList<Oppslag>()
 
     data class Oppslag(
-        val ident: Fnr,
+        val fnr: Fnr,
         val periode: Periode,
     )
 
@@ -32,7 +32,7 @@ class UngSakFakeKlient : UngSakKlient {
         periode: Periode,
         correlationId: CorrelationId,
     ): Either<HttpKlientError, List<Ytelse>> {
-        mottatteOppslag.add(Oppslag(ident = fnr, periode = periode))
+        mottatteOppslag.add(Oppslag(fnr = fnr, periode = periode))
         return svarPerFnr[fnr] ?: emptyList<Ytelse>().right()
     }
 

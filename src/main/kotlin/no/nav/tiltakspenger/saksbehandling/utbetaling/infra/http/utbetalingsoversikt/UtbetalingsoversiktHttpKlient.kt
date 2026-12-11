@@ -26,7 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktgrunnlag
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktsvar
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tellUkjenteYtelsestyper
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.sokosTellUkjenteYtelsestyper
 import java.net.URI
 import java.time.Clock
 import kotlin.time.Duration
@@ -56,7 +56,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Kalleren må derfor holde seg innenfor åpningstidene og stoppe ved første feil som rammer alle saker.
  *
- * Ytelsestyper vi ikke kjenner, telles med [tellUkjenteYtelsestyper] ved vellykket oppslag, så vi ser hvilke typer som mangler i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetal] eller [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper].
+ * Ytelsestyper vi ikke kjenner, telles med [sokosTellUkjenteYtelsestyper] ved vellykket oppslag, så vi ser hvilke typer som mangler i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetal] eller [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper].
  */
 class UtbetalingsoversiktHttpKlient(
     baseUrl: String,
@@ -117,7 +117,7 @@ class UtbetalingsoversiktHttpKlient(
             avgrenset.utbetalinger.tilRegistrerteUtbetalinger()
                 .mapLeft { KunneIkkeHenteUtbetalingsoversikt.UgyldigInnhold(feil = it, metadata = response.metadata) }
                 .map { utbetalinger ->
-                    meterRegistry.tellUkjenteYtelsestyper(response.body.flatMap { it.ytelseListe }.map { it.ytelsestype })
+                    meterRegistry.sokosTellUkjenteYtelsestyper(response.body.flatMap { it.ytelseListe }.map { it.ytelsestype })
                     Utbetalingsoversiktsvar(
                         utbetalinger = utbetalinger,
                         avgrensetSvar = serialize(avgrenset.utbetalinger),

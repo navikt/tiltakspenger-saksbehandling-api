@@ -27,8 +27,8 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.YtelserMedMetadata
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.request.SokosHentUtbetalingsinformasjonRequest
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.SokosUtbetalingResponse
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tellUkjenteYtelsestyper
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.tilYtelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.sokosTellUkjenteYtelsestyper
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.sokosTilYtelsetype
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper
 import java.net.URI
 import java.time.Clock
@@ -126,13 +126,13 @@ class SokosUtbetaldataHttpClient(
 
     /** Utelatte typer forkastes; hver tekst blir én ytelse, så begge stavemåtene av samme type gir to. */
     private fun List<MottattYtelse>.tilYtelser(): List<Ytelse> {
-        meterRegistry.tellUkjenteYtelsestyper(map { it.kildetekst })
+        meterRegistry.sokosTellUkjenteYtelsestyper(map { it.kildetekst })
         return this
             .filterNot { it.kildetekst in utelatteYtelsestyper }
             .groupBy { it.kildetekst }
             .map { (kildetekst, ytelser) ->
                 val perioder = ytelser.map { it.periode }
-                val ytelsetype = kildetekst?.tilYtelsetype()
+                val ytelsetype = kildetekst?.sokosTilYtelsetype()
                 if (ytelsetype == null) {
                     Ytelse.Ukjent(kildetekst = kildetekst, perioder = perioder)
                 } else {
