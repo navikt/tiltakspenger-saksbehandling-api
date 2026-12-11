@@ -2624,6 +2624,65 @@ class AutomatiskMeldekortbehandlingJobbTest {
     }
 
     /**
+     * Den eldre innsendingen er lagret etter at den nyere ble behandlet i en avbrutt behandling, og er derfor erstattet av den.
+     * Den avbrutte behandlingen er ikke blant de behandlede meldekortene for kjeden, så det er ikke dem som stopper den eldre innsendingen.
+     */
+    @Test
+    fun `skal ikke behandle automatisk et eldre meldekort når en nyere innsending er behandlet i en avbrutt behandling`() {
+        runTest {
+            withTestApplicationContext(clock = clock) { tac ->
+                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
+
+                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
+                    periode = vedtaksperiode,
+                    clock = clock,
+                )
+                val kjede = sak.meldeperiodeKjeder.first()
+
+                val nyere = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = false,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = 1.april(2025).atTime(10, 0),
+                )
+                brukersMeldekortRepo.lagre(nyere)
+                val (_, behandling) = tac.nyOpprettetMeldekortbehandling(
+                    sakId = sak.id,
+                    kjedeId = kjede.kjedeId,
+                )
+                tac.meldekortContext.avbrytMeldekortbehandlingService.avbryt(
+                    AvbrytMeldekortbehandlingKommando(
+                        sakId = sak.id,
+                        meldekortId = behandling.id,
+                        begrunnelse = "Behandles ikke".toNonBlankString(),
+                        markerMeldekortSomBehandlet = true,
+                        saksbehandler = ObjectMother.saksbehandler(),
+                        correlationId = CorrelationId.generate(),
+                    ),
+                ).getOrFail()
+
+                val eldre = ObjectMother.brukersMeldekort(
+                    behandlesAutomatisk = true,
+                    sakId = sak.id,
+                    meldeperiode = kjede.hentSisteMeldeperiode(),
+                    mottatt = 1.april(2025).atTime(9, 0),
+                )
+                brukersMeldekortRepo.lagre(eldre)
+
+                service.behandleBrukersMeldekort(clock)
+
+                tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.godkjenteMeldekort.shouldBeEmpty()
+                brukersMeldekortRepo.hentForMeldekortId(eldre.id)!!.let {
+                    it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.NYERE_INNSENDING_ER_BEHANDLET
+                    it.behandlesAutomatisk shouldBe false
+                    it.behandlingId shouldBe null
+                }
+            }
+        }
+    }
+
+    /**
      * Den nyere innsendingen er behandlet automatisk og har erstattet den eldre, som ble lagret etter behandlingen og ikke kunne behandles automatisk.
      * En manuell behandling av kjeden tar derfor ikke med den eldre innsendingen.
      */

@@ -37,7 +37,7 @@ fun Sak.venterPåBehandling(brukersMeldekort: BrukersMeldekort): Boolean {
  * Om en nyere innsending for kjeden er behandlet, slik at meldekortet er erstattet av den.
  * Det skjer når meldekortet lagres etter at den nyere innsendingen er behandlet, siden behandlingen da ikke kunne knyttes til det.
  */
-private fun Sak.erErstattetAvNyereBehandlet(brukersMeldekort: BrukersMeldekort): Boolean {
+fun Sak.erErstattetAvNyereBehandlet(brukersMeldekort: BrukersMeldekort): Boolean {
     return this.brukersMeldekort.any {
         it.kjedeId == brukersMeldekort.kjedeId && it.behandlingId != null && it.mottatt > brukersMeldekort.mottatt
     }

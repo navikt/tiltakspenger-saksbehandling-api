@@ -43,6 +43,11 @@ private fun Sak.validerTilstanderSomIkkeKanPrøvesPåNytt(
         brukersMeldekort.validerKanKorrigeresAutomatisk(behandledeMeldekort, clock).onLeft { return it.left() }
     }
 
+    // En nyere innsending som er behandlet i en avbrutt behandling, er ikke blant de behandlede meldekortene over.
+    if (erErstattetAvNyereBehandlet(brukersMeldekort)) {
+        return MeldekortBehandletAutomatiskStatus.NYERE_INNSENDING_ER_BEHANDLET.left()
+    }
+
     if (brukersMeldekort.harRegistrertHelg() && !this.kanSendeInnHelgForMeldekort) {
         return MeldekortBehandletAutomatiskStatus.KAN_IKKE_MELDE_HELG.left()
     }
