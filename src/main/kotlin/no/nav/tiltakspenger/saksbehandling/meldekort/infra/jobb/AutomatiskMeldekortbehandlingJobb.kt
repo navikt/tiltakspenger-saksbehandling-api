@@ -568,7 +568,7 @@ class AutomatiskMeldekortbehandlingJobb(
         /** Hvor lenge vi prøver på nytt etter at meldekortet ble mottatt, der bare tid på virkedager telles med. */
         val MAKS_DELAY_FOR_AUTOMATISK_BEHANDLING = 2.days.toJavaDuration()
 
-        private const val ANTALL_PER_BATCH = 100
+        private const val ANTALL_PER_BATCH = 10
 
         /**
          * Hvor lenge vi prøver på nytt å legge meldekortet i akkumulatoren etter at det ble mottatt, der bare tid på virkedager telles med.

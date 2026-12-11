@@ -326,6 +326,16 @@ class SakFinnEndringerMotGjeldendeVedtakTest {
     }
 
     @Test
+    fun `forlengelse når innvilgelsen sluttet før deltakelsen gir ubestemt revurdering`() {
+        val sluttdato = deltakelse.periode.tilOgMed!!
+        val sak = sakMedInnvilgelse(innvilgelsesperiode = deltakelse.periode.fraOgMed!! til sluttdato.minusWeeks(2))
+        val nySluttdato = sluttdato.plusMonths(1)
+
+        sak.vurder(deltakelse.medPeriode(tilOgMed = nySluttdato)) shouldBeEksakt
+            Endret(Forlengelse(nySluttdato), AutomatiskRevurderingAvEndring.Ubestemt)
+    }
+
+    @Test
     fun `avbrudd gir stans eller opphør`() {
         val sak = sakMedInnvilgelse()
         val avbrutt = deltakelse.copy(deltakelseStatus = TiltakDeltakerstatus.Avbrutt)

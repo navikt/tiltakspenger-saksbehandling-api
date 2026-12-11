@@ -48,6 +48,7 @@ sealed interface AutomatiskRevurderingAvEndring {
 
     /**
      * Sluttdatoen er forlenget, og [vedtakIdSomForlenges] kan forlenges, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv].
+     * Innvilgelsen gikk helt frem til deltakelsens tidligere sluttdato, ellers er revurderingen [Ubestemt].
      * Forlengelsen opprettes under automatisk behandling, og verdiene for å fylle den ut utledes når den behandles.
      * Se [no.nav.tiltakspenger.saksbehandling.behandling.service.delautomatiskbehandling.DelautomatiskForlengelseService].
      */

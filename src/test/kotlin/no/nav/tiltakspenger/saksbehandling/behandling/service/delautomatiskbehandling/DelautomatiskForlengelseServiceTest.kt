@@ -55,6 +55,7 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.barnetille
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
 import no.nav.tiltakspenger.saksbehandling.oppgave.infra.OppgaveFakeKlient
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettForBehandlingId
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettOmgjøringInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettRevurderingInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettRevurderingStans
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
@@ -194,7 +195,6 @@ class DelautomatiskForlengelseServiceTest {
      *
      * @param tidligereTilstand Deltakelsen slik den var da søknaden ble innvilget.
      * @param nåtilstand Deltakelsen slik den er registrert når forlengelsen behandles, eller null om den ikke lenger finnes.
-     * @param innvilgetTilOgMed Siste dag i innvilgelsen, som ellers følger deltakelsen.
      * @param barnFraSøknad Barna i søknaden som innvilges.
      * @param velgBarn Barna i søknaden det innvilges barnetillegg for, av dem som har rett i innvilgelsesperioden.
      * @param andreBarn Barn saksbehandler har lagt til selv i vedtaket.
@@ -206,7 +206,6 @@ class DelautomatiskForlengelseServiceTest {
         tac: TestApplicationContextMedPostgres,
         tidligereTilstand: (TiltaksdeltakelseIntern) -> TiltaksdeltakelseIntern = { it },
         nåtilstand: (TiltaksdeltakelseIntern) -> TiltaksdeltakelseIntern? = { it },
-        innvilgetTilOgMed: LocalDate = 5.mai(2025),
         barnFraSøknad: List<BarnetilleggFraSøknad> = emptyList(),
         velgBarn: (BarnetilleggFraSøknad) -> Boolean = { true },
         andreBarn: List<BarnMedBarnetillegg> = emptyList(),
@@ -216,7 +215,7 @@ class DelautomatiskForlengelseServiceTest {
         førBehandling: suspend ApplicationTestBuilder.(Sak) -> Unit = {},
     ): Revurdering {
         val deltakelse = tidligereTilstand(tac.tiltaksdeltakelse(5.januar(2025) til 5.mai(2025)))
-        val innvilgelsesperiode = deltakelse.periode.fraOgMed!! til innvilgetTilOgMed
+        val innvilgelsesperiode = deltakelse.lukketPeriode!!
         val (sak, _, vedtak) = iverksettSøknadsbehandling(
             tac = tac,
             tiltaksdeltakelse = deltakelse,
@@ -369,12 +368,27 @@ class DelautomatiskForlengelseServiceTest {
         }
     }
 
+    /**
+     * Jobben oppretter ikke forlengelse når innvilgelsen sluttet før deltakelsen, men en omgjøring kan gjøre det mens forlengelsen venter.
+     */
     @Test
-    fun `innvilgelsen sluttet før deltakelsen - overlates til saksbehandler`() {
+    fun `innvilgelsen er omgjort til å slutte før deltakelsen før forlengelsen behandles - overlates til saksbehandler`() {
         withTestApplicationContextAndPostgres { tac ->
-            forlengOgBehandleAutomatisk(tac, innvilgetTilOgMed = 30.april(2025))
+            forlengOgBehandleAutomatisk(tac, førBehandling = { sak -> omgjørInnvilgelsenTilOgMed(tac, sak, 30.april(2025)) })
                 .skalVæreOverlattTilSaksbehandler(ManueltBehandlesGrunn.FORLENGELSE_INNVILGELSEN_SLUTTER_FOR_DELTAKELSEN)
         }
+    }
+
+    /** Omgjør søknadsbehandlingens vedtak slik at deltakelsen bare er innvilget til og med [tilOgMed], og resten av vedtaksperioden opphøres. */
+    private suspend fun ApplicationTestBuilder.omgjørInnvilgelsenTilOgMed(tac: TestApplicationContextMedPostgres, sak: Sak, tilOgMed: LocalDate) {
+        val vedtak = sak.rammevedtaksliste.single()
+        val deltakelse = vedtak.rammebehandling.saksopplysninger.tiltaksdeltakelser.single()
+        iverksettOmgjøringInnvilgelse(
+            tac = tac,
+            sakId = sak.id,
+            rammevedtakIdSomOmgjøres = vedtak.id,
+            innvilgelsesperioder = innvilgelsesperioder(deltakelse.periode.fraOgMed!! til tilOgMed, deltakelse),
+        )
     }
 
     @Test
@@ -561,11 +575,10 @@ class DelautomatiskForlengelseServiceTest {
      * Uten innvilgelsesperiode hoppes sjekkene som bygger på den over, også andre ytelser, men grunnene som ikke bygger på den, tas fortsatt med.
      */
     @Test
-    fun `innvilgelsen sluttet før deltakelsen og startdatoen er endret - overlates til saksbehandler med begge grunnene`() {
+    fun `innvilgelsen er omgjort til å slutte før deltakelsen og startdatoen er endret - overlates til saksbehandler med begge grunnene`() {
         withTestApplicationContextAndPostgres { tac ->
             forlengOgBehandleAutomatisk(
                 tac,
-                innvilgetTilOgMed = 30.april(2025),
                 nåtilstand = { it.medPeriode(fraOgMed = 6.januar(2025)) },
                 etterInnvilgelse = { sak ->
                     tac.leggTilYtelserFraUtbetaldata(
@@ -573,6 +586,7 @@ class DelautomatiskForlengelseServiceTest {
                         ytelser = listOf(Ytelse.Kjent(ytelsetype = Ytelsetype.DAGPENGER, kildetekst = "Dagpenger", perioder = listOf(1.juni(2025) til 30.juni(2025)))),
                     )
                 },
+                førBehandling = { sak -> omgjørInnvilgelsenTilOgMed(tac, sak, 30.april(2025)) },
             ).skalVæreOverlattTilSaksbehandler(
                 ManueltBehandlesGrunn.FORLENGELSE_INNVILGELSEN_SLUTTER_FOR_DELTAKELSEN,
                 ManueltBehandlesGrunn.FORLENGELSE_ENDRET_STARTDATO,

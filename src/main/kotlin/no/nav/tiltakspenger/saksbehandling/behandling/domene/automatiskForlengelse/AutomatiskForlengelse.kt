@@ -61,6 +61,7 @@ data class AutomatiskForlengelse(
  * En forlengelse kan automatiseres når tiltaksdeltakelsen er utvidet fremover i tid fra et gjeldende vedtak, og vedtaket ikke er stanset eller opphørt.
  * Det gjeldende vedtaket er det siste vedtaket i den innvilgede tidslinjen som innvilger for [tiltaksdeltakerId].
  * Innvilgelsen må fortsatt gjelde helt frem til vedtakets opprinnelige sluttdato, og den må ha gått frem til deltakelsens tidligere sluttdato.
+ * Jobben oppretter ikke forlengelsen når innvilgelsen slutter før deltakelsen, men et vedtak kan endre det mens forlengelsen venter.
  * Forlengelsen innvilges fra dagen etter, til ny sluttdato.
  *
  * Deltakelsen slik den er registrert nå, hentes fra [saksopplysninger], slik at det er de samme opplysningene beslutter ser.
