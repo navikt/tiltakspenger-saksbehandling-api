@@ -7,14 +7,18 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.common.fixedClockAt
+import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.dato.mai
 import no.nav.tiltakspenger.saksbehandling.common.IsolatedDatabaseTest
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
+import no.nav.tiltakspenger.saksbehandling.felles.Forsøkshistorikk
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.tilUtfyltFraBruker
 import org.junit.jupiter.api.Test
+import java.time.temporal.ChronoUnit
 
 /**
  * Aggregat-test for køen av brukers meldekort som skal behandles automatisk, jf. testtaksonomien i `AGENTS.md`.
@@ -39,24 +43,54 @@ class BrukersMeldekortAggregatTest {
             val repo = tac.meldekortContext.brukersMeldekortRepo
 
             // `distinct on (sak_id)`: én rad per sak, og det er den eldste kjeden som står for tur.
-            repo.hentMeldekortSomSkalBehandlesAutomatisk(limit = 10).map { it.id } shouldContainExactlyInAnyOrder
+            repo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(tac.clock), limit = 10).map { it.id } shouldContainExactlyInAnyOrder
                 listOf(aFørste, bFørste)
 
             // Limit batcher køen, så en jobbkjøring kan ta en håndfull saker av gangen.
-            repo.hentMeldekortSomSkalBehandlesAutomatisk(limit = 1).size shouldBe 1
+            repo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(tac.clock), limit = 1).size shouldBe 1
 
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
 
             // Behandlingen lager en utbetaling som ennå ikke er gjort opp, og da holdes hele saken utenfor køen.
             // Det er dette som hindrer at meldekort nummer to behandles før det første er utbetalt.
-            repo.hentMeldekortSomSkalBehandlesAutomatisk(limit = 10).shouldBeEmpty()
+            repo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(tac.clock), limit = 10).shouldBeEmpty()
 
             tac.utbetalingContext.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
             tac.utbetalingContext.oppdaterUtbetalingsstatusJobb.oppdaterUtbetalingsstatus()
 
             // Med utbetalingen kvittert ut rykker køen fram til neste kjede på begge sakene.
-            repo.hentMeldekortSomSkalBehandlesAutomatisk(limit = 10).map { it.id } shouldContainExactlyInAnyOrder
+            repo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(tac.clock), limit = 10).map { it.id } shouldContainExactlyInAnyOrder
                 listOf(aAndre, bAndre)
+        }
+    }
+
+    @Test
+    @IsolatedDatabaseTest
+    fun `køen holder tilbake saken mens det første meldekortet venter på neste forsøk`() {
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
+            runIsolated = true,
+        ) { tac ->
+            val (aFørste) = sakMedMeldekortPåToKjeder(tac)
+            val (bFørste) = sakMedMeldekortPåToKjeder(tac)
+
+            val repo = tac.meldekortContext.brukersMeldekortRepo
+            val forrigeForsøk = nå(tac.clock).truncatedTo(ChronoUnit.SECONDS)
+            val nesteForsøk = forrigeForsøk.plusMinutes(1)
+            repo.oppdaterAutomatiskBehandletStatus(
+                meldekortId = aFørste,
+                status = MeldekortBehandletAutomatiskStatus.UKJENT_FEIL,
+                behandlesAutomatisk = true,
+                metadata = Forsøkshistorikk(forrigeForsøk = forrigeForsøk, nesteForsøk = nesteForsøk, antallForsøk = 1),
+                prioritering = null,
+            )
+
+            // Meldekortet på andre kjede skal ikke slippe forbi det som venter.
+            repo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nesteForsøk.minusSeconds(1), limit = 10).map { it.id } shouldContainExactlyInAnyOrder
+                listOf(bFørste)
+
+            repo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nesteForsøk, limit = 10).map { it.id } shouldContainExactlyInAnyOrder
+                listOf(aFørste, bFørste)
         }
     }
 

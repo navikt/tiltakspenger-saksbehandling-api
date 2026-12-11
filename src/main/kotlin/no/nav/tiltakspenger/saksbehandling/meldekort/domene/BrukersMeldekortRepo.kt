@@ -7,6 +7,7 @@ import no.nav.tiltakspenger.saksbehandling.felles.Forsøkshistorikk
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandling
+import java.time.LocalDateTime
 
 interface BrukersMeldekortRepo {
     /** Et nytt meldekort er aldri prioritert, så [BrukersMeldekort.prioritering] lagres ikke. */
@@ -20,7 +21,13 @@ interface BrukersMeldekortRepo {
         sessionContext: SessionContext? = null,
     ): BrukersMeldekort?
 
+    /**
+     * Henter det første meldekortet per sak som står i kø for automatisk behandling.
+     * Står det første meldekortet på saken og venter på neste forsøk, hentes ingenting fra saken.
+     * @param nå meldekort med neste forsøk etter dette tidspunktet hentes ikke.
+     */
     fun hentMeldekortSomSkalBehandlesAutomatisk(
+        nå: LocalDateTime,
         limit: Int,
         sessionContext: SessionContext? = null,
     ): List<BrukersMeldekort>

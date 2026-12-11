@@ -6,7 +6,6 @@ import arrow.core.left
 import arrow.core.right
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.tiltakspenger.libs.common.CorrelationId
-import no.nav.tiltakspenger.libs.common.backoff.shouldRetry
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.loggFeil
@@ -89,7 +88,7 @@ class AutomatiskMeldekortbehandlingJobb(
         val pauseVedStengt = åpningsstatus == Åpningsstatus.MULIG_ÅPENT
 
         val meldekortListe = Either.catch {
-            brukersMeldekortRepo.hentMeldekortSomSkalBehandlesAutomatisk(limit = ANTALL_PER_BATCH)
+            brukersMeldekortRepo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(clock), limit = ANTALL_PER_BATCH)
         }.getOrElse {
             logger.error(it) { "Feil ved henting av meldekort til automatisk behandling - ${it.message}" }
             return
@@ -110,10 +109,6 @@ class AutomatiskMeldekortbehandlingJobb(
                 }
 
                 Either.catch {
-                    if (skalHoppeOverMeldekort(meldekort, clock)) {
-                        return@catch false
-                    }
-
                     opprettMeldekortbehandling(meldekort, sak.value, clock).fold(
                         ifLeft = { ikkeBehandlet ->
                             when (ikkeBehandlet) {
@@ -170,25 +165,6 @@ class AutomatiskMeldekortbehandlingJobb(
             pause = null
             logger.info { "Simuleringen svarte ikke stengt etter ${it.antallForsøk} pauser på rad - nullstiller pausen for automatisk behandling av meldekort" }
         }
-    }
-
-    /**
-     * @return true dersom meldekortet ikke skal behandles automatisk ennå
-     */
-    private fun skalHoppeOverMeldekort(meldekort: BrukersMeldekort, clock: Clock): Boolean {
-        val (forrigeForsøk, _, antallForsøk) = meldekort.behandletAutomatiskForsøkshistorikk
-        if (forrigeForsøk == null) {
-            return false
-        }
-
-        val (kanPrøvePåNyttNå) = forrigeForsøk.shouldRetry(
-            antallForsøk,
-            clock,
-            venteIntervallerMap,
-            venteIntervaller.last(),
-        )
-
-        return !kanPrøvePåNyttNå
     }
 
     /**
@@ -418,6 +394,10 @@ class AutomatiskMeldekortbehandlingJobb(
     }
 
     companion object {
+        /**
+         * Ventetiden etter første, andre osv. feilede forsøk; etter det siste venter hvert forsøk like lenge som det siste.
+         * Neste forsøk lagres på meldekortet, og meldekort som venter, hentes ikke ut av køen.
+         */
         private val venteIntervaller: List<Duration> = listOf(
             1.minutes,
             1.minutes,
@@ -427,9 +407,6 @@ class AutomatiskMeldekortbehandlingJobb(
             5.minutes,
             15.minutes,
         )
-
-        private val venteIntervallerMap: Map<Long, Duration> =
-            venteIntervaller.withIndex().associate { (index, duration) -> index.toLong() + 1 to duration }
 
         /** Hvor lenge vi prøver på nytt etter at meldekortet ble mottatt, der bare tid på virkedager telles med. */
         val MAKS_DELAY_FOR_AUTOMATISK_BEHANDLING = 2.days.toJavaDuration()

@@ -9,6 +9,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.BrukersMeldekortRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldekortbehandling
+import java.time.LocalDateTime
 
 class BrukersMeldekortFakeRepo(private val meldeperiodeFakeRepo: MeldeperiodeFakeRepo) : BrukersMeldekortRepo {
     private val data = arrow.atomic.Atomic(mutableMapOf<MeldekortId, BrukersMeldekort>())
@@ -44,10 +45,15 @@ class BrukersMeldekortFakeRepo(private val meldeperiodeFakeRepo: MeldeperiodeFak
         return data.get()[meldekortId]
     }
 
-    override fun hentMeldekortSomSkalBehandlesAutomatisk(limit: Int, sessionContext: SessionContext?): List<BrukersMeldekort> {
+    override fun hentMeldekortSomSkalBehandlesAutomatisk(
+        nå: LocalDateTime,
+        limit: Int,
+        sessionContext: SessionContext?,
+    ): List<BrukersMeldekort> {
         return data.get().values
             .filter { it.behandlesAutomatisk }
             .sortedBy { it.periode.fraOgMed }.distinctBy { it.sakId }
+            .filter { it.behandletAutomatiskForsøkshistorikk.let { h -> h.forrigeForsøk == null || h.nesteForsøk <= nå } }
             .take(limit)
     }
 

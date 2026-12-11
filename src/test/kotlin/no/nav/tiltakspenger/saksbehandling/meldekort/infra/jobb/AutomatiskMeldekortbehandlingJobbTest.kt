@@ -60,6 +60,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KunneIkkeSimulere
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simuleringsdag
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -575,126 +576,66 @@ class AutomatiskMeldekortbehandlingJobbTest {
     private val stengt = KunneIkkeSimulere.Stengt(httpKlientUventetStatus(statusCode = 502, body = "simulering stengt"))
 
     @Test
-    fun `skal prøve på nytt etter 1 minutt for første forsøk`() {
-        runTest {
-            withTestApplicationContext(clock = clock) { tac ->
-                val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
-                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
-                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
-
-                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
-                    periode = vedtaksperiode,
-                    clock = clock,
-                )
-
-                val forrigeForsøk = nå(clock)
-                val brukersMeldekort = ObjectMother.brukersMeldekort(
-                    sakId = sak.id,
-                    meldeperiode = sak.meldeperiodeKjeder.first().hentSisteMeldeperiode(),
-                    behandlesAutomatisk = true,
-                    behandletAutomatiskStatus = MeldekortBehandletAutomatiskStatus.UKJENT_FEIL,
-                    behandletAutomatiskForsøkshistorikk = Forsøkshistorikk.opprett(
-                        forrigeForsøk = forrigeForsøk,
-                        antallForsøk = 1L,
-                        clock = clock,
-                    ),
-                )
-                brukersMeldekortRepo.lagre(brukersMeldekort)
-
-                // 59 sekunder etter forrige forsøk - skal hoppe over
-                service.behandleBrukersMeldekort(clock = fixedClockAt(forrigeForsøk.plusSeconds(59)))
-                meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
-
-                // 1 minutt og 1 sekund etter forrige forsøk - skal prøve på nytt
-                service.behandleBrukersMeldekort(clock = fixedClockAt(forrigeForsøk.plusSeconds(61)))
-                meldekortbehandlingRepo.hentForSakId(sak.id)!!
-                    .sisteGodkjenteMeldekort.shouldBeInstanceOf<MeldekortBehandletAutomatisk>()
-            }
-        }
+    fun `skal prøve på nytt etter 1 minutt etter første feilede forsøk`() {
+        skalVenteTilNesteForsøk(tidligereForsøk = 0, forventetVentetid = Duration.ofMinutes(1))
     }
 
     @Test
-    fun `skal prøve på nytt etter 5 minutter for antallForsøk = 6`() {
-        runTest {
-            withTestApplicationContext(clock = clock) { tac ->
-                val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
-                val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
-                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
-
-                val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
-                    periode = vedtaksperiode,
-                    clock = clock,
-                )
-
-                val forrigeForsøk = nå(clock)
-                val brukersMeldekort = ObjectMother.brukersMeldekort(
-                    sakId = sak.id,
-                    meldeperiode = sak.meldeperiodeKjeder.first().hentSisteMeldeperiode(),
-                    behandlesAutomatisk = true,
-                    behandletAutomatiskStatus = MeldekortBehandletAutomatiskStatus.UKJENT_FEIL,
-                    behandletAutomatiskForsøkshistorikk = Forsøkshistorikk.opprett(
-                        forrigeForsøk = forrigeForsøk,
-                        antallForsøk = 6,
-                        clock = clock,
-                    ),
-                )
-                brukersMeldekortRepo.lagre(brukersMeldekort)
-
-                // 1 minutt etter forrige forsøk - skal fortsatt hoppe over (trenger 5 min)
-                service.behandleBrukersMeldekort(clock = fixedClockAt(forrigeForsøk.plusMinutes(1)))
-                meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
-
-                // 4 minutter og 59 sekunder etter forrige forsøk - skal fortsatt hoppe over
-                service.behandleBrukersMeldekort(clock = fixedClockAt(forrigeForsøk.plusMinutes(4).plusSeconds(59)))
-                meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
-
-                // 5 minutter og 1 sekund etter forrige forsøk - skal prøve på nytt
-                service.behandleBrukersMeldekort(clock = fixedClockAt(forrigeForsøk.plusMinutes(5).plusSeconds(1)))
-                meldekortbehandlingRepo.hentForSakId(sak.id)!!
-                    .sisteGodkjenteMeldekort.shouldBeInstanceOf<MeldekortBehandletAutomatisk>()
-            }
-        }
+    fun `skal prøve på nytt etter 5 minutter etter sjette feilede forsøk`() {
+        skalVenteTilNesteForsøk(tidligereForsøk = 5, forventetVentetid = Duration.ofMinutes(5))
     }
 
     @Test
-    fun `skal prøve på nytt etter 15 minutter (max delay) for antallForsøk 7 og flere`() {
+    fun `skal prøve på nytt etter 15 minutter (max delay) etter sjuende feilede forsøk og senere`() {
+        skalVenteTilNesteForsøk(tidligereForsøk = 6, forventetVentetid = Duration.ofMinutes(15))
+        skalVenteTilNesteForsøk(tidligereForsøk = 9, forventetVentetid = Duration.ofMinutes(15))
+    }
+
+    /**
+     * Lar jobben feile ett forsøk og kontrollerer at neste forsøk lagres med forventet ventetid.
+     * Jobben skal ikke hente meldekortet før neste forsøk, men skal prøve på nytt akkurat da.
+     */
+    private fun skalVenteTilNesteForsøk(tidligereForsøk: Long, forventetVentetid: Duration) {
         runTest {
             withTestApplicationContext(clock = clock) { tac ->
-                val meldekortbehandlingRepo = tac.meldekortContext.meldekortbehandlingRepo
                 val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
-                val service = tac.meldekortContext.automatiskMeldekortbehandlingJobb
+                val jobb = tac.meldekortContext.automatiskMeldekortbehandlingJobb
 
                 val sak = tac.søknadsbehandlingIverksattMedMeldeperioder(
                     periode = vedtaksperiode,
                     clock = clock,
                 )
 
-                val forrigeForsøk = nå(clock)
+                val forsøk = nå(clock)
+                // Andre kjede feiler med MÅ_BEHANDLE_FØRSTE_KJEDE, som prøves på nytt.
                 val brukersMeldekort = ObjectMother.brukersMeldekort(
                     sakId = sak.id,
-                    meldeperiode = sak.meldeperiodeKjeder.first().hentSisteMeldeperiode(),
+                    meldeperiode = sak.meldeperiodeKjeder[1].hentSisteMeldeperiode(),
                     behandlesAutomatisk = true,
-                    behandletAutomatiskStatus = MeldekortBehandletAutomatiskStatus.UKJENT_FEIL,
-                    behandletAutomatiskForsøkshistorikk = Forsøkshistorikk.opprett(
-                        forrigeForsøk = forrigeForsøk,
-                        antallForsøk = 7L,
-                        clock = clock,
+                    mottatt = forsøk,
+                    behandletAutomatiskForsøkshistorikk = Forsøkshistorikk(
+                        forrigeForsøk = if (tidligereForsøk == 0L) null else forsøk.minusMinutes(15),
+                        nesteForsøk = forsøk,
+                        antallForsøk = tidligereForsøk,
                     ),
                 )
                 brukersMeldekortRepo.lagre(brukersMeldekort)
 
-                // 14 minutter og 59 sekunder etter forrige forsøk - skal fortsatt hoppe over
-                service.behandleBrukersMeldekort(
-                    clock = fixedClockAt(
-                        forrigeForsøk.plusMinutes(14).plusSeconds(59),
-                    ),
-                )
-                meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
+                fun historikk() = brukersMeldekortRepo.hentForMeldekortId(brukersMeldekort.id)!!.behandletAutomatiskForsøkshistorikk
 
-                // 15 minutter og 1 sekund etter forrige forsøk - skal prøve på nytt
-                service.behandleBrukersMeldekort(clock = fixedClockAt(forrigeForsøk.plusMinutes(15).plusSeconds(1)))
-                meldekortbehandlingRepo.hentForSakId(sak.id)!!
-                    .sisteGodkjenteMeldekort.shouldBeInstanceOf<MeldekortBehandletAutomatisk>()
+                jobb.behandleBrukersMeldekort(clock = fixedClockAt(forsøk))
+                val etterFeiletForsøk = historikk()
+                etterFeiletForsøk shouldBe Forsøkshistorikk(
+                    forrigeForsøk = forsøk,
+                    nesteForsøk = forsøk.plus(forventetVentetid),
+                    antallForsøk = tidligereForsøk + 1,
+                )
+
+                jobb.behandleBrukersMeldekort(clock = fixedClockAt(etterFeiletForsøk.nesteForsøk.minusSeconds(1)))
+                historikk() shouldBe etterFeiletForsøk
+
+                jobb.behandleBrukersMeldekort(clock = fixedClockAt(etterFeiletForsøk.nesteForsøk))
+                historikk().antallForsøk shouldBe tidligereForsøk + 2
             }
         }
     }

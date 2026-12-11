@@ -21,6 +21,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo.dbjson.tilDb
 import no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo.dbjson.tilMeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo.dbjson.toDbJson
 import no.nav.tiltakspenger.saksbehandling.meldekort.infra.repo.dbjson.toMeldekortDager
+import java.time.LocalDateTime
 
 class BrukersMeldekortPostgresRepo(
     private val sessionFactory: PostgresSessionFactory,
@@ -81,24 +82,35 @@ class BrukersMeldekortPostgresRepo(
         }
     }
 
-    override fun hentMeldekortSomSkalBehandlesAutomatisk(limit: Int, sessionContext: SessionContext?): List<BrukersMeldekort> {
+    override fun hentMeldekortSomSkalBehandlesAutomatisk(
+        nå: LocalDateTime,
+        limit: Int,
+        sessionContext: SessionContext?,
+    ): List<BrukersMeldekort> {
         return sessionFactory.withSession(sessionContext) { session ->
             session.run(
                 sqlQuery(
+                    // Ventefilteret må ligge utenfor `distinct on`, ellers slipper en senere kjede forbi et meldekort som venter på neste forsøk.
                     """
-                    select distinct on (mk.sak_id)
-                        mk.*
-                    from meldekort_bruker mk
-                    where mk.behandles_automatisk is true
-                    and not exists (
-                        select 1
-                        from utbetaling u
-                        where u.sak_id = mk.sak_id
-                        and (u.status is null or u.status not in ('OK', 'OK_UTEN_UTBETALING'))
-                    )
-                    order by mk.sak_id, mk.meldeperiode_kjede_id, mk.meldeperiode_versjon, mk.mottatt
+                    select mk.*
+                    from (
+                        select distinct on (mk.sak_id)
+                            mk.*
+                        from meldekort_bruker mk
+                        where mk.behandles_automatisk is true
+                        and not exists (
+                            select 1
+                            from utbetaling u
+                            where u.sak_id = mk.sak_id
+                            and (u.status is null or u.status not in ('OK', 'OK_UTEN_UTBETALING'))
+                        )
+                        order by mk.sak_id, mk.meldeperiode_kjede_id, mk.meldeperiode_versjon, mk.mottatt
+                    ) mk
+                    where mk.behandlet_automatisk_metadata ->> 'forrigeForsøk' is null
+                    or (mk.behandlet_automatisk_metadata ->> 'nesteForsøk')::timestamp <= :na
                     limit :limit;
                     """,
+                    "na" to nå,
                     "limit" to limit,
                 ).map { row -> fromRow(row, session) }.asList,
             )
