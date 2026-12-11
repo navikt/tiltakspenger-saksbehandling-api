@@ -56,7 +56,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Kalleren må derfor holde seg innenfor åpningstidene og stoppe ved første feil som rammer alle saker.
  *
- * Ytelsestyper vi ikke kjenner, telles med [sokosTellUkjenteYtelsestyper] ved vellykket oppslag, så vi ser hvilke typer som mangler i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetal] eller [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper].
+ * Ytelsestyper vi ikke kjenner, telles med [sokosTellUkjenteYtelsestyper] ved vellykket oppslag, så vi ser hvilke typer som mangler i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetaldata] eller [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper].
  */
 class UtbetalingsoversiktHttpKlient(
     baseUrl: String,

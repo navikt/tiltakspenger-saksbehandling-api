@@ -3,7 +3,7 @@ package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.
 import io.micrometer.core.instrument.MeterRegistry
 
 /**
- * Teller ytelser fra sokos-utbetaldata med en type som verken står i [henteteYtelsestyperSokosUtbetal] eller i [utelatteYtelsestyper], per type og uten sak.
+ * Teller ytelser fra sokos-utbetaldata med en type som verken står i [henteteYtelsestyperSokosUtbetaldata] eller i [utelatteYtelsestyper], per type og uten sak.
  * Slike ytelser blir [no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse.Ukjent] på behandlingen; varselet «Ukjent ytelsestype fra utbetaldata» i tiltakspenger-iac fyrer på telleren.
  * Tallet sier bare om typen er sett, ikke hvor mange personer som har den, fordi samme person slås opp flere ganger.
  */

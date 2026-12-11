@@ -42,7 +42,7 @@ private val ytelsetypePerTekst: Map<String, Ytelsetype> = mapOf(
 )
 
 /** Tekstene vi henter, inkludert gamle stavemåter. */
-val henteteYtelsestyperSokosUtbetal: Set<String> = ytelsetypePerTekst.keys
+val henteteYtelsestyperSokosUtbetaldata: Set<String> = ytelsetypePerTekst.keys
 
 /** Null når teksten ikke er en type vi henter. */
 fun String.sokosTilYtelsetype(): Ytelsetype? = ytelsetypePerTekst[this]

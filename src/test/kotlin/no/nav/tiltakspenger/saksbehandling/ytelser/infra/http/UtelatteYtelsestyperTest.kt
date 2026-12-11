@@ -5,7 +5,7 @@ import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContainAnyOf
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetal
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.henteteYtelsestyperSokosUtbetaldata
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.sokosTilYtelsetype
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.henteteYtelsestyperUngSak
@@ -13,11 +13,11 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.response.un
 import org.junit.jupiter.api.Test
 
 class UtelatteYtelsestyperTest {
-    private val typerSomHentes = henteteYtelsestyperSokosUtbetal
+    private val typerSomHentes = henteteYtelsestyperSokosUtbetaldata
 
     @Test
     fun `alle typene kommer fra sokos-utbetaldata eller ung-sak, så en ny type ikke glemmes`() {
-        val fraSokos = henteteYtelsestyperSokosUtbetal.map { it.sokosTilYtelsetype() }.toSet()
+        val fraSokos = henteteYtelsestyperSokosUtbetaldata.map { it.sokosTilYtelsetype() }.toSet()
         val fraUngSak = henteteYtelsestyperUngSak.map { it.ungSakTilYtelsetype() }.toSet()
 
         fraSokos + fraUngSak shouldBe Ytelsetype.entries.toSet()
