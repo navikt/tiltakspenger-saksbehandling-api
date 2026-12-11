@@ -1039,6 +1039,55 @@ class BenkAggregatTest {
         }
     }
 
+    @Test
+    @IsolatedDatabaseTest
+    fun `meldekortfanen viser nyeste meldekort som innsendt når det erstattet en ubehandlet førstegangsinnsending`() {
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
+            runIsolated = true,
+        ) { tac ->
+            val (sak) = iverksettSøknadsbehandling(tac = tac)
+            // Begge mottas før jobben kjører, så førstegangsinnsendingen erstattes av det nyeste, som venter på manuell behandling.
+            val (_, førstegangsinnsending) = mottaAutomatiskMeldekortForKjede(tac, sak, kjedeIndeks = 0)
+            val (_, nyeste) = mottaManueltMeldekortForKjede(tac, sak, kjedeIndeks = 0)
+            tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
+
+            tac.meldekortContext.brukersMeldekortRepo.hentForMeldekortId(førstegangsinnsending.id)!!
+                .behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT
+            tac.benkContext.benkRepo.hentMeldekort(meldekortCommand()).behandlinger.single().let {
+                it.id shouldBe nyeste.id
+                it.typeOgAntall() shouldBe Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 0)
+            }
+        }
+    }
+
+    @Test
+    @IsolatedDatabaseTest
+    fun `meldekortfanen viser ikke eldre meldekort på kjeden mens det nyeste venter på automatisk behandling`() {
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
+            runIsolated = true,
+        ) { tac ->
+            // Den åpne stansen gjør at det nyeste meldekortet blir stående i køen for automatisk behandling.
+            val (sak) = iverksettSøknadsbehandlingOgStartRevurderingStans(tac = tac)
+            val (_, eldre) = mottaAutomatiskMeldekortForKjede(tac, sak, kjedeIndeks = 0)
+            val (_, nyeste) = mottaAutomatiskMeldekortForKjede(tac, sak, kjedeIndeks = 0)
+            tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
+
+            val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
+            // Det eldre meldekortet markeres først som erstattet når det nyeste er ferdig behandlet.
+            brukersMeldekortRepo.hentForMeldekortId(eldre.id)!!.let {
+                it.behandletAutomatiskStatus shouldBe eldre.behandletAutomatiskStatus
+                it.behandlesAutomatisk shouldBe true
+            }
+            brukersMeldekortRepo.hentForMeldekortId(nyeste.id)!!.let {
+                it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.ER_UNDER_REVURDERING
+                it.behandlesAutomatisk shouldBe true
+            }
+            tac.benkContext.benkRepo.hentMeldekort(meldekortCommand()).totalAntall shouldBe 0
+        }
+    }
+
     /**
      * Første meldekort behandles automatisk fredag 2. mai 2025.
      * Lørdagen er ikke en virkedag, så korrigeringen prioriteres om den mottas innen utgangen av mandag 5. mai.
@@ -1259,9 +1308,9 @@ class BenkAggregatTest {
             )
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
 
-            // En automatisk behandling behandler bare sitt eget meldekort, så det eldste står uten behandling, men er erstattet av det nyere.
+            // Den automatiske behandlingen knyttes også til det eldste meldekortet, som dermed er behandlet, selv om det nyere er grunnlaget.
             tac.sakContext.sakRepo.hentForSakId(sak.id)!!.brukersMeldekort.associate { it.id to (it.behandlingId != null) } shouldBe
-                mapOf(nyere!!.id to true, eldre.id to false)
+                mapOf(nyere!!.id to true, eldre.id to true)
             repo.hentMeldekort(meldekortCommand()).totalAntall shouldBe 0
         }
     }

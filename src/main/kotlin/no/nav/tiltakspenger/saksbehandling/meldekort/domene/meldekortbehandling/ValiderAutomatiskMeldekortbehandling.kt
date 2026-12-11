@@ -32,10 +32,20 @@ private fun Sak.validerTilstanderSomIkkeKanPrøvesPåNytt(
         return MeldekortBehandletAutomatiskStatus.SKAL_IKKE_BEHANDLES_AUTOMATISK.left()
     }
 
+    // Det nyere meldekortet er grunnlaget for behandlingen av kjeden, og behandlingen knyttes også til dette.
+    if (harNyereUbehandletMeldekort(brukersMeldekort)) {
+        return MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT.left()
+    }
+
     val behandledeMeldekort = this.meldekortbehandlinger.hentBehandledeMeldekortForKjede(kjedeId)
 
     if (behandledeMeldekort.isNotEmpty()) {
         brukersMeldekort.validerKanKorrigeresAutomatisk(behandledeMeldekort, clock).onLeft { return it.left() }
+    }
+
+    // En nyere innsending som er behandlet i en avbrutt behandling, er ikke blant de behandlede meldekortene over.
+    if (erErstattetAvNyereBehandlet(brukersMeldekort)) {
+        return MeldekortBehandletAutomatiskStatus.NYERE_INNSENDING_ER_BEHANDLET.left()
     }
 
     if (brukersMeldekort.harRegistrertHelg() && !this.kanSendeInnHelgForMeldekort) {

@@ -31,6 +31,7 @@ class MeldekortBehandletAutomatiskStatusDbTest {
             MeldekortBehandletAutomatiskStatus.FOR_SENT_Å_KORRIGERE to "FOR_SENT_Å_KORRIGERE",
             MeldekortBehandletAutomatiskStatus.TIDLIGERE_BEHANDLET_MANUELT to "TIDLIGERE_BEHANDLET_MANUELT",
             MeldekortBehandletAutomatiskStatus.NYERE_INNSENDING_ER_BEHANDLET to "NYERE_INNSENDING_ER_BEHANDLET",
+            MeldekortBehandletAutomatiskStatus.FINNES_NYERE_MELDEKORT to "FINNES_NYERE_MELDEKORT",
             MeldekortBehandletAutomatiskStatus.UTDATERT_MELDEPERIODE to "UTDATERT_MELDEPERIODE",
             MeldekortBehandletAutomatiskStatus.BEHANDLET_I_AVBRUTT_BEHANDLING to "BEHANDLET_I_AVBRUTT_BEHANDLING",
             MeldekortBehandletAutomatiskStatus.ER_UNDER_REVURDERING to "ER_UNDER_REVURDERING",

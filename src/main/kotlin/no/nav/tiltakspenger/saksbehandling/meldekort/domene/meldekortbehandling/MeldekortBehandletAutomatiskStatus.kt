@@ -29,6 +29,13 @@ enum class MeldekortBehandletAutomatiskStatus(val loggnivå: Level, val kanPrøv
     /** Korrigeringen fra bruker kan ikke behandles automatisk, fordi en innsending for meldeperioden som er mottatt samtidig eller senere allerede er behandlet. */
     NYERE_INNSENDING_ER_BEHANDLET(loggnivå = Level.INFO, kanPrøvesPåNytt = false),
 
+    /**
+     * Bruker har sendt inn et nyere meldekort for meldeperioden, og ingen behandling har behandlet noen av dem ennå.
+     * Bare det nyeste ubehandlede meldekortet er grunnlag for behandlingen, men alle de ubehandlede knyttes til den, se [ubehandledeBrukersMeldekort].
+     * Meldekortet går ikke til manuell behandling for seg selv, siden behandlingen av det nyeste meldekortet også behandler dette.
+     */
+    FINNES_NYERE_MELDEKORT(loggnivå = Level.INFO, kanPrøvesPåNytt = false),
+
     ER_UNDER_REVURDERING(loggnivå = Level.INFO, kanPrøvesPåNytt = true),
     FOR_MANGE_DAGER_GODKJENT_FRAVÆR(loggnivå = Level.INFO, kanPrøvesPåNytt = false),
     HAR_ÅPEN_BEHANDLING(loggnivå = Level.INFO, kanPrøvesPåNytt = true),
@@ -77,6 +84,7 @@ enum class MeldekortBehandletAutomatiskStatus(val loggnivå: Level, val kanPrøv
             BEHANDLET,
             ALLEREDE_BEHANDLET,
             NYERE_INNSENDING_ER_BEHANDLET,
+            FINNES_NYERE_MELDEKORT,
             BEHANDLET_I_AVBRUTT_BEHANDLING,
             -> false
 

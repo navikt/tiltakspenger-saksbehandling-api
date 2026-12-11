@@ -52,7 +52,8 @@ class BrukersMeldekortFakeRepo(private val meldeperiodeFakeRepo: MeldeperiodeFak
     ): List<BrukersMeldekort> {
         return data.get().values
             .filter { it.behandlesAutomatisk }
-            .sortedBy { it.periode.fraOgMed }.distinctBy { it.sakId }
+            .sortedWith(compareBy<BrukersMeldekort> { it.periode.fraOgMed }.thenByDescending { it.mottatt })
+            .distinctBy { it.sakId }
             .filter { it.behandletAutomatiskForsøkshistorikk.let { h -> h.forrigeForsøk == null || h.nesteForsøk <= nå } }
             .take(limit)
     }

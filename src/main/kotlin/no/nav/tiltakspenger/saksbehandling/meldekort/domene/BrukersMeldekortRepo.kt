@@ -22,8 +22,9 @@ interface BrukersMeldekortRepo {
     ): BrukersMeldekort?
 
     /**
-     * Henter det første meldekortet per sak som står i kø for automatisk behandling.
-     * Står det første meldekortet på saken og venter på neste forsøk, hentes ingenting fra saken.
+     * Gir ett meldekort per sak: det nyeste meldekortet i den eldste kjeden som har meldekort som venter på automatisk behandling.
+     * Bare det nyeste ubehandlede meldekortet i en kjede er grunnlag for behandlingen, se [no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.harNyereUbehandletMeldekort].
+     * Står dette meldekortet og venter på neste forsøk, hentes ingenting fra saken.
      * @param nå meldekort med neste forsøk etter dette tidspunktet hentes ikke.
      */
     fun hentMeldekortSomSkalBehandlesAutomatisk(
