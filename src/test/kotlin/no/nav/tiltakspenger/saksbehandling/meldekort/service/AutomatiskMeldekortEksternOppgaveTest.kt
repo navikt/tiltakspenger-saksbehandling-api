@@ -14,6 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndP
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_GODKJENT_FRAVÆR_DAGER
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.skalHaAkkumulatorKlarTilBehandling
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.oppgave.infra.OppgaveFakeKlient
 import no.nav.tiltakspenger.saksbehandling.person.Adressebeskyttelse
@@ -70,7 +71,8 @@ class AutomatiskMeldekortEksternOppgaveTest {
                 val lagret = tac.meldekortContext.brukersMeldekortRepo.hentForMeldekortId(meldekort.id)!!
                 lagret.behandlesAutomatisk shouldBe false
                 lagret.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.FOR_MANGE_DAGER_GODKJENT_FRAVÆR
-                tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
+                // Meldekortet behandles i en akkumulator, i tillegg til Gosys-oppgaven.
+                tac.meldekortContext.meldekortbehandlingRepo.skalHaAkkumulatorKlarTilBehandling(sak.id, meldekort.id)
             }
         }
     }
@@ -120,7 +122,8 @@ class AutomatiskMeldekortEksternOppgaveTest {
 
             tac.eksternOppgaveRepo.hentForSakId(sak.id) shouldBe emptyList()
             tac.meldekortContext.brukersMeldekortRepo.hentForMeldekortId(meldekort.id) shouldBe meldekort
-            tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id) shouldBe null
+            // Akkumulatoren opprettes før Gosys-oppgaven, og neste kjøring knytter meldekortet til den samme akkumulatoren.
+            val akkumulator = tac.meldekortContext.meldekortbehandlingRepo.skalHaAkkumulatorKlarTilBehandling(sak.id, meldekort.id)
             klient.opprettedeOppgaveIder shouldBe oppgaveIderFørMeldekort
 
             klient.opprettOppgaveResponse = null
@@ -129,6 +132,7 @@ class AutomatiskMeldekortEksternOppgaveTest {
             klient.opprettedeOppgaveIder.size shouldBe oppgaveIderFørMeldekort.size + 1
             tac.eksternOppgaveRepo.hentForSakId(sak.id) shouldBe emptyList()
             tac.meldekortContext.brukersMeldekortRepo.hentForMeldekortId(meldekort.id)!!.behandlesAutomatisk shouldBe false
+            tac.meldekortContext.meldekortbehandlingRepo.skalHaAkkumulatorKlarTilBehandling(sak.id, meldekort.id).id shouldBe akkumulator.id
         }
     }
 

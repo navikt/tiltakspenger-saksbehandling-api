@@ -168,6 +168,7 @@ interface OppdaterMeldekortbehandlingBuilder {
         skalDistribuereVedtaksbrev: Boolean = false,
         skalJournalføreNotat: Boolean = false,
         prioriteringBegrunnelse: String? = null,
+        sistEndret: String? = null,
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
         medJsonBody: ((String) -> Unit)? = null,
     ): Triple<Sak, MeldekortUnderBehandling, MeldeperiodeKjedeDTOJson>? {
@@ -192,7 +193,8 @@ interface OppdaterMeldekortbehandlingBuilder {
                 "skalJournalføreVedtaksbrev":$skalJournalføreVedtaksbrev,
                 "skalDistribuereVedtaksbrev":$skalDistribuereVedtaksbrev,
                 "skalJournalføreNotat":$skalJournalføreNotat,
-                "prioritering":${prioriteringBegrunnelse?.let { "{\"begrunnelse\":\"$it\"}" }}
+                "prioritering":${prioriteringBegrunnelse?.let { "{\"begrunnelse\":\"$it\"}" }},
+                "sistEndret":${sistEndret?.let { "\"$it\"" }}
                 }
             """.trimIndent(),
         )

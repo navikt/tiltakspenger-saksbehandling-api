@@ -18,7 +18,6 @@ import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.juni
 import no.nav.tiltakspenger.libs.dato.mai
 import no.nav.tiltakspenger.libs.dato.mars
-import no.nav.tiltakspenger.libs.meldekort.BrukerutfyltMeldekortDTO
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
@@ -66,7 +65,7 @@ import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedPostg
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.infra.setup.AUTOMATISK_SAKSBEHANDLER_ID
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
-import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort.Companion.MAKS_GODKJENT_FRAVÆR_DAGER
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortBehandletAutomatiskStatus
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.finnGyldigeKommandoer
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.avbrytMeldekortbehandling
@@ -78,6 +77,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverkse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgOpprettUbestemtRevurdering
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgSendMeldekortbehandlingTilBeslutning
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandlingOgStartRevurderingStans
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortMedForMyeFravær
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterMeldekortbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterRevurderingStans
@@ -1042,10 +1042,11 @@ class BenkAggregatTest {
     /**
      * Første meldekort behandles automatisk fredag 2. mai 2025.
      * Lørdagen er ikke en virkedag, så korrigeringen prioriteres om den mottas innen utgangen av mandag 5. mai.
+     * Korrigeringen og meldekortet for neste kjede legges i samme akkumulator, som arver prioriteringen og erstatter radene for meldekortene.
      */
     @Test
     @IsolatedDatabaseTest
-    fun `meldekortfanen prioriterer korrigering som ikke kunne behandles automatisk, og overfører prioriteringen til behandlingen`() {
+    fun `meldekortfanen viser akkumulatoren med prioriteringen fra korrigering som ikke kunne behandles automatisk`() {
         withTestApplicationContextAndPostgres(
             clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
             runIsolated = true,
@@ -1055,31 +1056,21 @@ class BenkAggregatTest {
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
             tac.utbetalingContext.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
             tac.utbetalingContext.oppdaterUtbetalingsstatusJobb.oppdaterUtbetalingsstatus()
-            val (_, korrigering) = mottaManueltMeldekortForKjede(tac, sak, kjedeIndeks = 0)
-            // Første innsending i en kjede er ikke en korrigering, og prioriteres ikke.
-            mottaManueltMeldekortForKjede(tac, sak, kjedeIndeks = 1)
+            mottaMeldekortMedForMyeFravær(tac, sak, kjedeIndeks = 0)
+            mottaMeldekortMedForMyeFravær(tac, sak, kjedeIndeks = 1)
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
             tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
             val repo = tac.benkContext.benkRepo
-            val forventetPrioritering = BenkPrioritering(
-                "Korrigert meldekort ble mottatt kort tid etter forrige meldekort for perioden, men kunne ikke behandles automatisk.",
-            )
 
-            // Raden med alle meldekortene i saken er prioritert når minst ett av dem er det.
-            repo.hentMeldekort(meldekortCommand()).behandlinger.map { it.type to it.prioritering } shouldBe listOf(
-                BenkMeldekortType.UBEHANDLET_MELDEKORT to forventetPrioritering,
-            )
-
-            val (_, behandling, _) = opprettMeldekortbehandlingForSakId(tac = tac, sakId = sak.id, kjedeId = korrigering.kjedeId)!!
-
-            behandling.prioritering?.begrunnelse?.verdi shouldBe forventetPrioritering.begrunnelse
-            // Synkende periode ville lagt den andre kjeden øverst, men prioriteringen går foran.
-            repo.hentMeldekort(
-                command(BenkMeldekortFiltrering(null, null, null), BenkMeldekortKolonne.PERIODE, BenkSorteringRetning.DESC),
-            ).behandlinger.map { it.type to it.prioritering } shouldBe listOf(
-                BenkMeldekortType.MELDEKORTBEHANDLING to forventetPrioritering,
-                BenkMeldekortType.UBEHANDLET_MELDEKORT to null,
-            )
+            repo.hentMeldekort(meldekortCommand()).behandlinger.single().let {
+                it.type shouldBe BenkMeldekortType.MELDEKORTBEHANDLING
+                it.prioritering shouldBe BenkPrioritering(
+                    "Korrigert meldekort ble mottatt kort tid etter forrige meldekort for perioden, men kunne ikke behandles automatisk.",
+                )
+                it.status shouldBe BenkBehandlingsstatus.KLAR_TIL_BEHANDLING
+                it.felles.saksbehandler shouldBe null
+                it.meldeperioder shouldBe listOf(sak.meldeperiodeKjeder[0].periode, sak.meldeperiodeKjeder[1].periode)
+            }
         }
     }
 
@@ -1956,32 +1947,24 @@ class BenkAggregatTest {
     }
 
     /**
-     * Sender inn brukers meldekort med for mye godkjent fravær via motta-ruta.
-     * Ruta setter `behandlesAutomatisk = true` på alle kort, så prodstien til benken går gjennom den automatiske jobben: den gir opp kortet og markerer det for manuell behandling.
+     * Sender inn brukers meldekort via motta-ruta, og markerer det som gitt opp uten å legge det i en akkumulator.
+     * Meldekort som gis opp nå, havner i sakens akkumulator, så meldekortfanen viser bare meldekort fra bruker som ble gitt opp før akkumulatoren fantes, eller som ikke kunne legges i den.
+     * Hjelperen skriver derfor statusen direkte, slik jobben gjorde før akkumulatoren.
      */
     private suspend fun ApplicationTestBuilder.mottaManueltMeldekortForKjede(
         tac: TestApplicationContextMedPostgres,
         sak: Sak,
         kjedeIndeks: Int = 0,
     ): Pair<Sak, BrukersMeldekort> {
-        val meldeperiode = sak.meldeperiodeKjeder[kjedeIndeks].hentSisteMeldeperiode()
-        val utfylt = meldeperiode.tilUtfyltFraBruker(kanSendeInnHelgForMeldekort = sak.kanSendeInnHelgForMeldekort)
-        val fraværsdager = utfylt.keys
-            .filter { utfylt.getValue(it) != BrukerutfyltMeldekortDTO.Status.IKKE_BESVART }
-            .sorted()
-            .take(MAKS_GODKJENT_FRAVÆR_DAGER + 1)
-            .toSet()
-        val dagerMedFravær = utfylt.mapValues { (dato, status) ->
-            if (dato in fraværsdager) BrukerutfyltMeldekortDTO.Status.FRAVÆR_GODKJENT_AV_NAV else status
-        }
-        val (oppdatertSak, brukersMeldekort, _) = mottaMeldekortRequest(
-            tac = tac,
-            meldeperiodeId = meldeperiode.id,
-            sakId = sak.id,
-            dager = dagerMedFravær,
-            journalpostId = UUID.randomUUID().toString(),
+        val (oppdatertSak, brukersMeldekort) = mottaMeldekortMedForMyeFravær(tac, sak, kjedeIndeks)
+        tac.meldekortContext.brukersMeldekortRepo.oppdaterAutomatiskBehandletStatus(
+            meldekortId = brukersMeldekort.id,
+            status = MeldekortBehandletAutomatiskStatus.FOR_MANGE_DAGER_GODKJENT_FRAVÆR,
+            behandlesAutomatisk = false,
+            metadata = brukersMeldekort.behandletAutomatiskForsøkshistorikk,
+            prioritering = null,
         )
-        return oppdatertSak to brukersMeldekort!!
+        return oppdatertSak to brukersMeldekort
     }
 
     /** Kategorien vises i én kolonne og antallet første innsendinger og korrigeringer i en annen, så de sjekkes samlet. */

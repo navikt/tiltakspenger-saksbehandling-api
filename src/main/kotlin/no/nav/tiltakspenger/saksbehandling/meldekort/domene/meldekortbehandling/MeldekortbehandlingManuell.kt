@@ -72,6 +72,7 @@ data class MeldekortbehandlingManuell(
     override val meldeperioder: Meldeperiodebehandlinger,
     override val ventestatus: Ventestatus,
     override val klagebehandling: Klagebehandling?,
+    override val erAkkumulator: Boolean,
 ) : Meldekortbehandling.Behandlet {
     override val avbrutt: Avbrutt? = null
     override val beregning: Beregning get() = meldeperioder.beregning!!
@@ -254,6 +255,7 @@ data class MeldekortbehandlingManuell(
             meldeperioder = this.meldeperioder,
             ventestatus = ventestatus,
             klagebehandling = klagebehandling,
+            erAkkumulator = erAkkumulator,
         ).right()
     }
 
@@ -320,6 +322,7 @@ data class MeldekortbehandlingManuell(
             prioritering = this.prioritering,
             ventestatus = ventestatus,
             klagebehandling = klagebehandling,
+            erAkkumulator = erAkkumulator,
         )
     }
 }

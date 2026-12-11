@@ -17,7 +17,7 @@ import java.time.Clock
 
 /**
  * Tildeler [saksbehandler] som saksbehandler eller beslutter på meldekortbehandlingen avhengig av status:
- *  - [MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING] -> tildeles saksbehandler ([MeldekortbehandlingStatus.UNDER_BEHANDLING]).
+ *  - [MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING] -> tildeles saksbehandler ([MeldekortbehandlingStatus.UNDER_BEHANDLING]), og er ikke lenger en akkumulator.
  *  - [MeldekortbehandlingStatus.KLAR_TIL_BESLUTNING] -> tildeles beslutter ([MeldekortbehandlingStatus.UNDER_BESLUTNING]).
  */
 fun Meldekortbehandling.taMeldekortbehandling(
@@ -36,6 +36,7 @@ fun Meldekortbehandling.taMeldekortbehandling(
             this.copy(
                 saksbehandler = saksbehandler.navIdent,
                 status = MeldekortbehandlingStatus.UNDER_BEHANDLING,
+                erAkkumulator = false,
                 sistEndret = nå,
                 klagebehandling = klagebehandling?.let { klage ->
                     klage.ta(

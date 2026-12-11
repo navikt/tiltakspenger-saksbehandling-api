@@ -90,6 +90,8 @@ data class MeldekortbehandlingDTO(
      */
     val ventestatus: List<VentestatusHendelseDTO>,
     val klagebehandlingId: String?,
+    /** Om meldekort fra bruker som ikke kan behandles automatisk, legges i denne behandlingen. */
+    val erAkkumulator: Boolean,
     val gyldigeKommandoer: List<SaksbehandlerBehandlingKommandoDTO>,
 )
 
@@ -151,6 +153,7 @@ fun Meldekortbehandling.tilMeldekortbehandlingDTO(
         prioritering = prioritering?.tilDTO(),
         ventestatus = ventestatus.ventestatusHendelser.tilDto(),
         klagebehandlingId = this.klagebehandling?.id?.toString(),
+        erAkkumulator = erAkkumulator,
         gyldigeKommandoer = this.finnGyldigeKommandoer(kallendeSaksbehandler).tilDTO(),
     )
 }

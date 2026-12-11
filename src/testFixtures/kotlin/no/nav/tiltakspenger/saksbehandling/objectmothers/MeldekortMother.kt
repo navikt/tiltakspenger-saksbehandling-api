@@ -134,6 +134,7 @@ interface MeldekortMother : MotherOfAllMothers {
         skalJournalføreNotat: Boolean = false,
         prioritering: Prioritering? = null,
         ventestatus: Ventestatus = Ventestatus(),
+        erAkkumulator: Boolean = false,
     ): MeldekortUnderBehandling {
         return MeldekortUnderBehandling(
             id = id,
@@ -170,6 +171,7 @@ interface MeldekortMother : MotherOfAllMothers {
             utbetalingskontroll = null,
             ventestatus = ventestatus,
             klagebehandling = null,
+            erAkkumulator = erAkkumulator,
         )
     }
 
@@ -243,6 +245,7 @@ interface MeldekortMother : MotherOfAllMothers {
             ),
             ventestatus = ventestatus,
             klagebehandling = null,
+            erAkkumulator = false,
         )
     }
 
@@ -328,6 +331,7 @@ interface MeldekortMother : MotherOfAllMothers {
             utbetalingskontroll = null,
             ventestatus = Ventestatus(),
             klagebehandling = null,
+            erAkkumulator = false,
         )
     }
 
@@ -660,6 +664,7 @@ interface MeldekortMother : MotherOfAllMothers {
                 skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
                 skalJournalføreNotat = skalJournalføreNotat,
                 prioritering = prioritering,
+                sistEndret = null,
             )
         }
 
@@ -770,6 +775,7 @@ interface MeldekortMother : MotherOfAllMothers {
                     utbetalingskontroll = null,
                     ventestatus = Ventestatus(),
                     klagebehandling = null,
+                    erAkkumulator = false,
                 ),
             ),
         )
@@ -915,6 +921,7 @@ interface MeldekortMother : MotherOfAllMothers {
                 utbetalingskontroll = null,
                 ventestatus = Ventestatus(),
                 klagebehandling = null,
+                erAkkumulator = false,
             ),
         )
 
@@ -1106,6 +1113,7 @@ interface MeldekortMother : MotherOfAllMothers {
         skalDistribuereVedtaksbrev: Boolean = false,
         skalJournalføreNotat: Boolean = false,
         prioritering: Prioritering? = null,
+        sistEndret: LocalDateTime? = null,
     ): OppdaterMeldekortbehandlingKommando {
         return OppdaterMeldekortbehandlingKommando(
             sakId = sakId,
@@ -1119,6 +1127,7 @@ interface MeldekortMother : MotherOfAllMothers {
             skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,
             skalJournalføreNotat = skalJournalføreNotat,
             prioritering = prioritering,
+            sistEndret = sistEndret,
         )
     }
 

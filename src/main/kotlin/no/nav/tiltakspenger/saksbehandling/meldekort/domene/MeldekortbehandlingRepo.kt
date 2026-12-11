@@ -23,13 +23,19 @@ interface MeldekortbehandlingRepo {
         transactionContext: TransactionContext?,
     )
 
-    /** Oppdaterer ikke [no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simulering] eller [SimuleringMedMetadata] */
+    /**
+     * Oppdaterer ikke [no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simulering] eller [SimuleringMedMetadata].
+     * [Meldekortbehandling.erAkkumulator] kan bare slås av herfra, slik at en utdatert kopi ikke gjør behandlingen til en akkumulator igjen.
+     */
     fun oppdater(
         meldekortbehandling: Meldekortbehandling,
         transactionContext: TransactionContext? = null,
     )
 
-    /** Oppdaterer [SimuleringMedMetadata] eller nuller den ut */
+    /**
+     * Oppdaterer [SimuleringMedMetadata] eller nuller den ut.
+     * [Meldekortbehandling.erAkkumulator] kan bare slås av herfra, slik at en utdatert kopi ikke gjør behandlingen til en akkumulator igjen.
+     */
     fun oppdater(
         meldekortbehandling: Meldekortbehandling,
         simuleringMedMetadata: SimuleringMedMetadata?,
@@ -96,6 +102,19 @@ interface MeldekortbehandlingRepo {
     fun oppdaterHvisFortsattUnderBeslutning(
         meldekortbehandling: Meldekortbehandling,
         utøvendeBeslutter: Saksbehandler,
+        transactionContext: TransactionContext? = null,
+    ): Boolean
+
+    /**
+     * Lagrer kjedene, prioriteringen og [Meldekortbehandling.sistEndret] til en åpen akkumulator.
+     * En åpen akkumulator har aldri vært tatt av en saksbehandler, så den har verken beregning, simulering eller utbetalingskontroll å lagre.
+     * Oppdaterer bare dersom akkumulatoren fortsatt er åpen og sist endret ved [forventetSistEndret], slik at endringer gjort i mellomtiden ikke overskrives.
+     *
+     * @return true dersom akkumulatoren ble oppdatert, false dersom den er endret i mellomtiden eller ikke lenger er en åpen akkumulator.
+     */
+    fun oppdaterAkkumulator(
+        akkumulator: Meldekortbehandling,
+        forventetSistEndret: LocalDateTime,
         transactionContext: TransactionContext? = null,
     ): Boolean
 

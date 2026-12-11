@@ -74,6 +74,7 @@ data class MeldekortBehandletAutomatisk(
 
     override val ventestatus: Ventestatus = Ventestatus()
     override val klagebehandling: Klagebehandling? = null
+    override val erAkkumulator: Boolean = false
 
     /** Automatiske behandlinger går rett til iverksettelse uten et steg der grunnlaget kan rekke å endre seg. */
     override val utbetalingskontroll: Utbetalingskontroll? = null

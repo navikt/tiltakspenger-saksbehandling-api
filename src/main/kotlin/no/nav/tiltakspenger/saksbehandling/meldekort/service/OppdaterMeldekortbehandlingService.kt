@@ -33,6 +33,7 @@ class OppdaterMeldekortbehandlingService(
         clock: Clock,
     ): Either<KanIkkeOppdatereMeldekortbehandling, Pair<Sak, MeldekortUnderBehandling>> {
         val sak = sakService.hentForSakId(kommando.sakId)
+        val lastetSistEndret = sak.meldekortbehandlinger.hentMeldekortbehandling(kommando.meldekortId)?.sistEndret
 
         val (oppdatertSak, meldekort, simulering) = sak.oppdaterMeldekort(
             kommando = kommando,
@@ -52,22 +53,25 @@ class OppdaterMeldekortbehandlingService(
         }
 
         // Oppdateringen kan utvide behandlingen med nye kjeder, og simuleringen gir et vindu der den automatiske behandlingen kan ta dem.
-        val tatteKjeder = sessionFactory.withTransactionContext { tx ->
+        // I samme vindu kan den automatiske behandlingen legge et meldekort i behandlingen, som oppdateringen ellers ville overskrevet.
+        sessionFactory.withTransactionContext { tx ->
             meldekortbehandlingRepo.låsKjedeendringer(sak.id, tx)
             val lagrede = meldekortbehandlingRepo.hentForSakId(sak.id, tx) ?: Meldekortbehandlinger.empty()
-            sak.meldekortbehandlinger.kjederTattAvAndreBehandlinger(
+            if (lagrede.hentMeldekortbehandling(meldekort.id)?.sistEndret != lastetSistEndret) {
+                return@withTransactionContext KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig.left()
+            }
+            val tatteKjeder = sak.meldekortbehandlinger.kjederTattAvAndreBehandlinger(
                 lagrede = lagrede,
                 kjedeIder = meldekort.kjedeIder,
                 ekskluderBehandlingId = meldekort.id,
-            ).also {
-                if (it.isEmpty()) {
-                    meldekortbehandlingRepo.oppdater(meldekort, simulering, tx)
-                }
+            )
+            if (tatteKjeder.isNotEmpty()) {
+                return@withTransactionContext KanIkkeOppdatereMeldekortbehandling.KjedeBleTattSamtidig(tatteKjeder).left()
             }
-        }
-        if (tatteKjeder.isNotEmpty()) {
-            logger.warn { "Kan ikke oppdatere meldekortbehandling ${meldekort.id}, siden kjedene $tatteKjeder ble tatt av en annen behandling samtidig. Saksbehandler: ${kommando.saksbehandler.navIdent}, correlationId: ${kommando.correlationId}" }
-            return KanIkkeOppdatereMeldekortbehandling.KjedeBleTattSamtidig(tatteKjeder).left()
+            meldekortbehandlingRepo.oppdater(meldekort, simulering, tx).right()
+        }.onLeft {
+            logger.warn { "Kan ikke lagre oppdateringen av meldekortbehandling ${meldekort.id}, siden saken ble endret samtidig: $it. Saksbehandler: ${kommando.saksbehandler.navIdent}, correlationId: ${kommando.correlationId}" }
+            return it.left()
         }
 
         logger.info { "Meldekort under behandling med id ${meldekort.id} oppdatert. Saksbehandler: ${kommando.saksbehandler.navIdent}" }

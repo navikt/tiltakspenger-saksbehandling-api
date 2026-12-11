@@ -80,6 +80,19 @@ data class Meldekortbehandlinger(
     val åpneMeldekortbehandlinger: List<Meldekortbehandling> = verdi.filter { it.erÅpen() }
     val harÅpenBehandling: Boolean by lazy { åpneMeldekortbehandlinger.isNotEmpty() }
 
+    /**
+     * Akkumulatoren som meldekort fra bruker legges i når den automatiske behandlingen gis opp, se [Meldekortbehandling.erAkkumulator].
+     * Saken skal ha høyst én åpen akkumulator, men finnes det flere, velges den eldste.
+     */
+    val åpenAkkumulator: MeldekortUnderBehandling? by lazy {
+        verdi.filterIsInstance<MeldekortUnderBehandling>().filter { it.erÅpenAkkumulator }.minByOrNull { it.opprettet }
+    }
+
+    /** Om saken har en åpen behandling som ikke er sendt til beslutning, enten den er en akkumulator eller ikke. */
+    val harÅpenBehandlingFørBeslutning: Boolean by lazy {
+        åpneMeldekortbehandlinger.any { it is MeldekortUnderBehandling }
+    }
+
     fun hentÅpenBehandlingForKjede(kjedeId: MeldeperiodeKjedeId): Meldekortbehandling? {
         return åpneMeldekortbehandlinger.find { it.kjedeIder.contains(kjedeId) }
     }

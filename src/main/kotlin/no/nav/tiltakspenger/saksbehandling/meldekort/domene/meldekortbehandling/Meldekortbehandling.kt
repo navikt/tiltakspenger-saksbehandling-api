@@ -66,6 +66,16 @@ sealed interface Meldekortbehandling : AttesterbarBehandling {
     val prioritering: Prioritering?
 
     /**
+     * Om behandlingen samler opp meldekort fra bruker som ikke kunne behandles automatisk.
+     * Bare jobben for automatisk behandling oppretter akkumulatorer, og de er klare til behandling uten saksbehandler.
+     * Flagget fjernes når en saksbehandler tar behandlingen, og settes aldri på igjen.
+     */
+    val erAkkumulator: Boolean
+
+    /** Akkumulatoren tar imot nye meldekort fra bruker fram til en saksbehandler tar den. */
+    val erÅpenAkkumulator: Boolean get() = erAkkumulator && status == MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING
+
+    /**
      * Null dersom behandlingen ikke har noen meldeperioder.
      * Det kan bare skje før behandlingen er sendt til beslutter, se [Behandlet.meldeperioder].
      */

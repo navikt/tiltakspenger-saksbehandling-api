@@ -25,4 +25,10 @@ sealed interface KanIkkeOppdatereMeldekortbehandling {
     data class KjedeBleTattSamtidig(
         val kjedeIder: Set<MeldeperiodeKjedeId>,
     ) : KanIkkeOppdatereMeldekortbehandling
+
+    /**
+     * Behandlingen er endret siden saksbehandleren hentet den, for eksempel fordi saksbehandleren har lagret den fra en annen fane.
+     * Oppdateringen ville ellers overskrevet endringen.
+     */
+    data object BehandlingenErEndretSamtidig : KanIkkeOppdatereMeldekortbehandling
 }

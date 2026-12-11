@@ -70,6 +70,7 @@ data class MeldekortUnderBehandling(
     override val meldeperioder: Meldeperiodebehandlinger?,
     override val ventestatus: Ventestatus,
     override val klagebehandling: Klagebehandling?,
+    override val erAkkumulator: Boolean,
 ) : Meldekortbehandling {
     override val avbrutt: Avbrutt? = null
     override val iverksattTidspunkt = null
@@ -166,6 +167,7 @@ data class MeldekortUnderBehandling(
             meldeperioder = meldeperioder,
             ventestatus = ventestatus,
             klagebehandling = klagebehandling,
+            erAkkumulator = erAkkumulator,
         ).right()
     }
 
@@ -292,52 +294,17 @@ fun Sak.opprettManuellMeldekortbehandling(
     }
 
     val meldekortId = MeldekortId.random()
-
-    val meldeperiodebehandlinger = kjedeIder.map { kjedeId ->
-        val behandlingerForKjede = this.meldekortbehandlinger.hentIkkeAvbrutteBehandlingerForKjede(kjedeId)
-        val type =
-            if (behandlingerForKjede.isEmpty()) MeldeperiodebehandlingType.FØRSTE_BEHANDLING else MeldeperiodebehandlingType.KORRIGERING
-
-        this.meldeperiodeKjeder.hentSisteMeldeperiodeForKjedeId(kjedeId)
-            .tilMeldeperiodebehandling(
-                type = type,
-                meldekortbehandlingId = meldekortId,
-                brukersMeldekort = this.ubehandledeBrukersMeldekort(kjedeId),
-            )
-    }.sortedBy { it.periode.fraOgMed }
-
     val nå = nå(clock)
 
-    return MeldekortUnderBehandling(
-        id = meldekortId,
-        sakId = this.id,
-        saksnummer = this.saksnummer,
-        fnr = this.fnr,
-        opprettet = nå,
+    return nyMeldekortUnderBehandling(
+        meldekortId = meldekortId,
+        kjedeIder = kjedeIder,
         navkontor = navkontor,
         saksbehandler = saksbehandler.navIdent,
-        beslutter = null,
-        begrunnelse = null,
-        attesteringer = Attesteringer.empty(),
-        sendtTilBeslutning = null,
-        simulering = null,
-        utbetalingskontroll = null,
         status = MeldekortbehandlingStatus.UNDER_BEHANDLING,
-        sistEndret = nå,
-        fritekstTilVedtaksbrev = null,
-        meldeperioder = meldeperiodebehandlinger.toNonEmptyListOrNull()?.let {
-            Meldeperiodebehandlinger(meldeperioder = it, beregning = null)
-        },
-        skalJournalføreVedtaksbrev = true,
-        skalDistribuereVedtaksbrev = false,
-        skalJournalføreNotat = false,
-        beslutterEndringer = MeldekortbehandlingBeslutterEndringer(
-            skalJournalføreNotat = null,
-            skalJournalføreVedtaksbrev = null,
-            skalDistribuereVedtaksbrev = null,
-        ),
+        erAkkumulator = false,
+        opprettet = nå,
         prioritering = prioriteringFraKorrigeringSomVenterPåBehandling(kjedeIder),
-        ventestatus = Ventestatus(),
         klagebehandling = klagebehandlingId?.let {
             val klagebehandling = hentKlagebehandling(it)
 
@@ -356,4 +323,80 @@ fun Sak.opprettManuellMeldekortbehandling(
             it,
         ).right()
     }
+}
+
+/**
+ * Bygger en ny behandling av [kjedeIder], der hver kjede får en meldeperiodebehandling fra [nyMeldeperiodebehandling].
+ * Uten kjeder blir behandlingen tom.
+ * Kalleren må ha sjekket at ingen av kjedene har en annen åpen behandling.
+ */
+fun Sak.nyMeldekortUnderBehandling(
+    meldekortId: MeldekortId,
+    kjedeIder: List<MeldeperiodeKjedeId>,
+    navkontor: Navkontor,
+    saksbehandler: String?,
+    status: MeldekortbehandlingStatus,
+    erAkkumulator: Boolean,
+    opprettet: LocalDateTime,
+    prioritering: Prioritering?,
+    klagebehandling: Klagebehandling?,
+): MeldekortUnderBehandling {
+    val meldeperiodebehandlinger = kjedeIder
+        .map { nyMeldeperiodebehandling(it, meldekortId) }
+        .sortedBy { it.periode.fraOgMed }
+
+    return MeldekortUnderBehandling(
+        id = meldekortId,
+        sakId = this.id,
+        saksnummer = this.saksnummer,
+        fnr = this.fnr,
+        opprettet = opprettet,
+        navkontor = navkontor,
+        saksbehandler = saksbehandler,
+        beslutter = null,
+        begrunnelse = null,
+        attesteringer = Attesteringer.empty(),
+        sendtTilBeslutning = null,
+        simulering = null,
+        utbetalingskontroll = null,
+        status = status,
+        sistEndret = opprettet,
+        fritekstTilVedtaksbrev = null,
+        meldeperioder = meldeperiodebehandlinger.toNonEmptyListOrNull()?.let {
+            Meldeperiodebehandlinger(meldeperioder = it, beregning = null)
+        },
+        skalJournalføreVedtaksbrev = true,
+        skalDistribuereVedtaksbrev = false,
+        skalJournalføreNotat = false,
+        beslutterEndringer = MeldekortbehandlingBeslutterEndringer(
+            skalJournalføreNotat = null,
+            skalJournalføreVedtaksbrev = null,
+            skalDistribuereVedtaksbrev = null,
+        ),
+        prioritering = prioritering,
+        ventestatus = Ventestatus(),
+        klagebehandling = klagebehandling,
+        erAkkumulator = erAkkumulator,
+    )
+}
+
+/**
+ * Bygger behandlingen av siste meldeperiode i kjeden, knyttet til de ubehandlede meldekortene fra bruker på kjeden, se [ubehandledeBrukersMeldekort].
+ * Kjeden er en korrigering dersom den har en behandling fra før som ikke er avbrutt.
+ */
+fun Sak.nyMeldeperiodebehandling(
+    kjedeId: MeldeperiodeKjedeId,
+    meldekortbehandlingId: MeldekortId,
+): Meldeperiodebehandling {
+    val type = if (this.meldekortbehandlinger.hentIkkeAvbrutteBehandlingerForKjede(kjedeId).isEmpty()) {
+        MeldeperiodebehandlingType.FØRSTE_BEHANDLING
+    } else {
+        MeldeperiodebehandlingType.KORRIGERING
+    }
+
+    return this.meldeperiodeKjeder.hentSisteMeldeperiodeForKjedeId(kjedeId).tilMeldeperiodebehandling(
+        type = type,
+        meldekortbehandlingId = meldekortbehandlingId,
+        brukersMeldekort = this.ubehandledeBrukersMeldekort(kjedeId),
+    )
 }
