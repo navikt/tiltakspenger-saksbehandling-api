@@ -103,6 +103,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.UtbetalingFake
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingContext
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UngSakFakeKlient
 import java.time.LocalDateTime
 import java.util.UUID
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse as LibsTiltaksdeltakelse
@@ -170,6 +171,7 @@ sealed class TestApplicationContext(
     // ====== Fake-klienter for eksterne tjenester ======
     protected open val personFakeKlient by lazy { PersonFakeKlient(clock) }
     protected open val sokosUtbetaldataFakeClient by lazy { SokosUtbetaldataFakeClient() }
+    protected open val ungSakFakeKlient by lazy { UngSakFakeKlient() }
     protected open val tiltakspengerArenaFakeClient by lazy { TiltakspengerArenaFakeClient() }
     open val genererFakeVedtaksbrevForMeldekortKlient by lazy { GenererFakeVedtaksbrevForMeldekortKlient() }
     protected open val genererFakeVedtaksbrevKlient by lazy { GenererFakeVedtaksbrevKlient() }
@@ -197,6 +199,7 @@ sealed class TestApplicationContext(
     open val søknadApiFakeKlient by lazy { SøknadApiFakeKlient() }
     override val safJournalpostClient by lazy { safJournalpostFakeClient }
     override val sokosUtbetaldataClient by lazy { sokosUtbetaldataFakeClient }
+    override val ungSakKlient by lazy { ungSakFakeKlient }
     override val tiltakspengerArenaClient by lazy { tiltakspengerArenaFakeClient }
 
     /**

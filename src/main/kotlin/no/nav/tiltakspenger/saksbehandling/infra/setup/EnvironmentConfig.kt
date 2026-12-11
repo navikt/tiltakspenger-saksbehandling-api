@@ -87,6 +87,9 @@ interface EnvironmentConfig {
     val sokosUtbetaldataScope: String
     val sokosUtbetaldataUrl: String
 
+    val ungSakScope: String
+    val ungSakUrl: String
+
     val tilgangsmaskinenScope: String
     val tilgangsmaskinenUrl: String
 
@@ -216,6 +219,9 @@ data object ProdConfig : EnvironmentConfig {
 
     override val sokosUtbetaldataScope = "prod-fss:okonomi:sokos-utbetaldata"
     override val sokosUtbetaldataUrl = "https://sokos-utbetaldata.prod-fss-pub.nais.io"
+
+    override val ungSakScope = "prod-gcp:k9saksbehandling:ung-sak"
+    override val ungSakUrl = "http://ung-sak.k9saksbehandling"
 
     override val tilgangsmaskinenUrl = "http://populasjonstilgangskontroll.tilgangsmaskin"
     override val tilgangsmaskinenScope = "api://prod-gcp.tilgangsmaskin.populasjonstilgangskontroll/.default"

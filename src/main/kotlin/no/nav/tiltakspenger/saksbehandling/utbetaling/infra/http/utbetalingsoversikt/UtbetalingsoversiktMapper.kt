@@ -16,7 +16,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Trekk
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.UtbetalingsoversiktMappingfeil
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Ytelseskomponent
-import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.tilYtelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.sokosTilYtelsetype
 
 /**
  * Mapper svaret til domenemodellen, uten kontonummer og navn.
@@ -43,7 +43,7 @@ private fun UtbetalingsoversiktDto.YtelseDto.tilRegistrertYtelse(): Either<Utbet
     ensure(!ytelsesperiode.fom.isAfter(ytelsesperiode.tom)) { UtbetalingsoversiktMappingfeil.UgyldigPeriode("ytelsesperiode") }
     // Avgrensningen har allerede tatt bort ytelsene uten en type vi henter.
     RegistrertYtelse(
-        ytelsetype = krev(ytelsestype?.tilYtelsetype(), "ytelsestype"),
+        ytelsetype = krev(ytelsestype?.sokosTilYtelsetype(), "ytelsestype"),
         periode = Periode(fraOgMed = ytelsesperiode.fom, tilOgMed = ytelsesperiode.tom),
         nettobeløp = krev(ytelseNettobeloep, "ytelseNettobeloep"),
         rettighetshaver = krev(rettighetshaver, "rettighetshaver").tilAktør("rettighetshaver").bind(),

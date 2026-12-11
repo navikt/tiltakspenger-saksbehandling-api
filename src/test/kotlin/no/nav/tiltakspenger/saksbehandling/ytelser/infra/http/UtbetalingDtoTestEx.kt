@@ -10,7 +10,7 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 /**
  * Eksempelsvar fra sokos-utbetaldata, bygget fra den offisielle spec-en og konsumentenes fixturer.
  *
- * [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.SokosUtbetalingResponse] leser i dag bare `ytelseListe[].ytelsestype` og `ytelseListe[].ytelsesperiode`, og resten av svaret droppes stille av Jackson.
+ * [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.SokosUtbetalingResponse] leser i dag bare `ytelseListe[].ytelsestype` og `ytelseListe[].ytelsesperiode`, og resten av svaret droppes stille av Jackson.
  * Fixturen tar med alle nivåene spec-en beskriver — utbetalingsnivå, ytelsesnivå, komponenter, trekk, skatt, `bilagsnummer`, `utbetaltTil` og `utbetaltTilKonto` — nettopp fordi de ikke er lest ennå.
  * Da fanger klienttestene at mappingen fortsatt gir det samme når DTO-en utvides med feltene.
  *
@@ -250,7 +250,7 @@ object UtbetalingDtoTestEx {
     )
 
     /**
-     * Svaret slik det ser ut med bare feltene dagens [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response.SokosUtbetalingResponse] kjenner.
+     * Svaret slik det ser ut med bare feltene dagens [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.SokosUtbetalingResponse] kjenner.
      *
      * Pinner at mappingen ikke har begynt å kreve noen av de nye feltene.
      */

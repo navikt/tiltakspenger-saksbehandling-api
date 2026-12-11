@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response
+package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response
 
 import java.time.LocalDate
 

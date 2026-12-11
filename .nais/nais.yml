@@ -96,6 +96,8 @@ spec:
           namespace: helved
         - application: ao-oppfolgingskontor
           namespace: dab
+        - application: ung-sak
+          namespace: k9saksbehandling
         - application: logging
           namespace: nais-system
         - application: populasjonstilgangskontroll

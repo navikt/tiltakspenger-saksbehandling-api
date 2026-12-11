@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.response
+package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response
 
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 
@@ -42,7 +42,7 @@ private val ytelsetypePerTekst: Map<String, Ytelsetype> = mapOf(
 )
 
 /** Tekstene vi henter, inkludert gamle stavemåter. */
-val henteteYtelsestyper: Set<String> = ytelsetypePerTekst.keys
+val henteteYtelsestyperSokosUtbetaldata: Set<String> = ytelsetypePerTekst.keys
 
 /** Null når teksten ikke er en type vi henter. */
-fun String.tilYtelsetype(): Ytelsetype? = ytelsetypePerTekst[this]
+fun String.sokosTilYtelsetype(): Ytelsetype? = ytelsetypePerTekst[this]

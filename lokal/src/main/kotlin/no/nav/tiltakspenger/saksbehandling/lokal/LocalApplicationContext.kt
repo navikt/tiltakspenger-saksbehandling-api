@@ -88,6 +88,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utbetalingsover
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.UtbetalingFakeProducer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingContext
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UngSakFakeKlient
 import java.time.Clock
 
 /**
@@ -266,6 +267,10 @@ class LocalApplicationContext(
 
     override val sokosUtbetaldataClient by lazy {
         SokosUtbetaldataFakeClient()
+    }
+
+    override val ungSakKlient by lazy {
+        UngSakFakeKlient()
     }
 
     override val tiltakspengerArenaClient by lazy {

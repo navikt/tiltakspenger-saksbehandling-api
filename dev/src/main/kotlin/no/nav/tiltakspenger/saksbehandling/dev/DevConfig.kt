@@ -75,6 +75,9 @@ data object DevConfig : EnvironmentConfig {
     override val sokosUtbetaldataScope = "dev-fss:okonomi:sokos-utbetaldata"
     override val sokosUtbetaldataUrl = "https://sokos-utbetaldata.dev-fss-pub.nais.io"
 
+    override val ungSakScope = "dev-gcp:k9saksbehandling:ung-sak"
+    override val ungSakUrl = "http://ung-sak.k9saksbehandling"
+
     override val tilgangsmaskinenUrl = "http://populasjonstilgangskontroll.tilgangsmaskin"
     override val tilgangsmaskinenScope = "api://dev-gcp.tilgangsmaskin.populasjonstilgangskontroll/.default"
 
