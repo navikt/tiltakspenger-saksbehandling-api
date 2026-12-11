@@ -69,19 +69,19 @@ enum class MeldekortBehandletAutomatiskStatus(val loggnivå: Level, val kanPrøv
     /**
      * Om meldekortet skal legges i sakens akkumulator når den automatiske behandlingen gis opp, se [Meldekortbehandling.erAkkumulator].
      * Meldekort som allerede er behandlet eller erstattet, skal ikke behandles på nytt.
-     * En meldeperiode der ingen dager gir rett, gir ingenting å behandle.
+     * Et meldekort på en meldeperiode der ingen dager gir rett, legges også i akkumulatoren, slik at saksbehandler kan avslutte det.
      */
     val skalLeggesIAkkumulator: Boolean
         get() = when (this) {
             VENTER_BEHANDLING,
             BEHANDLET,
-            SKAL_IKKE_BEHANDLES_AUTOMATISK,
             ALLEREDE_BEHANDLET,
             NYERE_INNSENDING_ER_BEHANDLET,
             BEHANDLET_I_AVBRUTT_BEHANDLING,
-            INGEN_DAGER_GIR_RETT,
             -> false
 
+            SKAL_IKKE_BEHANDLES_AUTOMATISK,
+            INGEN_DAGER_GIR_RETT,
             FOR_SENT_Å_KORRIGERE,
             TIDLIGERE_BEHANDLET_MANUELT,
             ER_UNDER_REVURDERING,

@@ -2271,9 +2271,12 @@ class AutomatiskMeldekortbehandlingJobbTest {
         }
     }
 
-    /** En meldeperiode der ingen dager gir rett, gir ingenting å behandle, så meldekortet legges ikke i en akkumulator. */
+    /**
+     * En meldeperiode der ingen dager gir rett, kan ikke behandles automatisk.
+     * Meldekortet legges likevel i en akkumulator, slik at saksbehandler kan avslutte det.
+     */
     @Test
-    fun `skal ikke legge meldekortet i akkumulator når ingen dager gir rett`() {
+    fun `skal legge meldekortet i akkumulator når ingen dager gir rett`() {
         runTest {
             withTestApplicationContext(clock = clock) { tac ->
                 val brukersMeldekortRepo = tac.meldekortContext.brukersMeldekortRepo
@@ -2302,7 +2305,12 @@ class AutomatiskMeldekortbehandlingJobbTest {
                     it.behandletAutomatiskStatus shouldBe MeldekortBehandletAutomatiskStatus.INGEN_DAGER_GIR_RETT
                     it.behandlesAutomatisk shouldBe false
                 }
-                tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id).orEmpty().shouldBeEmpty()
+                val akkumulator = tac.meldekortContext.meldekortbehandlingRepo.hentForSakId(sak.id)!!.single()
+                    .shouldBeInstanceOf<MeldekortUnderBehandling>()
+                akkumulator.erAkkumulator shouldBe true
+                akkumulator.status shouldBe MeldekortbehandlingStatus.KLAR_TIL_BEHANDLING
+                akkumulator.ingenDagerGirRett shouldBe true
+                akkumulator.meldeperioder!!.brukersMeldekort.map { it.id } shouldBe listOf(brukersMeldekort.id)
             }
         }
     }
