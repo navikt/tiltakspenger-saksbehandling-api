@@ -254,10 +254,9 @@ class BenkPostgresRepo(
         filterSql = MELDEKORT_FILTER,
         params = command.tilParams() + arrayOf(
             "status" to command.filtrering.status.tilParam(),
-            "til_etterkontroll" to when (command.filtrering.type) {
+            "til_etterkontroll" to when (val type = command.filtrering.type) {
                 null -> null
-                BenkMeldekortTypefilter.MELDEKORT_TIL_ETTERKONTROLL -> true
-                BenkMeldekortTypefilter.FØRSTE_INNSENDING, BenkMeldekortTypefilter.KORRIGERING -> false
+                else -> type == BenkMeldekortTypefilter.MELDEKORT_TIL_ETTERKONTROLL
             },
             "med_forste_innsending" to (command.filtrering.type == BenkMeldekortTypefilter.FØRSTE_INNSENDING),
             "med_korrigering" to (command.filtrering.type == BenkMeldekortTypefilter.KORRIGERING),
