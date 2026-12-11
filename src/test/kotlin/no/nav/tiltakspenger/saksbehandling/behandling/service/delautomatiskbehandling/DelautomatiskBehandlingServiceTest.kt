@@ -13,7 +13,9 @@ import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.dato.desember
+import no.nav.tiltakspenger.libs.dato.februar
 import no.nav.tiltakspenger.libs.dato.januar
+import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.dato.november
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.periode.til
@@ -104,6 +106,54 @@ class DelautomatiskBehandlingServiceTest {
                     PeriodeMedVerdi(AntallBarn(1), oppdatertBehandling.vedtaksperiode!!),
                 )
             }
+        }
+    }
+
+    @Test
+    fun `behandleAutomatisk - barn som blir født og barn som fyller 16 i perioden - får barnetillegg dagene de har rett`() {
+        withTestApplicationContext { tac ->
+            val født = ObjectMother.barnetilleggMedIdent(fornavn = "Født", fødselsdato = 1.februar(2023))
+            val fyller16 = ObjectMother.barnetilleggMedIdent(fornavn = "Fyller16", fødselsdato = 1.mars(2007))
+            val (_, soknad, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(
+                tac,
+                tiltaksdeltakelse = tac.tiltaksdeltakelse(periode = 1.januar(2023) til 31.mars(2023)),
+                barnetillegg = listOf(født, fyller16),
+            )
+
+            tac.behandlingContext.delautomatiskBehandlingService.behandleAutomatisk(behandling, CorrelationId.generate())
+
+            val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandling.id) as Søknadsbehandling
+            oppdatertBehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
+            oppdatertBehandling.manueltBehandlesGrunner shouldBe emptyList()
+            oppdatertBehandling.vedtaksperiode shouldBe (1.januar(2023) til 31.mars(2023))
+            oppdatertBehandling.barnetillegg.shouldBeInstanceOf<BarnetilleggV2>().barn shouldBe listOf(
+                født.tilBarnMedBarnetillegg(soknad.id),
+                fyller16.tilBarnMedBarnetillegg(soknad.id),
+            )
+            oppdatertBehandling.barnetilleggsperioder!!.perioderMedVerdi.toList() shouldBe listOf(
+                PeriodeMedVerdi(AntallBarn(1), 1.januar(2023) til 31.januar(2023)),
+                PeriodeMedVerdi(AntallBarn(2), 1.februar(2023) til 28.februar(2023)),
+                PeriodeMedVerdi(AntallBarn(1), 1.mars(2023) til 31.mars(2023)),
+            )
+        }
+    }
+
+    @Test
+    fun `behandleAutomatisk - barn som har fylt 16 før perioden - innvilges uten barnetillegg`() {
+        withTestApplicationContext { tac ->
+            val barn = ObjectMother.barnetilleggMedIdent(fødselsdato = 1.desember(2006))
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(
+                tac,
+                tiltaksdeltakelse = tac.tiltaksdeltakelse(periode = 1.januar(2023) til 31.mars(2023)),
+                barnetillegg = listOf(barn),
+            )
+
+            tac.behandlingContext.delautomatiskBehandlingService.behandleAutomatisk(behandling, CorrelationId.generate())
+
+            val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandling.id) as Søknadsbehandling
+            oppdatertBehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
+            oppdatertBehandling.manueltBehandlesGrunner shouldBe emptyList()
+            oppdatertBehandling.barnetillegg shouldBe Barnetillegg.utenBarnetillegg()
         }
     }
 

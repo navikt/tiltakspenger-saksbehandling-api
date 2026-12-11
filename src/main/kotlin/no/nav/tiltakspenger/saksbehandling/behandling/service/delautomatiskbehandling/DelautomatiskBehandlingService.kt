@@ -279,12 +279,6 @@ class DelautomatiskBehandlingService(
         if (behandling.søknad.harBarnUtenforEOS()) {
             manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SOKNAD_BARN_UTENFOR_EOS)
         }
-        if (behandling.søknad.harBarnSomFyller16FørDato(behandling.søknad.tiltaksdeltakelseperiodeDetErSøktOm().tilOgMed)) {
-            manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SOKNAD_BARN_FYLLER_16_I_SOKNADSPERIODEN)
-        }
-        if (behandling.søknad.harBarnSomBleFødtEtterDato(behandling.søknad.tiltaksdeltakelseperiodeDetErSøktOm().fraOgMed)) {
-            manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SOKNAD_BARN_FODT_I_SOKNADSPERIODEN)
-        }
         if (behandling.søknad.harKvp()) {
             manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SOKNAD_HAR_KVP)
         }
@@ -400,9 +394,12 @@ class DelautomatiskBehandlingService(
         require(behandling.søknad is InnvilgbarSøknad && behandling.søknad.erDigitalSøknad()) { "Forventet at søknaden var en innvilgbar digital søknad" }
         val periode = behandling.søknad.tiltaksdeltakelseperiodeDetErSøktOm()
 
-        // Søknaden er allerede vurdert til å kunne behandles automatisk, så alle barna har rett i hele perioden.
+        // Barnetillegget periodiseres mot barnets rett, så et barn som blir født eller fyller 16 år i perioden gir bare barnetillegg de dagene det har rett.
+        // Barn som ikke har rett noen dag i perioden tas ikke med, siden et barn uten dager med barnetillegg ikke er gyldig.
         return BarnetilleggV2(
-            barn = behandling.søknad.barnetillegg.map { it.tilBarnMedBarnetillegg(behandling.søknad.id) },
+            barn = behandling.søknad.barnetillegg
+                .map { it.tilBarnMedBarnetillegg(behandling.søknad.id) }
+                .filter { it.periodeMedRett.overlapperMed(periode) },
             begrunnelse = null,
         )
     }

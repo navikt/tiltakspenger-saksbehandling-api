@@ -4,7 +4,17 @@ enum class ManueltBehandlesGrunn {
     SOKNAD_HAR_ANDRE_YTELSER,
     SOKNAD_HAR_LAGT_TIL_BARN_MANUELT,
     SOKNAD_BARN_UTENFOR_EOS,
+
+    /**
+     * Settes ikke lenger, siden barnetillegget periodiseres mot barnets rett.
+     * Beholdes fordi den er lagret på eldre behandlinger.
+     */
     SOKNAD_BARN_FYLLER_16_I_SOKNADSPERIODEN,
+
+    /**
+     * Settes ikke lenger, siden barnetillegget periodiseres mot barnets rett.
+     * Beholdes fordi den er lagret på eldre behandlinger.
+     */
     SOKNAD_BARN_FODT_I_SOKNADSPERIODEN,
     SOKNAD_HAR_KVP,
     SOKNAD_INTRO,

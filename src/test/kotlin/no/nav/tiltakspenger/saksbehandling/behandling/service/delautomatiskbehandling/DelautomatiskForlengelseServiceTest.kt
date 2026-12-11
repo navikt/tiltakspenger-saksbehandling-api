@@ -659,7 +659,7 @@ class DelautomatiskForlengelseServiceTest {
                 sakId = sak.id,
                 fnr = sak.fnr,
                 tiltaksdeltakelse = annenDeltakelse,
-                innvilgelsesperioder = ObjectMother.innvilgelsesperioder(
+                innvilgelsesperioder = innvilgelsesperioder(
                     ObjectMother.innvilgelsesperiode(
                         periode = deltakelse.lukketPeriode!!,
                         tiltaksdeltakelser = nonEmptyListOf(deltakelse, annenDeltakelse),

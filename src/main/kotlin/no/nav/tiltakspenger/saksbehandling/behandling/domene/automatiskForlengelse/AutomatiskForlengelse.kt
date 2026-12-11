@@ -181,9 +181,9 @@ fun Sak.utledAutomatiskForlengelse(
     grunner.toNonEmptyListOrNull()?.let { return it.left() }
 
     // Uten grunner til manuell behandling er alle verdiene utledet.
-    val antallBarn = barnetillegg!!.periodisering(nonEmptyListOf(innvilgelsesperiode!!)) as SammenhengendePeriodisering
+    val antallBarn = barnetillegg!!.periodisering(nonEmptyListOf(innvilgelsesperiode)) as SammenhengendePeriodisering
     return AutomatiskForlengelse(
-        innvilgelsesperiode = innvilgelsesperiode!!,
+        innvilgelsesperiode = innvilgelsesperiode,
         antallDagerPerMeldeperiode = tidligereInnvilget!!.antallDagerPerMeldeperiode,
         barnetillegg = barnetillegg,
         tiltaksdeltakerId = tiltaksdeltakerId,
@@ -202,7 +202,7 @@ fun Sak.utledAutomatiskForlengelse(
 
 /**
  * Begrunnelsen for vilkårsvurderingen.
- * Barnetillegget begrunnes i eget felt, se [lagBegrunnelseBarnetillegg], bortsett fra når det faller helt bort.
+ * Barnetillegget begrunnes i eget felt, se [no.nav.tiltakspenger.saksbehandling.behandling.domene.forlengelse.lagBegrunnelseBarnetillegg], bortsett fra når det faller helt bort.
  */
 private fun lagBegrunnelse(
     nySluttdato: LocalDate,

@@ -72,12 +72,6 @@ data class InnvilgbarSøknad(
     fun harBarnUtenforEOS(): Boolean =
         barnetillegg.any { it.oppholderSegIEØS == Søknad.JaNeiSpm.Nei }
 
-    fun harBarnSomFyller16FørDato(dato: LocalDate): Boolean =
-        barnetillegg.any { !it.under16ForDato(dato) }
-
-    fun harBarnSomBleFødtEtterDato(dato: LocalDate): Boolean =
-        barnetillegg.any { it.fødselsdato.isAfter(dato) }
-
     fun harSoktMerEnn3ManederEtterOppstart(): Boolean =
         kravdato.withDayOfMonth(1).minusMonths(3).isAfter(tiltak.deltakelseFom)
 
