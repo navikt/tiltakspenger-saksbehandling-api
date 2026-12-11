@@ -67,8 +67,6 @@ fun BenkMeldekortKolonne.toDbString(): String = when (this) {
     // Jsonb-arrayen er aggregert kronologisk, og sammenlignes elementvis — sorteringen treffer altså tidligste meldeperiode først.
     BenkMeldekortKolonne.PERIODE -> "meldeperioder"
 
-    BenkMeldekortKolonne.BELØP -> "beløp"
-
     BenkMeldekortKolonne.STATUS -> "status"
 
     BenkMeldekortKolonne.SIST_ENDRET -> "sist_endret"

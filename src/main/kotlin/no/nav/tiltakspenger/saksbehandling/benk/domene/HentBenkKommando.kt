@@ -56,7 +56,7 @@ data class BenkRevurderingerFiltrering(
 
 data class BenkMeldekortFiltrering(
     val status: BenkBehandlingsstatus?,
-    val type: BenkMeldekortType?,
+    val type: BenkMeldekortTypefilter?,
     override val saksbehandler: String?,
     override val skjulPåVent: Boolean = false,
     override val skjulVenterPåAnnenSaksbehandler: Boolean = false,

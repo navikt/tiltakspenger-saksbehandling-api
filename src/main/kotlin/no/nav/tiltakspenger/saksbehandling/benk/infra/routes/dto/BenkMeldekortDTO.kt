@@ -5,21 +5,19 @@ import no.nav.tiltakspenger.libs.periode.PeriodeDTO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.PrioriteringDTO
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekort
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortType
+import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkMeldekortTypefilter
 import no.nav.tiltakspenger.saksbehandling.benk.domene.finnGyldigeKommandoer
 import no.nav.tiltakspenger.saksbehandling.infra.route.SladdbarVerdi
 import no.nav.tiltakspenger.saksbehandling.infra.route.ikkeSladdet
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.SaksbehandlerBehandlingKommandoDTO
 import no.nav.tiltakspenger.saksbehandling.saksbehandler.tilDTO
 
-/**
- * Filterverdien for meldekorttypen i meldekortfanen.
- * Til forskjell fra [BenkBehandlingstypeDTO], som er radens typeunion ut, er dette bare typene fanen kan filtrere på.
- * Filteret treffer rader som inneholder typen, så en rad med både innsendte og korrigerte meldekort trenger ingen egen filterverdi.
- */
-enum class BenkMeldekortTypeDTO {
-    MELDEKORTBEHANDLING,
-    INNSENDT_MELDEKORT,
-    KORRIGERT_MELDEKORT,
+/** Filterverdien for typen i meldekortfanen, se [BenkMeldekortTypefilter]. */
+enum class BenkMeldekortTypefilterDTO {
+    FØRSTE_INNSENDING,
+    KORRIGERING,
+
+    /** TODO: Fjernes sammen med [BenkBehandlingstypeDTO.MELDEKORT_TIL_ETTERKONTROLL]. */
     MELDEKORT_TIL_ETTERKONTROLL,
 }
 
@@ -38,8 +36,11 @@ data class BenkMeldekortDTO(
     override val tilgang: BenkTilgangDTO,
     override val personmarkører: BenkPersonmarkørerDTO,
     val status: BenkBehandlingsstatusDTO,
+    /** Antallet meldeperioder på raden som er første innsending, se [BenkMeldekort.antallFørsteInnsendinger]. */
+    val antallFørsteInnsendinger: Int,
+    /** Antallet meldeperioder på raden som er korrigering, se [BenkMeldekort.antallKorrigeringer]. */
+    val antallKorrigeringer: Int,
     val meldeperioder: List<PeriodeDTO>,
-    val beløp: Int?,
     /** null når behandlingen ikke er prioritert. */
     val prioritering: PrioriteringDTO?,
     val gyldigeKommandoer: List<SaksbehandlerBehandlingKommandoDTO>,
@@ -64,23 +65,21 @@ fun BenkMeldekort.toDTO(
     personmarkører = personmarkører,
     status = status.toDTO(),
     type = type.toDTO(),
+    antallFørsteInnsendinger = antallFørsteInnsendinger,
+    antallKorrigeringer = antallKorrigeringer,
     meldeperioder = meldeperioder.map { PeriodeDTO(it.fraOgMed.toString(), it.tilOgMed.toString()) },
-    beløp = beløp,
     prioritering = prioritering?.toDTO(),
     gyldigeKommandoer = finnGyldigeKommandoer(saksbehandler).tilDTO(),
 )
 
 private fun BenkMeldekortType.toDTO(): BenkBehandlingstypeDTO = when (this) {
     BenkMeldekortType.MELDEKORTBEHANDLING -> BenkBehandlingstypeDTO.MELDEKORTBEHANDLING
-    BenkMeldekortType.INNSENDT_MELDEKORT -> BenkBehandlingstypeDTO.INNSENDT_MELDEKORT
-    BenkMeldekortType.KORRIGERT_MELDEKORT -> BenkBehandlingstypeDTO.KORRIGERT_MELDEKORT
-    BenkMeldekortType.INNSENDT_OG_KORRIGERT_MELDEKORT -> BenkBehandlingstypeDTO.INNSENDT_OG_KORRIGERT_MELDEKORT
+    BenkMeldekortType.UBEHANDLET_MELDEKORT -> BenkBehandlingstypeDTO.UBEHANDLET_MELDEKORT
     BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL -> BenkBehandlingstypeDTO.MELDEKORT_TIL_ETTERKONTROLL
 }
 
-fun BenkMeldekortTypeDTO.tilDomene(): BenkMeldekortType = when (this) {
-    BenkMeldekortTypeDTO.MELDEKORTBEHANDLING -> BenkMeldekortType.MELDEKORTBEHANDLING
-    BenkMeldekortTypeDTO.INNSENDT_MELDEKORT -> BenkMeldekortType.INNSENDT_MELDEKORT
-    BenkMeldekortTypeDTO.KORRIGERT_MELDEKORT -> BenkMeldekortType.KORRIGERT_MELDEKORT
-    BenkMeldekortTypeDTO.MELDEKORT_TIL_ETTERKONTROLL -> BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL
+fun BenkMeldekortTypefilterDTO.tilDomene(): BenkMeldekortTypefilter = when (this) {
+    BenkMeldekortTypefilterDTO.FØRSTE_INNSENDING -> BenkMeldekortTypefilter.FØRSTE_INNSENDING
+    BenkMeldekortTypefilterDTO.KORRIGERING -> BenkMeldekortTypefilter.KORRIGERING
+    BenkMeldekortTypefilterDTO.MELDEKORT_TIL_ETTERKONTROLL -> BenkMeldekortTypefilter.MELDEKORT_TIL_ETTERKONTROLL
 }

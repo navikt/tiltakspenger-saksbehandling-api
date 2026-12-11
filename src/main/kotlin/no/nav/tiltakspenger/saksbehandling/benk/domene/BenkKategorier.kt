@@ -47,20 +47,33 @@ enum class BenkKlagebehandlingStatus {
 
 /**
  * Meldekortfanen samler både meldekortbehandlinger saksbehandler har startet, og meldekort fra bruker som venter på behandling.
+ * Typen vises som radens kategori.
+ * Om meldekortene er første innsending eller korrigering, telles per rad i [BenkMeldekort].
  */
 enum class BenkMeldekortType {
     MELDEKORTBEHANDLING,
-    INNSENDT_MELDEKORT,
-    KORRIGERT_MELDEKORT,
 
-    /** Benken samler brukers ventende meldekort på én rad per sak, og denne typen er raden med både innsendte og korrigerte meldekort. */
-    INNSENDT_OG_KORRIGERT_MELDEKORT,
+    /** Benken samler brukers ventende meldekort på én rad per sak, både første innsendinger og korrigeringer. */
+    UBEHANDLET_MELDEKORT,
 
     /**
      * Midlertidig kategori for korrigeringer den gamle benk-regelen feilaktig regnet som behandlet.
      * Se V289, som markerer dem.
      * TODO: Fjernes når alle de markerte meldekortene er kontrollert.
      */
+    MELDEKORT_TIL_ETTERKONTROLL,
+}
+
+/**
+ * Typene meldekortfanen kan filtreres på.
+ * En rad med både første innsendinger og korrigeringer hører til begge de to typene.
+ * Rader til etterkontroll hører bare til [MELDEKORT_TIL_ETTERKONTROLL], selv om de også har første innsendinger eller korrigeringer.
+ */
+enum class BenkMeldekortTypefilter {
+    FØRSTE_INNSENDING,
+    KORRIGERING,
+
+    /** TODO: Fjernes sammen med [BenkMeldekortType.MELDEKORT_TIL_ETTERKONTROLL]. */
     MELDEKORT_TIL_ETTERKONTROLL,
 }
 
