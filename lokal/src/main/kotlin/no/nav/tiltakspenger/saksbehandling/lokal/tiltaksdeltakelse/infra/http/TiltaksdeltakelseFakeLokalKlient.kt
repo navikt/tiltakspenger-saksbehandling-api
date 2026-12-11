@@ -18,18 +18,34 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.toTiltak
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseIntern
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakelseMedArrangørnavn
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.TiltaksdeltakelseKlient
+import java.util.UUID
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse as LibsTiltaksdeltakelse
 
 /**
- * Fake for lokal kjøring (LocalApplicationContext).
- * Deltakelsene utledes fra personens lagrede søknader, med oppdiktet tittel og gjennomføringsnavn, og en deltakelse satt via dev-endepunktet (se [no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.LokalTiltaksdeltakelseService]) overstyrer den med samme eksterne id.
- * Deltakelser opprettet via dev-endepunktet, også de som fratar rett, kommer i tillegg.
- * Oppslaget for valg av tiltak i manuell søknad svarer med en fast deltakelse pluss de som er satt via dev-endepunktet.
+ * Fake for lokal kjøring.
+ * Deltakelser fra lagrede søknader og et standardtiltak kombineres med deltakelser satt via dev-endepunktet.
+ * Satte deltakelser overstyrer søknadsdeltakelser og standardtiltak med samme eksterne id.
+ * Deltakelsene fra søknader hentes fra personens lagrede søknader.
  * Testene bruker [TiltaksdeltakelseFakeTestKlient].
  */
 class TiltaksdeltakelseFakeLokalKlient(
-    private val sessionFactory: PostgresSessionFactory,
+    private val hentSatteTiltaksdeltakelser: (Fnr) -> List<LokalTiltaksdeltakelse>,
+    private val hentTiltaksdeltakelserFraSøknader: (Fnr) -> List<TiltaksdeltakelseIntern>,
 ) : TiltaksdeltakelseKlient {
+
+    constructor(sessionFactory: PostgresSessionFactory) : this(
+        hentSatteTiltaksdeltakelser = { fnr ->
+            sessionFactory.withSession(disableSessionCounter = true) { session ->
+                LokalTiltaksdeltakelsePostgresRepo.hentForFnr(fnr, session)
+            }
+        },
+        hentTiltaksdeltakelserFraSøknader = { fnr ->
+            LokalSøknadOppslag(sessionFactory).hentSøknaderForFnr(fnr)
+                .sortedByDescending { it.opprettet }
+                .mapNotNull { it.tiltak?.toTiltak() }
+                .distinctBy { it.eksternDeltakelseId }
+        },
+    )
 
     override suspend fun hentTiltaksdeltakelser(
         fnr: Fnr,
@@ -44,9 +60,8 @@ class TiltaksdeltakelseFakeLokalKlient(
         harAdressebeskyttelse: Boolean,
         correlationId: CorrelationId,
     ): Either<KunneIkkeHenteTiltakshistorikk, List<TiltaksdeltakelseMedArrangørnavn>> {
-        val satte = hentSatteTiltaksdeltakelser(fnr).map { it.tilTiltaksdeltakelseMedArrangørnavn() }
-        return (listOf(ObjectMother.tiltaksdeltakelseMedArrangørnavn()) + satte)
-            .distinctBy { it.eksternDeltakelseId }
+        return hentLokaleTiltaksdeltakelser(fnr)
+            .map { it.tilTiltaksdeltakelseMedArrangørnavn() }
             .right()
     }
 
@@ -69,40 +84,40 @@ class TiltaksdeltakelseFakeLokalKlient(
     }
 
     /**
-     * Deltakelsene utledet fra søknadene, der en satt deltakelse erstatter den med samme eksterne id.
-     * Satte deltakelser uten tilsvarende søknadstiltak (f.eks. deltakelser som fratar rett, opprettet via dev-endepunktet) legges til bakerst.
+     * Henter deltakelser fra søknader, satte deltakelser og et standardtiltak.
+     * Satte deltakelser overstyrer andre deltakelser med samme eksterne id.
      */
     fun hentLokaleTiltaksdeltakelser(fnr: Fnr): List<LokalTiltaksdeltakelse> {
         val satte = hentSatteTiltaksdeltakelser(fnr).associateBy { it.eksternDeltakelseId }
+        val standard = standardTiltaksdeltakelse(fnr)
         val fraSøknader = hentTiltaksdeltakelserFraSøknader(fnr)
+            .distinctBy { it.eksternDeltakelseId }
         val fraSøknaderIder = fraSøknader.map { it.eksternDeltakelseId }.toSet()
-        return fraSøknader.map { satte[it.eksternDeltakelseId] ?: lagDeltakelseFraSøknad(it) } +
-            satte.values.filterNot { it.eksternDeltakelseId in fraSøknaderIder }
+        val fraSøknaderOgStandard = fraSøknader.map {
+            satte[it.eksternDeltakelseId]
+                ?: if (it.eksternDeltakelseId == standard.eksternDeltakelseId) standard else lagDeltakelseFraSøknad(it)
+        }
+        val inkluderteIder = fraSøknaderIder + satte.keys
+        return fraSøknaderOgStandard +
+            satte.values.filterNot { it.eksternDeltakelseId in fraSøknaderIder } +
+            listOfNotNull(standard.takeIf { it.eksternDeltakelseId !in inkluderteIder })
     }
 
     /**
-     * Session-telleren skrus av fordi klienten kalles med en åpen sesjon.
+     * Lager standardtiltaket med en stabil ekstern id for personen.
      */
-    private fun hentSatteTiltaksdeltakelser(fnr: Fnr): List<LokalTiltaksdeltakelse> =
-        sessionFactory.withSession(disableSessionCounter = true) { session ->
-            LokalTiltaksdeltakelsePostgresRepo.hentForFnr(fnr, session)
-        }
+    fun standardTiltaksdeltakelse(fnr: Fnr): LokalTiltaksdeltakelse.GirRett {
+        val eksternId = UUID.nameUUIDFromBytes("lokal-standard-tiltaksdeltakelse:${fnr.verdi}".toByteArray()).toString()
+        return LokalTiltaksdeltakelse.GirRett(
+            deltakelse = ObjectMother.tiltaksdeltakelse(eksternTiltaksdeltakelseId = eksternId),
+            tittel = "Arbeidsmarkedsoppfølging gruppe hos Testarrangør med geolokaliserende navn",
+            gjennomføringsnavn = "Arbeidsmarkedsoppfølging gruppe, Lokalveien",
+        )
+    }
 
     private fun lagDeltakelseFraSøknad(deltakelse: TiltaksdeltakelseIntern) = LokalTiltaksdeltakelse.GirRett(
         deltakelse,
         tittel = "${deltakelse.typeNavn} hos Lokal arrangør AS",
         gjennomføringsnavn = "${deltakelse.typeNavn}, Lokalveien",
     )
-
-    private fun hentTiltaksdeltakelserFraSøknader(fnr: Fnr): List<TiltaksdeltakelseIntern> {
-        // TODO: Denne utledningen av tiltaksdeltakelser fra søknaden er skjør og henger tett sammen med søknadsflyten.
-        // Den fungerer bare når søknaden allerede er persistert.
-        // For manuelt registrerte (papir) søknader beregnes saksopplysningene før søknaden lagres (se StartBehandlingAvManueltRegistrertSøknadService), så tiltaksdeltakelsen mangler på saksopplysning-tidspunktet og lister returneres tom.
-        // Den forutsetter også at toTiltak()/tilLibsDeltakelse() bevarer internDeltakelseId slik at en påfølgende innvilgelse matcher.
-        // Vurder å lagre deltakelsen i lokal.tiltaksdeltakelse når en søknad opprettes (både digital seed og papir-route) i stedet for å utlede fra lagrede søknader.
-        return LokalSøknadOppslag(sessionFactory).hentSøknaderForFnr(fnr)
-            .sortedByDescending { it.opprettet }
-            .mapNotNull { it.tiltak?.toTiltak() }
-            .distinctBy { it.eksternDeltakelseId }
-    }
 }

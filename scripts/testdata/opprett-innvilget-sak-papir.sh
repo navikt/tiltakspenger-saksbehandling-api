@@ -21,7 +21,7 @@ read -r behandling_id intern_deltakelse_id <<<"$registrer_output"
 [[ -n "$behandling_id" ]] || fail "Mangler behandlingId etter registrer-papir-soknad."
 [[ -n "$intern_deltakelse_id" ]] || fail "Mangler internDeltakelseId etter registrer-papir-soknad."
 
-"${SCRIPT_DIR}/innvilg-og-iverksett.sh" "$sak_id" "$behandling_id" "$intern_deltakelse_id" >/dev/null
+SOKNADSBEHANDLING_ID="$behandling_id" "${SCRIPT_DIR}/fullfor-soknadsbehandling.sh" "$saksnummer" >/dev/null
 
 printf 'SAKSNUMMER=%s\n' "$saksnummer"
 printf 'SAK_ID=%s\n' "$sak_id"

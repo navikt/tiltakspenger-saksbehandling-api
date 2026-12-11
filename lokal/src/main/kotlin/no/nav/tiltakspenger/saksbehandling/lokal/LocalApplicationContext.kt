@@ -232,10 +232,6 @@ class LocalApplicationContext(
     }
 
     private val tiltaksdeltakelseFakeKlient by lazy {
-        // TODO: Faken utleder tiltaksdeltakelser fra søknaden når ingen er satt via dev-endepunktet.
-        // Dette er en skjør snarvei som forutsetter at søknaden allerede er persistert og at internDeltakelseId bevares (se TiltaksdeltakelseFakeLokalKlient.hentTiltaksdeltakelserFraSøknader).
-        // Den slår feil for manuelt registrerte (papir) søknader, der saksopplysningene beregnes før søknaden lagres.
-        // Vurder å lagre deltakelsen i lokal.tiltaksdeltakelse ved oppretting av søknad i stedet.
         TiltaksdeltakelseFakeLokalKlient(sessionFactory as PostgresSessionFactory)
     }
 

@@ -18,6 +18,7 @@ repositories {
 }
 
 val felleslibVersion = rootProject.extra["felleslibVersion"] as String
+val kotestVersion = rootProject.extra["kotestVersion"] as String
 val ktorVersion = rootProject.extra["ktorVersion"] as String
 
 dependencies {
@@ -61,6 +62,15 @@ dependencies {
     implementation("com.github.seratch:kotliquery:1.9.1")
     implementation("io.github.serpro69:kotlin-faker:1.16.2")
     implementation("no.nav.tiltakspenger.libs:test-common:$felleslibVersion") { isTransitive = false }
+
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("io.kotest:kotest-assertions-core:$kotestVersion")
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 kotlin {
