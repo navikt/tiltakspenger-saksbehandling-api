@@ -64,10 +64,6 @@ fun BenkMeldekortKolonne.toDbString(): String = when (this) {
 
     BenkMeldekortKolonne.TYPE -> "type"
 
-    // En rad med minst én første innsending sorteres som første innsending, også når den har korrigeringer.
-    // False sorteres før true, så stigende gir første innsendinger før korrigeringer.
-    BenkMeldekortKolonne.INNSENDINGSTYPE -> "(antall_første_innsendinger = 0)"
-
     // Jsonb-arrayen er aggregert kronologisk, og sammenlignes elementvis — sorteringen treffer altså tidligste meldeperiode først.
     BenkMeldekortKolonne.PERIODE -> "meldeperioder"
 

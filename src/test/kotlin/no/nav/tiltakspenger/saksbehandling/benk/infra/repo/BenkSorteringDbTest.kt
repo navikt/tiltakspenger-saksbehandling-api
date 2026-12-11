@@ -51,7 +51,6 @@ class BenkSorteringDbTest {
         BenkMeldekortKolonne.entries.associateWith { it.toDbString() } shouldBe mapOf(
             BenkMeldekortKolonne.FNR to "fnr",
             BenkMeldekortKolonne.TYPE to "type",
-            BenkMeldekortKolonne.INNSENDINGSTYPE to "(antall_første_innsendinger = 0)",
             BenkMeldekortKolonne.PERIODE to "meldeperioder",
             BenkMeldekortKolonne.STATUS to "status",
             BenkMeldekortKolonne.SIST_ENDRET to "sist_endret",

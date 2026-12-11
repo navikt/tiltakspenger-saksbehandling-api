@@ -1039,40 +1039,6 @@ class BenkAggregatTest {
         }
     }
 
-    @Test
-    @IsolatedDatabaseTest
-    fun `meldekortfanen sorterer en rad med både første innsending og korrigering som første innsending`() {
-        withTestApplicationContextAndPostgres(
-            clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
-            runIsolated = true,
-        ) { tac ->
-            val (sakMedBegge) = iverksettSøknadsbehandling(tac = tac)
-            val (sakMedKorrigering) = iverksettSøknadsbehandling(tac = tac)
-            listOf(sakMedBegge, sakMedKorrigering).forEach { mottaAutomatiskMeldekortForKjede(tac, it, kjedeIndeks = 0) }
-            tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock)
-            tac.utbetalingContext.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
-            tac.utbetalingContext.oppdaterUtbetalingsstatusJobb.oppdaterUtbetalingsstatus()
-            listOf(sakMedBegge, sakMedKorrigering).forEach { mottaManueltMeldekortForKjede(tac, it, kjedeIndeks = 0) }
-            mottaManueltMeldekortForKjede(tac, sakMedBegge, kjedeIndeks = 1)
-            repeat(3) { tac.meldekortContext.automatiskMeldekortbehandlingJobb.behandleBrukersMeldekort(tac.clock) }
-            val repo = tac.benkContext.benkRepo
-
-            fun sorterteRader(retning: BenkSorteringRetning) =
-                repo.hentMeldekort(
-                    command(BenkMeldekortFiltrering(null, null, null), BenkMeldekortKolonne.INNSENDINGSTYPE, retning),
-                ).behandlinger.map { it.felles.sakId to it.typeOgAntall() }
-
-            sorterteRader(BenkSorteringRetning.ASC) shouldBe listOf(
-                sakMedBegge.id to Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 1),
-                sakMedKorrigering.id to Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 0, 1),
-            )
-            sorterteRader(BenkSorteringRetning.DESC) shouldBe listOf(
-                sakMedKorrigering.id to Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 0, 1),
-                sakMedBegge.id to Triple(BenkMeldekortType.UBEHANDLET_MELDEKORT, 1, 1),
-            )
-        }
-    }
-
     /**
      * Første meldekort behandles automatisk fredag 2. mai 2025.
      * Lørdagen er ikke en virkedag, så korrigeringen prioriteres om den mottas innen utgangen av mandag 5. mai.
