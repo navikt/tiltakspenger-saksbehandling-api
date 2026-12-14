@@ -102,22 +102,13 @@ fun KanIkkeOppdatereMeldekortbehandling.toErrorJson(): Pair<HttpStatusCode, Erro
         kode = "kjede_er_under_behandling",
     )
 
-        is KanIkkeOppdatereMeldekortbehandling.KjedeBleTattSamtidig -> {
-            call.respondJson(
-                statusAndValue = HttpStatusCode.Conflict to ErrorJson(
-                    melding = "Meldeperiodekjedene ${meldekort.kjedeIder} ble behandlet av en annen behandling samtidig. Last saken på nytt og prøv igjen.",
-                    kode = "kjede_ble_tatt_samtidig",
-                ),
-            )
-        }
+    is KanIkkeOppdatereMeldekortbehandling.KjedeBleTattSamtidig -> HttpStatusCode.Conflict to ErrorJson(
+        melding = "Meldeperiodekjedene $kjedeIder ble behandlet av en annen behandling samtidig. Last saken på nytt og prøv igjen.",
+        kode = "kjede_ble_tatt_samtidig",
+    )
 
-        is KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig -> {
-            call.respondJson(
-                statusAndValue = HttpStatusCode.Conflict to ErrorJson(
-                    melding = "Meldekortbehandlingen er endret siden du hentet den. Last saken på nytt og prøv igjen.",
-                    kode = "behandlingen_er_endret_samtidig",
-                ),
-            )
-        }
-    }
+    is KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig -> HttpStatusCode.Conflict to ErrorJson(
+        melding = "Meldekortbehandlingen er endret siden du hentet den. Last saken på nytt og prøv igjen.",
+        kode = "behandlingen_er_endret_samtidig",
+    )
 }
