@@ -18,9 +18,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Prioritering
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
 import no.nav.tiltakspenger.saksbehandling.beregning.Utbetalingskontroll
 import no.nav.tiltakspenger.saksbehandling.felles.Attestering
-import no.nav.tiltakspenger.saksbehandling.felles.AttesteringId
 import no.nav.tiltakspenger.saksbehandling.felles.Attesteringer
-import no.nav.tiltakspenger.saksbehandling.felles.Attesteringsstatus
 import no.nav.tiltakspenger.saksbehandling.felles.Avbrutt
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
 import no.nav.tiltakspenger.saksbehandling.felles.MeldekortbehandlingBeslutterEndringer
@@ -145,12 +143,10 @@ data class MeldekortbehandlingManuell(
         }
 
         val attesteringer = this.attesteringer.leggTil(
-            Attestering(
-                id = AttesteringId.random(),
-                status = Attesteringsstatus.GODKJENT,
-                begrunnelse = null,
-                beslutter = beslutter.navIdent,
+            Attestering.Godkjent(
                 tidspunkt = nå(clock),
+                utførtAv = beslutter.navIdent,
+                meldingTilSaksbehandler = null,
             ),
         )
 
@@ -202,7 +198,7 @@ data class MeldekortbehandlingManuell(
     }
 
     fun underkjenn(
-        besluttersBegrunnelse: NonBlankString,
+        meldingTilSaksbehandler: NonBlankString,
         beslutter: Saksbehandler,
         clock: Clock,
     ): Either<KanIkkeUnderkjenneMeldekortbehandling, MeldekortUnderBehandling> {
@@ -221,12 +217,10 @@ data class MeldekortbehandlingManuell(
         }
 
         val attesteringer = this.attesteringer.leggTil(
-            Attestering(
-                id = AttesteringId.random(),
-                status = Attesteringsstatus.SENDT_TILBAKE,
-                begrunnelse = besluttersBegrunnelse,
-                beslutter = beslutter.navIdent,
+            Attestering.SendtTilbake(
                 tidspunkt = nå(clock),
+                utførtAv = beslutter.navIdent,
+                meldingTilSaksbehandler = meldingTilSaksbehandler,
             ),
         )
 

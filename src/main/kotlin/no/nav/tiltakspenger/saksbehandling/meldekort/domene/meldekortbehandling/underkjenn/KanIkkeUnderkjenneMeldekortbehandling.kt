@@ -1,7 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.underkjenn
 
 sealed interface KanIkkeUnderkjenneMeldekortbehandling {
-    data object BegrunnelseMåVæreUtfylt : KanIkkeUnderkjenneMeldekortbehandling
+    data object MeldingTilSaksbehandlerMåVæreUtfylt : KanIkkeUnderkjenneMeldekortbehandling
 
     data object BehandlingenErIkkeUnderBeslutning : KanIkkeUnderkjenneMeldekortbehandling
 

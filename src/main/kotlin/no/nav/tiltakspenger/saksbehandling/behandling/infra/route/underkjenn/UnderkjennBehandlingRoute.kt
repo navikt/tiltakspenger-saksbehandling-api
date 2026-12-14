@@ -24,8 +24,8 @@ import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
 
 private const val PATH = "/sak/{sakId}/behandling/{behandlingId}/underkjenn"
 
-private data class BegrunnelseDTO(
-    val begrunnelse: String?,
+private data class UnderkjennRammebehandlingBody(
+    val meldingTilSaksbehandler: String?,
 )
 
 fun Route.underkjennRammebehandlingRoute(
@@ -40,8 +40,7 @@ fun Route.underkjennRammebehandlingRoute(
         val saksbehandler = call.saksbehandler(autoriserteBrukerroller()) ?: return@post
         call.withSakId { sakId ->
             call.withRammebehandlingId { behandlingId ->
-                call.withBody<BegrunnelseDTO> { body ->
-                    val begrunnelse = body.begrunnelse
+                call.withBody<UnderkjennRammebehandlingBody> { body ->
                     val correlationId = call.correlationId()
                     krevBeslutterRolle(saksbehandler)
                     tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)
@@ -49,7 +48,7 @@ fun Route.underkjennRammebehandlingRoute(
                         sakId = sakId,
                         behandlingId = behandlingId,
                         beslutter = saksbehandler,
-                        begrunnelse = begrunnelse,
+                        meldingTilSaksbehandler = body.meldingTilSaksbehandler,
                     ).fold(
                         {
                             call.respondJson(statusAndValue = it.toStatusAndErrorJson())
@@ -72,9 +71,9 @@ fun Route.underkjennRammebehandlingRoute(
 }
 
 private fun KanIkkeUnderkjenne.toStatusAndErrorJson(): Pair<HttpStatusCode, ErrorJson> = when (this) {
-    KanIkkeUnderkjenne.ManglerBegrunnelse -> HttpStatusCode.BadRequest to ErrorJson(
-        "Begrunnelse må være utfylt",
-        "begrunnelse_må_være_utfylt",
+    KanIkkeUnderkjenne.ManglerMeldingTilSaksbehandler -> HttpStatusCode.BadRequest to ErrorJson(
+        "Melding til saksbehandler må være utfylt",
+        "melding_til_saksbehandler_må_være_utfylt",
     )
 
     is KanIkkeUnderkjenne.RammebehandlingenErIkkeUnderBeslutning -> HttpStatusCode.Conflict to ErrorJson(

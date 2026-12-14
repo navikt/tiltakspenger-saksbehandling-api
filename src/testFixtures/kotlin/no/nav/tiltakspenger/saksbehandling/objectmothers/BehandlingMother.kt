@@ -36,7 +36,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.tilBeslutter.SendBe
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.underkjenn.underkjenn
 import no.nav.tiltakspenger.saksbehandling.felles.Attestering
 import no.nav.tiltakspenger.saksbehandling.felles.AttesteringId
-import no.nav.tiltakspenger.saksbehandling.felles.Attesteringsstatus
 import no.nav.tiltakspenger.saksbehandling.klage.domene.Klagebehandling
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.barnetillegg
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.beslutter
@@ -58,27 +57,35 @@ interface BehandlingMother : MotherOfAllMothers {
     /** Felles default vedtaksperiode for testdatatypene */
     fun vedtaksperiode() = 1.januar(2023) til 31.mars(2023)
 
-    fun godkjentAttestering(beslutter: Saksbehandler = beslutter(), clock: Clock = this.clock): Attestering =
-        Attestering(
-            id = AttesteringId.random(),
-            status = Attesteringsstatus.GODKJENT,
-            begrunnelse = null,
-            beslutter = beslutter.navIdent,
+    fun godkjentAttestering(beslutter: Saksbehandler = beslutter(), clock: Clock = this.clock): Attestering.Godkjent =
+        Attestering.Godkjent(
             tidspunkt = nå(clock),
+            utførtAv = beslutter.navIdent,
+            meldingTilSaksbehandler = null,
         )
 
     fun underkjentAttestering(
         id: AttesteringId = AttesteringId.random(),
-        begrunnelse: NonBlankString = "Manglende dokumentasjon".toNonBlankString(),
+        meldingTilSaksbehandler: NonBlankString = "Manglende dokumentasjon".toNonBlankString(),
         beslutter: Saksbehandler = beslutter(),
         clock: Clock = this.clock,
-    ): Attestering =
-        Attestering(
-            id = AttesteringId.random(),
-            status = Attesteringsstatus.SENDT_TILBAKE,
-            begrunnelse = begrunnelse,
-            beslutter = beslutter.navIdent,
+    ): Attestering.SendtTilbake =
+        Attestering.SendtTilbake(
+            id = id,
             tidspunkt = nå(clock),
+            utførtAv = beslutter.navIdent,
+            meldingTilSaksbehandler = meldingTilSaksbehandler,
+        )
+
+    fun sendtTilBeslutningAttestering(
+        meldingTilBeslutter: NonBlankString? = null,
+        saksbehandler: Saksbehandler = saksbehandler(),
+        clock: Clock = this.clock,
+    ): Attestering.SendtTilBeslutning =
+        Attestering.SendtTilBeslutning(
+            tidspunkt = nå(clock),
+            utførtAv = saksbehandler.navIdent,
+            meldingTilBeslutter = meldingTilBeslutter,
         )
 
     fun nyOpprettetSøknadsbehandling(
@@ -391,12 +398,10 @@ interface BehandlingMother : MotherOfAllMothers {
             clock = clock,
         ).underkjenn(
             utøvendeBeslutter = utdøvendeBeslutter,
-            attestering = Attestering(
-                id = AttesteringId.random(),
-                status = Attesteringsstatus.SENDT_TILBAKE,
-                begrunnelse = "nyBehandlingUnderkjent".toNonBlankString(),
-                beslutter = "necessitatibus",
+            sendtTilbake = Attestering.SendtTilbake(
                 tidspunkt = nå(clock),
+                utførtAv = "necessitatibus",
+                meldingTilSaksbehandler = "nyBehandlingUnderkjent".toNonBlankString(),
             ),
             clock = clock,
         ).getOrFail().first as Søknadsbehandling
@@ -464,7 +469,7 @@ interface BehandlingMother : MotherOfAllMothers {
             omgjørRammevedtak = omgjørRammevedtak,
         ).iverksett(
             utøvendeBeslutter = beslutter,
-            attestering = godkjentAttestering(beslutter, clock),
+            godkjenning = godkjentAttestering(beslutter, clock),
             correlationId = correlationId,
             clock = clock,
         ).getOrFail().first as Søknadsbehandling
@@ -515,6 +520,7 @@ fun Rammebehandling.tilBeslutning(
             behandlingId = this.id,
             saksbehandler = saksbehandler,
             correlationId = correlationId,
+            meldingTilBeslutter = null,
         ),
         clock = clock,
     ).getOrFail()

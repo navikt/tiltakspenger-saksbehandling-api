@@ -225,6 +225,7 @@ class DelautomatiskBehandlingService(
             behandlingId = behandling.id,
             saksbehandler = saksbehandler,
             correlationId = correlationId,
+            meldingTilBeslutter = null,
         )
         oppdatertBehandling.tilBeslutning(tilBeslutningKommando, clock).mapLeft {
             throw IllegalStateException("Kunne ikke sende behandling med id ${behandling.id} til beslutning fordi: ${it::class.simpleName}")

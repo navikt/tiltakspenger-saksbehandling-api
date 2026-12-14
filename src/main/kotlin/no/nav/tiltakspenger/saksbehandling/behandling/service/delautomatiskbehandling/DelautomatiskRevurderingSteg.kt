@@ -217,6 +217,7 @@ class DelautomatiskRevurderingSteg(
                     behandlingId = utfylt.id,
                     saksbehandler = AUTOMATISK_SAKSBEHANDLER,
                     correlationId = correlationId,
+                    meldingTilBeslutter = null,
                 ),
                 clock = clock,
             ).getOrElse {

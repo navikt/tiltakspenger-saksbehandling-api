@@ -3,12 +3,14 @@ package no.nav.tiltakspenger.saksbehandling.behandling.infra.route.tilbeslutter
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
+import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
 import no.nav.tiltakspenger.libs.json.objectMapper
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Søknadsbehandlingsresultat
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.felles.Attestering
 import no.nav.tiltakspenger.saksbehandling.infra.route.Standardfeil
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.saksbehandler
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterSøknadsbehandlingIkkeValgt
@@ -16,9 +18,58 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprett
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingUnderBehandlingMedInnvilgelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.sendSøknadsbehandlingTilBeslutningForBehandlingId
 import no.nav.tiltakspenger.saksbehandling.søknad.domene.InnvilgbarSøknad
+import org.json.JSONObject
 import org.junit.jupiter.api.Test
 
 class SendSøknadsbehandlingTilBeslutningTest {
+    @Test
+    fun `send til beslutter med melding til beslutter`() = runTest {
+        withTestApplicationContext { tac ->
+            val saksbehandler = saksbehandler()
+            val (sak, _, behandling) = opprettSøknadsbehandlingUnderBehandlingMedInnvilgelse(
+                tac,
+                saksbehandler = saksbehandler,
+            )
+
+            val json = JSONObject(
+                sendSøknadsbehandlingTilBeslutningForBehandlingId(
+                    tac,
+                    sak.id,
+                    behandling.id,
+                    saksbehandler,
+                    meldingTilBeslutter = "Usikker på barnetillegget",
+                )!!,
+            )
+
+            tac.behandlingContext.rammebehandlingRepo.hent(behandling.id).attesteringer.single()
+                .shouldBeInstanceOf<Attestering.SendtTilBeslutning>().let {
+                    it.utførtAv shouldBe saksbehandler.navIdent
+                    it.meldingTilBeslutter shouldBe "Usikker på barnetillegget".toNonBlankString()
+                }
+            json.getJSONArray("attesteringer").also { it.length() shouldBe 1 }.getJSONObject(0).let {
+                it.getString("type") shouldBe "SENDT_TIL_BESLUTNING"
+                it.getString("utførtAv") shouldBe saksbehandler.navIdent
+                it.getJSONObject("tekst").getString("verdi") shouldBe "Usikker på barnetillegget"
+            }
+        }
+    }
+
+    @Test
+    fun `send til beslutter uten melding gir sending uten melding`() = runTest {
+        withTestApplicationContext { tac ->
+            val saksbehandler = saksbehandler()
+            val (sak, _, behandling) = opprettSøknadsbehandlingUnderBehandlingMedInnvilgelse(
+                tac,
+                saksbehandler = saksbehandler,
+            )
+
+            sendSøknadsbehandlingTilBeslutningForBehandlingId(tac, sak.id, behandling.id, saksbehandler)
+
+            tac.behandlingContext.rammebehandlingRepo.hent(behandling.id).attesteringer.single()
+                .shouldBeInstanceOf<Attestering.SendtTilBeslutning>().meldingTilBeslutter shouldBe null
+        }
+    }
+
     @Test
     fun `send til beslutter endrer status på behandlingen`() = runTest {
         withTestApplicationContext { tac ->

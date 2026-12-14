@@ -185,7 +185,7 @@ interface BehandlingRevurderingMother : MotherOfAllMothers {
             clock = clock,
         ),
         valgteHjemler: NonEmptySet<HjemmelForStans> = nonEmptySetOf(HjemmelForStans.DeltarIkkePåArbeidsmarkedstiltak),
-        attestering: Attestering = godkjentAttestering(beslutter, clock),
+        godkjenning: Attestering.Godkjent? = null,
         stansFraOgMed: LocalDate?,
         førsteDagSomGirRett: LocalDate,
         sisteDagSomGirRett: LocalDate,
@@ -211,7 +211,7 @@ interface BehandlingRevurderingMother : MotherOfAllMothers {
             clock = clock,
         ).taBehandling(beslutter, clock).getOrFail().first.iverksett(
             utøvendeBeslutter = beslutter,
-            attestering = attestering,
+            godkjenning = godkjenning ?: godkjentAttestering(beslutter, clock),
             correlationId = correlationId,
             clock = clock,
         ).getOrFail().first as Revurdering
@@ -342,7 +342,7 @@ interface BehandlingRevurderingMother : MotherOfAllMothers {
             tom = saksopplysningsperiode.tilOgMed,
             clock = clock,
         ),
-        attestering: Attestering = godkjentAttestering(beslutter, clock),
+        godkjenning: Attestering.Godkjent? = null,
         navkontor: Navkontor = navkontor(),
         innvilgelsesperioder: List<InnvilgelsesperiodeKommando> = listOf(
             innvilgelsesperiodeKommando(
@@ -377,7 +377,7 @@ interface BehandlingRevurderingMother : MotherOfAllMothers {
             clock = clock,
         ).taBehandling(beslutter, clock).getOrFail().first.iverksett(
             utøvendeBeslutter = beslutter,
-            attestering = attestering,
+            godkjenning = godkjenning ?: godkjentAttestering(beslutter, clock),
             correlationId = correlationId,
             clock = clock,
         ).getOrFail().first as Revurdering
@@ -501,7 +501,7 @@ interface BehandlingRevurderingMother : MotherOfAllMothers {
     fun nyIverksattRevurderingOmgjøring(
         clock: Clock = this.clock,
         iverksettendeBeslutter: Saksbehandler = beslutter(),
-        attestering: Attestering = godkjentAttestering(),
+        godkjenning: Attestering.Godkjent? = null,
         id: RammebehandlingId = RammebehandlingId.random(),
         sakId: SakId = SakId.random(),
         saksnummer: Saksnummer = ObjectMother.nesteSaksnummer(),
@@ -544,7 +544,7 @@ interface BehandlingRevurderingMother : MotherOfAllMothers {
         hentSaksopplysninger = hentSaksopplysninger,
     ).iverksett(
         utøvendeBeslutter = iverksettendeBeslutter,
-        attestering = attestering,
+        godkjenning = godkjenning ?: godkjentAttestering(iverksettendeBeslutter, clock),
         correlationId = correlationId,
         clock = clock,
     ).getOrFail().first

@@ -71,7 +71,7 @@ private fun Rammebehandling.kanOppdatereForBeslutter(
     if (this.beslutter != utøvendeBeslutter.navIdent) {
         return KanIkkeOppdatereRammebehandlingForBeslutter.BeslutterMåVæreTildeltRammebehandlingen.left()
     }
-    if (this.attesteringer.any { it.isGodkjent() }) {
+    if (this.attesteringer.harGodkjenning()) {
         return KanIkkeOppdatereRammebehandlingForBeslutter.RammebehandlingenErAlleredeGodkjent.left()
     }
     if (ventestatus.erSattPåVent) {

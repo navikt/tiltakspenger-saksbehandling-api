@@ -232,6 +232,7 @@ suspend fun TestApplicationContext.søknadsbehandlingTilBeslutter(
             behandlingId = behandling.id,
             saksbehandler = saksbehandler,
             correlationId = correlationId,
+            meldingTilBeslutter = null,
         ),
     )
 

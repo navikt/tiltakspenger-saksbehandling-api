@@ -312,7 +312,7 @@ interface SakMother : MotherOfAllMothers {
         ).taBehandling(beslutter, clock)
             .getOrFail().first.iverksett(
                 utøvendeBeslutter = beslutter,
-                attestering = ObjectMother.godkjentAttestering(beslutter),
+                godkjenning = ObjectMother.godkjentAttestering(beslutter, clock),
                 correlationId = correlationId,
                 clock = clock,
             ).getOrFail().first
@@ -361,7 +361,7 @@ interface SakMother : MotherOfAllMothers {
         ).taBehandling(beslutter, clock).getOrFail().first
             .iverksett(
                 utøvendeBeslutter = beslutter,
-                attestering = ObjectMother.godkjentAttestering(beslutter),
+                godkjenning = ObjectMother.godkjentAttestering(beslutter, clock),
                 correlationId = correlationId,
                 clock = clock,
             ).getOrFail().first

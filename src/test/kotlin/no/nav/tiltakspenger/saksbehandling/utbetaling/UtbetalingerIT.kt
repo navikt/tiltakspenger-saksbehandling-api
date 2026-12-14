@@ -142,11 +142,10 @@ class UtbetalingerIT {
 
     @Test
     fun `Feilutbetaling ved omgjøring opphør over utbetalt periode`() {
-        withTestApplicationContext { tac ->
+        withTestApplicationContext(clock = TikkendeKlokke(fixedClockAt(vedtaksperiode.tilOgMed))) { tac ->
             val sak = tac.førsteMeldekortIverksatt(
                 innvilgelsesperiode = vedtaksperiode,
                 fnr = ObjectMother.gyldigFnr(),
-                clock = fixedClockAt(vedtaksperiode.tilOgMed),
             )
 
             val søknadvedtak = sak.rammevedtaksliste.single()

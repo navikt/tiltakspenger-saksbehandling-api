@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling
 
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.MeldekortId
+import no.nav.tiltakspenger.libs.common.NonBlankString
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 
@@ -15,4 +16,5 @@ class SendMeldekortbehandlingTilBeslutterKommando(
     val meldekortId: MeldekortId,
     val saksbehandler: Saksbehandler,
     val correlationId: CorrelationId,
+    val meldingTilBeslutter: NonBlankString?,
 )

@@ -27,7 +27,7 @@ interface UnderkjennRammebehandlingBuilder {
      * */
     suspend fun ApplicationTestBuilder.underkjenn(
         tac: TestApplicationContext,
-        begrunnelse: String = "send_tilbake_begrunnelse",
+        meldingTilSaksbehandler: String = "send_tilbake_begrunnelse",
         beslutter: Saksbehandler = ObjectMother.beslutter(),
     ): Tuple4<Sak, Søknad, RammebehandlingId, String> {
         val (sak, søknad, behandlingId) = sendSøknadsbehandlingTilBeslutning(tac)
@@ -38,13 +38,13 @@ interface UnderkjennRammebehandlingBuilder {
             sak,
             søknad,
             behandlingId,
-            underkjennForBehandlingId(tac, sak.id, behandlingId, begrunnelse, beslutter),
+            underkjennForBehandlingId(tac, sak.id, behandlingId, meldingTilSaksbehandler, beslutter),
         )
     }
 
     suspend fun ApplicationTestBuilder.underkjennAutomatiskSaksbehandletBehandling(
         tac: TestApplicationContext,
-        begrunnelse: String = "send_tilbake_begrunnelse",
+        meldingTilSaksbehandler: String = "send_tilbake_begrunnelse",
         beslutter: Saksbehandler = ObjectMother.beslutter(),
     ): Tuple4<Sak, Søknad, RammebehandlingId, String> {
         val (sak, søknad, behandling) = opprettAutomatiskBehandlingKlarTilBeslutning(tac)
@@ -55,7 +55,7 @@ interface UnderkjennRammebehandlingBuilder {
             sak,
             søknad,
             behandling.id,
-            underkjennForBehandlingId(tac, sak.id, behandling.id, begrunnelse, beslutter),
+            underkjennForBehandlingId(tac, sak.id, behandling.id, meldingTilSaksbehandler, beslutter),
         )
     }
 
@@ -64,7 +64,7 @@ interface UnderkjennRammebehandlingBuilder {
         tac: TestApplicationContext,
         sakId: SakId,
         behandlingId: RammebehandlingId,
-        begrunnelse: String = "send_tilbake_begrunnelse",
+        meldingTilSaksbehandler: String = "send_tilbake_begrunnelse",
         beslutter: Saksbehandler = ObjectMother.beslutter(),
     ): String {
         val jwt = tac.lagToken()
@@ -74,7 +74,7 @@ interface UnderkjennRammebehandlingBuilder {
             "/sak/$sakId/behandling/$behandlingId/underkjenn",
             jwt = jwt,
             forventet = ForventetRespons(status = 200),
-            body = """{"begrunnelse": "$begrunnelse"}""",
+            body = """{"meldingTilSaksbehandler": "$meldingTilSaksbehandler"}""",
         ).apply {
             val bodyAsText = this.body
             return bodyAsText

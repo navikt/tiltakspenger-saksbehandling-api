@@ -24,15 +24,21 @@ fun String.shouldBeRevurderingDTO(
     omgjørVedtak: VedtakId? = null,
     rammevedtakId: VedtakId?,
     avbrutt: String? = null,
+    saksbehandler: String = "saksbehandlerKlagebehandling",
     attesteringer: List<String> = listOf(
         """{
-              "begrunnelse": {"verdi": null, "erSladdet": false},
-              "endretAv": "B12345",
-              "endretTidspunkt": "2025-01-01T01:03:04.456789",
-              "status": "GODKJENT"
+              "tekst": {"verdi": null, "erSladdet": false},
+              "utførtAv": "$saksbehandler",
+              "tidspunkt": "2025-01-01T01:03:04.456789",
+              "type": "SENDT_TIL_BESLUTNING"
+            }""",
+        """{
+              "tekst": {"verdi": null, "erSladdet": false},
+              "utførtAv": "B12345",
+              "tidspunkt": "2025-01-01T01:03:04.456789",
+              "type": "GODKJENT"
             }""",
     ),
-    saksbehandler: String = "saksbehandlerKlagebehandling",
     utbetalingskontroll: String? = null,
     barnetilleggBegrunnelse: String? = null,
     antallBarn: Int = 0,
@@ -240,7 +246,7 @@ fun String.shouldBeRevurderingDTO(
         }
     """
 
-    val actual = this.utenTidslinjeFørOgEtterDersomIkkeForventet(tidslinjeFørOgEtter)
+    val actual = this.utenTidslinjeFørOgEtterDersomIkkeForventet(tidslinjeFørOgEtter).utenAttesteringsIder()
     if (ignorerTidspunkt) {
         actual.shouldEqualJsonIgnoringTimestamps(expected)
     } else {
@@ -316,7 +322,7 @@ fun String.shouldBeSøknadsbehandlingDTO(
     val expected = """
         {
           "attesteringer": [
-            ${attesteringer.joinToString(",") { """{"begrunnelse": {"verdi": null, "erSladdet": false}, "endretAv": "B12345", "endretTidspunkt": "2025-01-01T01:03:04.456789", "status": "GODKJENT"}""" }}
+            ${attesteringer.joinToString(",") { """{"tekst": {"verdi": null, "erSladdet": false}, "utførtAv": "$saksbehandler", "tidspunkt": "2025-01-01T01:03:04.456789", "type": "SENDT_TIL_BESLUTNING"}, {"tekst": {"verdi": null, "erSladdet": false}, "utførtAv": "B12345", "tidspunkt": "2025-01-01T01:03:04.456789", "type": "GODKJENT"}""" }}
           ],
           "saksnummer": "$saksnummer",
           "utbetalingskontroll": ${utbetalingskontroll?.let { "\"$it\"" }},
@@ -475,7 +481,7 @@ fun String.shouldBeSøknadsbehandlingDTO(
         "gyldigeKommandoer": ${gyldigeKommandoer.joinToString(prefix = "[", postfix = "]") { "\"$it\"" }}${tidslinjeFørOgEtter.tilValgfrittJsonFelt()}
     }
     """
-    val actual = this.utenTidslinjeFørOgEtterDersomIkkeForventet(tidslinjeFørOgEtter)
+    val actual = this.utenTidslinjeFørOgEtterDersomIkkeForventet(tidslinjeFørOgEtter).utenAttesteringsIder()
     if (ignorerTidspunkt) {
         actual.shouldEqualJsonIgnoringTimestamps(expected)
     } else {
@@ -488,6 +494,15 @@ private fun String?.tilValgfrittJsonFelt(): String = this?.let { """, "tidslinje
 private fun String.utenTidslinjeFørOgEtterDersomIkkeForventet(tidslinjeFørOgEtter: String?): String {
     if (tidslinjeFørOgEtter != null) return this
     return JSONObject(this).apply { remove("tidslinjeFørOgEtter") }.toString()
+}
+
+private fun String.utenAttesteringsIder(): String {
+    val json = JSONObject(this)
+    val attesteringer = json.getJSONArray("attesteringer")
+    for (i in 0 until attesteringer.length()) {
+        attesteringer.getJSONObject(i).remove("id")
+    }
+    return json.toString()
 }
 
 private fun String?.tilPrioriteringJson(): String? =

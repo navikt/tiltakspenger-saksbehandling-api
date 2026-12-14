@@ -26,7 +26,7 @@ import java.time.Clock
 
 const val UNDERKJENN_MELDEKORT_BEHANDLING_PATH = "/sak/{sakId}/meldekort/{meldekortId}/underkjenn"
 
-private data class UnderkjennMeldekortbehandlingBody(val begrunnelse: String)
+private data class UnderkjennMeldekortbehandlingBody(val meldingTilSaksbehandler: String)
 
 fun Route.underkjennMeldekortbehandlingRoute(
     underkjennMeldekortbehandlingService: UnderkjennMeldekortbehandlingService,
@@ -49,7 +49,7 @@ fun Route.underkjennMeldekortbehandlingRoute(
                         UnderkjennMeldekortbehandlingKommando(
                             sakId = sakId,
                             meldekortId = meldekortId,
-                            begrunnelse = body.begrunnelse,
+                            meldingTilSaksbehandler = body.meldingTilSaksbehandler,
                             saksbehandler = saksbehandler,
                             correlationId = correlationId,
                         ),
@@ -78,9 +78,9 @@ fun Route.underkjennMeldekortbehandlingRoute(
 }
 
 fun KanIkkeUnderkjenneMeldekortbehandling.toErrorJson(): Pair<HttpStatusCode, ErrorJson> = when (this) {
-    KanIkkeUnderkjenneMeldekortbehandling.BegrunnelseMåVæreUtfylt -> HttpStatusCode.BadRequest to ErrorJson(
-        "Begrunnelse må være utfylt",
-        "begrunnelse_må_være_utfylt",
+    KanIkkeUnderkjenneMeldekortbehandling.MeldingTilSaksbehandlerMåVæreUtfylt -> HttpStatusCode.BadRequest to ErrorJson(
+        "Melding til saksbehandler må være utfylt",
+        "melding_til_saksbehandler_må_være_utfylt",
     )
 
     KanIkkeUnderkjenneMeldekortbehandling.BehandlingenErAlleredeBesluttet -> HttpStatusCode.BadRequest to ErrorJson(

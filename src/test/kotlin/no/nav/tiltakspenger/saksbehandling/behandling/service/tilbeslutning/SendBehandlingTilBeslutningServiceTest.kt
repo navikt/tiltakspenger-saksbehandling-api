@@ -2,13 +2,16 @@ package no.nav.tiltakspenger.saksbehandling.behandling.service.tilbeslutning
 
 import arrow.core.nonEmptySetOf
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import no.nav.tiltakspenger.libs.common.CorrelationId
+import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
 import no.nav.tiltakspenger.libs.common.getOrFail
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Avslagsgrunnlag
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.SøknadsbehandlingsresultatType
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.tilBeslutter.SendBehandlingTilBeslutningKommando
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.felles.Attestering
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.saksbehandler
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingUnderBehandlingMedInnvilgelse
@@ -33,6 +36,7 @@ class SendBehandlingTilBeslutningServiceTest {
                 behandlingId = behandling.id,
                 saksbehandler = saksbehandler,
                 correlationId = CorrelationId.generate(),
+                meldingTilBeslutter = "Se ekstra på barnetillegget".toNonBlankString(),
             )
 
             val oppdatertBehandling = tac.behandlingContext.sendRammebehandlingTilBeslutningService.sendTilBeslutning(
@@ -45,6 +49,10 @@ class SendBehandlingTilBeslutningServiceTest {
 
             oppdatertBehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
             oppdatertSak.rammebehandlinger.any { it.id == oppdatertBehandling.id } shouldBe true
+            oppdatertBehandling.attesteringer.single().shouldBeInstanceOf<Attestering.SendtTilBeslutning>().let {
+                it.utførtAv shouldBe saksbehandler.navIdent
+                it.meldingTilBeslutter shouldBe "Se ekstra på barnetillegget".toNonBlankString()
+            }
         }
     }
 
@@ -77,6 +85,7 @@ class SendBehandlingTilBeslutningServiceTest {
                 behandlingId = behandling.id,
                 saksbehandler = saksbehandler,
                 correlationId = CorrelationId.generate(),
+                meldingTilBeslutter = null,
             )
 
             val innvilgetBehandlingSendtTilBeslutning = tac.behandlingContext.sendRammebehandlingTilBeslutningService.sendTilBeslutning(

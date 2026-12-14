@@ -35,12 +35,12 @@ import java.time.Clock
  */
 fun Rammebehandling.underkjenn(
     utøvendeBeslutter: Saksbehandler,
-    attestering: Attestering,
+    sendtTilbake: Attestering.SendtTilbake,
     clock: Clock,
 ): Either<KanIkkeUnderkjenne, Pair<Rammebehandling, Statistikkhendelser>> {
     kanUnderkjenne(utøvendeBeslutter).onLeft { return it.left() }
 
-    val attesteringer = attesteringer.leggTil(attestering)
+    val attesteringer = attesteringer.leggTil(sendtTilbake)
 
     // En automatisk saksbehandling har ingen menneskelig saksbehandler å sende saken tilbake til, så den som underkjenner tildeles saken.
     // Det krever saksbehandlerrollen, ellers blir saken klar til behandling uten saksbehandler.
@@ -112,7 +112,7 @@ private fun Rammebehandling.kanUnderkjenne(utøvendeBeslutter: Saksbehandler): E
     if (this.beslutter != utøvendeBeslutter.navIdent) {
         return KanIkkeUnderkjenne.BeslutterMåVæreTildeltRammebehandlingen.left()
     }
-    if (this.attesteringer.any { it.isGodkjent() }) {
+    if (this.attesteringer.harGodkjenning()) {
         return KanIkkeUnderkjenne.RammebehandlingenErAlleredeGodkjent.left()
     }
     if (ventestatus.erSattPåVent) {

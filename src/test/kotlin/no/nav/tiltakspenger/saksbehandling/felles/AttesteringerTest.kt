@@ -77,4 +77,63 @@ class AttesteringerTest {
         attesteringer.erUnderkjent() shouldBe true
         attesteringer.erGodkjent() shouldBe false
     }
+
+    @Test
+    fun `en godkjenning må være siste attestering`() {
+        val clock = TikkendeKlokke()
+        shouldThrow<IllegalArgumentException> {
+            val a1 = ObjectMother.godkjentAttestering(clock = clock)
+            val a2 = ObjectMother.sendtTilBeslutningAttestering(clock = clock)
+            Attesteringer(listOf(a1, a2))
+        }
+    }
+
+    @Test
+    fun `attesteringene kan ikke ha samme id`() {
+        val clock = TikkendeKlokke()
+        val a1 = ObjectMother.underkjentAttestering(clock = clock)
+        val a2 = ObjectMother.underkjentAttestering(id = a1.id, clock = clock)
+
+        shouldThrow<IllegalArgumentException> {
+            Attesteringer(listOf(a1, a2))
+        }
+    }
+
+    @Test
+    fun `kan ikke legge til en attestering som er før siste attestering`() {
+        val clock = TikkendeKlokke()
+        val a1 = ObjectMother.sendtTilBeslutningAttestering(clock = clock)
+        val a2 = ObjectMother.underkjentAttestering(clock = clock)
+
+        shouldThrow<IllegalArgumentException> {
+            Attesteringer(listOf(a2)).leggTil(a1)
+        }
+    }
+
+    @Test
+    fun `listen med attesteringer er ikke underkjent etter at behandlingen er sendt til beslutning på nytt`() {
+        val clock = TikkendeKlokke()
+        val a1 = ObjectMother.sendtTilBeslutningAttestering(clock = clock)
+        val a2 = ObjectMother.underkjentAttestering(clock = clock)
+        val a3 = ObjectMother.sendtTilBeslutningAttestering(clock = clock)
+        val a4 = ObjectMother.godkjentAttestering(clock = clock)
+
+        Attesteringer(listOf(a1)).run {
+            erUnderkjent() shouldBe false
+            harVærtSendtTilbake() shouldBe false
+        }
+        Attesteringer(listOf(a1, a2)).run {
+            erUnderkjent() shouldBe true
+            harVærtSendtTilbake() shouldBe true
+        }
+        Attesteringer(listOf(a1, a2, a3)).run {
+            erUnderkjent() shouldBe false
+            harVærtSendtTilbake() shouldBe true
+        }
+        Attesteringer(listOf(a1, a2, a3, a4)).run {
+            erGodkjent() shouldBe true
+            harGodkjenning() shouldBe true
+            harVærtSendtTilbake() shouldBe true
+        }
+    }
 }

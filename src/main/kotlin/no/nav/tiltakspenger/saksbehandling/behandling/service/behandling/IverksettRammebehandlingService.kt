@@ -28,7 +28,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Søknadsbe
 import no.nav.tiltakspenger.saksbehandling.behandling.service.OppdaterBeregningOgSimuleringRammebehandlingService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.felles.Attestering
-import no.nav.tiltakspenger.saksbehandling.felles.Attesteringsstatus
 import no.nav.tiltakspenger.saksbehandling.infra.metrikker.varsleHvisReversertOpphørErIverksatt
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.BrukersMeldekortRepo
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortbehandlingRepo
@@ -110,16 +109,15 @@ class IverksettRammebehandlingService(
             ).left()
         }
 
-        val attestering = Attestering(
-            status = Attesteringsstatus.GODKJENT,
-            begrunnelse = null,
-            beslutter = beslutter.navIdent,
+        val godkjenning = Attestering.Godkjent(
             tidspunkt = nå(clock),
+            utførtAv = beslutter.navIdent,
+            meldingTilSaksbehandler = null,
         )
         // Denne validerer beslutter og status
         val (iverksattRammebehandling, klagestatistikk) = behandlingMedUtbetalingskontroll.iverksett(
             utøvendeBeslutter = beslutter,
-            attestering = attestering,
+            godkjenning = godkjenning,
             correlationId = correlationId,
             clock = clock,
         ).getOrElse { return it.left() }

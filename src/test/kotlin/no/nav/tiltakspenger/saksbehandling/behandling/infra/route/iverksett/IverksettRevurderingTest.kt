@@ -565,7 +565,7 @@ class IverksettRevurderingTest {
             )
 
             // Vi når aldri guarden for VedtakErIkkeSisteVedtakPåSaken.
-            // Rammevedtaksliste-init validerer rekkefølgen på opprettet-tidspunkt først.
+            // Attesteringer avviser en godkjenning som er før sendingen til beslutning.
             val exception = shouldThrow<IllegalArgumentException> {
                 iverksettServiceMedTidligereKlokke.iverksettRammebehandling(
                     rammebehandlingId = revurdering.id,
@@ -574,7 +574,7 @@ class IverksettRevurderingTest {
                     correlationId = CorrelationId.generate(),
                 )
             }
-            exception.message shouldContain "Vedtakene må være sortert på opprettet-tidspunkt"
+            exception.message shouldContain "Den nye attesteringen kan ikke være før den siste attesteringen"
         }
     }
 

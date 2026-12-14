@@ -11,7 +11,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Søknadsbe
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
 import no.nav.tiltakspenger.saksbehandling.felles.Attestering
-import no.nav.tiltakspenger.saksbehandling.felles.Attesteringsstatus
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettAutomatiskBehandlingKlarTilBeslutning
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettAutomatiskStansKlarTilBeslutning
@@ -25,7 +24,7 @@ class UnderkjennRammebehandlingTest {
 
     /**
      * Kjører mot postgres fordi den er grunnsettet for at en underkjenning lagres og leses tilbake.
-     * `Attesteringsstatus.SENDT_TILBAKE` mappes kun her; de øvrige underkjenn-testene kan kjøre in-memory.
+     * `SENDT_TILBAKE` i attesteringene mappes kun her; de øvrige underkjenn-testene kan kjøre in-memory.
      */
     @Test
     fun `sjekk at begrunnelse kan sendes inn`() {
@@ -34,17 +33,18 @@ class UnderkjennRammebehandlingTest {
                 val (_, _, behandlingId, _) = this.underkjenn(tac)
 
                 val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandlingId)
-                oppdatertBehandling.attesteringer.single().let {
+                oppdatertBehandling.attesteringer.first().shouldBeInstanceOf<Attestering.SendtTilBeslutning>()
+                oppdatertBehandling.attesteringer.last().let {
                     it shouldBe
-                        Attestering(
+                        Attestering.SendtTilbake(
                             // Ignorerer id+tidspunkt
                             id = it.id,
                             tidspunkt = it.tidspunkt,
-                            status = Attesteringsstatus.SENDT_TILBAKE,
-                            begrunnelse = NonBlankString.create("send_tilbake_begrunnelse"),
-                            beslutter = ObjectMother.beslutter().navIdent,
+                            utførtAv = ObjectMother.beslutter().navIdent,
+                            meldingTilSaksbehandler = NonBlankString.create("send_tilbake_begrunnelse"),
                         )
                 }
+                oppdatertBehandling.erUnderkjent shouldBe true
                 oppdatertBehandling.saksbehandler shouldBe ObjectMother.saksbehandler().navIdent
                 oppdatertBehandling.status shouldBe Rammebehandlingsstatus.UNDER_BEHANDLING
             }
@@ -59,17 +59,18 @@ class UnderkjennRammebehandlingTest {
                 val (_, _, behandlingId, _) = this.underkjennAutomatiskSaksbehandletBehandling(tac, beslutter = underkjenner)
 
                 val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandlingId)
-                oppdatertBehandling.attesteringer.single().let {
+                oppdatertBehandling.attesteringer.first().shouldBeInstanceOf<Attestering.SendtTilBeslutning>()
+                oppdatertBehandling.attesteringer.last().let {
                     it shouldBe
-                        Attestering(
+                        Attestering.SendtTilbake(
                             // Ignorerer id+tidspunkt
                             id = it.id,
                             tidspunkt = it.tidspunkt,
-                            status = Attesteringsstatus.SENDT_TILBAKE,
-                            begrunnelse = NonBlankString.create("send_tilbake_begrunnelse"),
-                            beslutter = underkjenner.navIdent,
+                            utførtAv = underkjenner.navIdent,
+                            meldingTilSaksbehandler = NonBlankString.create("send_tilbake_begrunnelse"),
                         )
                 }
+                oppdatertBehandling.erUnderkjent shouldBe true
                 oppdatertBehandling.saksbehandler shouldBe underkjenner.navIdent
                 oppdatertBehandling.beslutter shouldBe null
                 oppdatertBehandling.status shouldBe Rammebehandlingsstatus.UNDER_BEHANDLING
@@ -88,7 +89,7 @@ class UnderkjennRammebehandlingTest {
                 val (_, _, behandlingId, _) = this.underkjennAutomatiskSaksbehandletBehandling(tac, beslutter = underkjenner)
 
                 val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandlingId)
-                oppdatertBehandling.attesteringer.single().beslutter shouldBe underkjenner.navIdent
+                oppdatertBehandling.attesteringer.last().utførtAv shouldBe underkjenner.navIdent
                 oppdatertBehandling.saksbehandler shouldBe null
                 oppdatertBehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BEHANDLING
                 oppdatertBehandling.automatiskSaksbehandlet shouldBe false

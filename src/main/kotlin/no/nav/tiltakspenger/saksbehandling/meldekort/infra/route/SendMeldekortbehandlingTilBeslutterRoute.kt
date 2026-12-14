@@ -5,10 +5,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import no.nav.tiltakspenger.libs.common.CorrelationId
+import no.nav.tiltakspenger.libs.common.MeldekortId
+import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
+import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
+import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJsonMedData
-import no.nav.tiltakspenger.libs.ktor.common.respond400BadRequest
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
+import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.libs.ktor.common.withMeldekortId
 import no.nav.tiltakspenger.libs.ktor.common.withSakId
 import no.nav.tiltakspenger.libs.texas.TexasPrincipalInternal
@@ -23,11 +28,27 @@ import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.tilBeslutter.KanIkkeSendeMeldekortbehandlingTilBeslutter
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.tilBeslutter.SendMeldekortbehandlingTilBeslutterKommando
 import no.nav.tiltakspenger.saksbehandling.meldekort.service.SendMeldekortbehandlingTilBeslutterService
-import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.SakDTO
 import no.nav.tiltakspenger.saksbehandling.sak.infra.routes.toSakDTO
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.routes.tilErrorJson
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.routes.tilSimuleringErrorJson
 import java.time.Clock
+
+private data class SendMeldekortbehandlingTilBeslutningBody(
+    val meldingTilBeslutter: String?,
+) {
+    fun tilKommando(
+        saksbehandler: Saksbehandler,
+        meldekortId: MeldekortId,
+        sakId: SakId,
+        correlationId: CorrelationId,
+    ) = SendMeldekortbehandlingTilBeslutterKommando(
+        saksbehandler = saksbehandler,
+        meldekortId = meldekortId,
+        sakId = sakId,
+        correlationId = correlationId,
+        meldingTilBeslutter = meldingTilBeslutter?.toNonBlankString(),
+    )
+}
 
 fun Route.sendMeldekortTilBeslutningRoute(
     sendMeldekortbehandlingTilBeslutterService: SendMeldekortbehandlingTilBeslutterService,
@@ -42,84 +63,76 @@ fun Route.sendMeldekortTilBeslutningRoute(
         val saksbehandler = call.saksbehandler(autoriserteBrukerroller()) ?: return@post
         call.withSakId { sakId ->
             call.withMeldekortId { meldekortId ->
-                val correlationId = call.correlationId()
-                krevSaksbehandlerRolle(saksbehandler)
-                tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)
-                sendMeldekortbehandlingTilBeslutterService.sendMeldekortTilBeslutter(
-                    SendMeldekortbehandlingTilBeslutterKommando(
-                        saksbehandler = saksbehandler,
-                        meldekortId = meldekortId,
-                        sakId = sakId,
-                        correlationId = correlationId,
-                    ),
-                    clock = clock,
-                ).fold(
-                    ifLeft = {
-                        when (it) {
-                            is KanIkkeSendeMeldekortbehandlingTilBeslutter.MeldekortperiodenKanIkkeVæreFremITid -> {
-                                call.respond400BadRequest(
-                                    melding = "Kan ikke sende inn et meldekort før meldekortperioden har begynt.",
-                                    kode = "meldekortperioden_kan_ikke_være_frem_i_tid",
-                                )
-                            }
-
-                            is KanIkkeSendeMeldekortbehandlingTilBeslutter.MeldeperiodeneErIkkeSisteVersjon -> {
-                                call.respond400BadRequest(
-                                    melding = "Meldeperiodene må være siste versjon for å kunne sende meldekortet til beslutter.",
-                                    kode = "meldeperiodene_er_ikke_siste_versjon",
-                                )
-                            }
-
-                            is KanIkkeSendeMeldekortbehandlingTilBeslutter.KanIkkeOppdatere -> respondWithError(it.underliggende)
-
-                            is KanIkkeSendeMeldekortbehandlingTilBeslutter.UtbetalingStøttesIkke -> call.respondJson(
-                                statusAndValue = it.tilErrorJsonMedSak(saksbehandler, clock),
-                            )
-
-                            is KanIkkeSendeMeldekortbehandlingTilBeslutter.SimuleringFeil -> call.respondJson(
-                                statusAndValue = it.feil.tilSimuleringErrorJson(),
-                            )
-
-                            KanIkkeSendeMeldekortbehandlingTilBeslutter.MeldeperiodeneErIkkeFullstendigUtfylt -> call.respond400BadRequest(
-                                melding = "Meldeperiodene må være fullstendig utfylt for å kunne sende meldekortet til beslutter.",
-                                kode = "meldeperiodene_er_ikke_utfylt",
-                            )
-
-                            KanIkkeSendeMeldekortbehandlingTilBeslutter.IngenMeldeperioder -> call.respond400BadRequest(
-                                melding = "Behandlingen må ha minst én meldeperiode for å kunne sendes til beslutter.",
-                                kode = "ingen_meldeperioder",
-                            )
-
-                            KanIkkeSendeMeldekortbehandlingTilBeslutter.MåHaBegrunnelseForÅJournalføreNotat -> call.respondJson(
-                                statusAndValue = HttpStatusCode.BadRequest to Standardfeil.måHaBegrunnelseForÅJournalføreNotat(),
-                            )
-                        }
-                    },
-                    ifRight = { (sak) ->
-                        auditService.logMedMeldekortId(
+                call.withBody<SendMeldekortbehandlingTilBeslutningBody> { body ->
+                    val correlationId = call.correlationId()
+                    krevSaksbehandlerRolle(saksbehandler)
+                    tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)
+                    sendMeldekortbehandlingTilBeslutterService.sendMeldekortTilBeslutter(
+                        body.tilKommando(
+                            saksbehandler = saksbehandler,
                             meldekortId = meldekortId,
-                            navIdent = saksbehandler.navIdent,
-                            action = AuditLogEvent.Action.UPDATE,
-                            contextMessage = "Saksbehandler har fylt ut meldekortet og sendt til beslutter",
+                            sakId = sakId,
                             correlationId = correlationId,
-                        )
-                        call.respondJson(
-                            value = sak.toSakDTO(saksbehandler, clock),
-                        )
-                    },
-                )
+                        ),
+                        clock = clock,
+                    ).fold(
+                        ifLeft = {
+                            call.respondJson(statusAndValue = it.toErrorJson(saksbehandler, clock))
+                        },
+                        ifRight = { (sak) ->
+                            auditService.logMedMeldekortId(
+                                meldekortId = meldekortId,
+                                navIdent = saksbehandler.navIdent,
+                                action = AuditLogEvent.Action.UPDATE,
+                                contextMessage = "Saksbehandler har fylt ut meldekortet og sendt til beslutter",
+                                correlationId = correlationId,
+                            )
+                            call.respondJson(
+                                value = sak.toSakDTO(saksbehandler, clock),
+                            )
+                        },
+                    )
+                }
             }
         }
     }
 }
 
-private fun KanIkkeSendeMeldekortbehandlingTilBeslutter.UtbetalingStøttesIkke.tilErrorJsonMedSak(
+private fun KanIkkeSendeMeldekortbehandlingTilBeslutter.toErrorJson(
     saksbehandler: Saksbehandler,
     clock: Clock,
-): Pair<HttpStatusCode, ErrorJsonMedData<SakDTO>> = this.feil.tilErrorJson().let { (status, errorJson) ->
-    status to ErrorJsonMedData(
-        melding = errorJson.melding,
-        kode = errorJson.kode,
-        data = this.sak.toSakDTO(saksbehandler, clock),
+): Pair<HttpStatusCode, Any> = when (this) {
+    is KanIkkeSendeMeldekortbehandlingTilBeslutter.MeldekortperiodenKanIkkeVæreFremITid -> HttpStatusCode.BadRequest to ErrorJson(
+        "Kan ikke sende inn et meldekort før meldekortperioden har begynt.",
+        "meldekortperioden_kan_ikke_være_frem_i_tid",
     )
+
+    is KanIkkeSendeMeldekortbehandlingTilBeslutter.MeldeperiodeneErIkkeSisteVersjon -> HttpStatusCode.BadRequest to ErrorJson(
+        "Meldeperiodene må være siste versjon for å kunne sende meldekortet til beslutter.",
+        "meldeperiodene_er_ikke_siste_versjon",
+    )
+
+    is KanIkkeSendeMeldekortbehandlingTilBeslutter.KanIkkeOppdatere -> this.underliggende.toErrorJson()
+
+    is KanIkkeSendeMeldekortbehandlingTilBeslutter.UtbetalingStøttesIkke -> this.feil.tilErrorJson().let { (status, errorJson) ->
+        status to ErrorJsonMedData(
+            melding = errorJson.melding,
+            kode = errorJson.kode,
+            data = this.sak.toSakDTO(saksbehandler, clock),
+        )
+    }
+
+    is KanIkkeSendeMeldekortbehandlingTilBeslutter.SimuleringFeil -> this.feil.tilSimuleringErrorJson()
+
+    KanIkkeSendeMeldekortbehandlingTilBeslutter.MeldeperiodeneErIkkeFullstendigUtfylt -> HttpStatusCode.BadRequest to ErrorJson(
+        "Meldeperiodene må være fullstendig utfylt for å kunne sende meldekortet til beslutter.",
+        "meldeperiodene_er_ikke_utfylt",
+    )
+
+    KanIkkeSendeMeldekortbehandlingTilBeslutter.IngenMeldeperioder -> HttpStatusCode.BadRequest to ErrorJson(
+        "Behandlingen må ha minst én meldeperiode for å kunne sendes til beslutter.",
+        "ingen_meldeperioder",
+    )
+
+    KanIkkeSendeMeldekortbehandlingTilBeslutter.MåHaBegrunnelseForÅJournalføreNotat -> HttpStatusCode.BadRequest to Standardfeil.måHaBegrunnelseForÅJournalføreNotat()
 }
