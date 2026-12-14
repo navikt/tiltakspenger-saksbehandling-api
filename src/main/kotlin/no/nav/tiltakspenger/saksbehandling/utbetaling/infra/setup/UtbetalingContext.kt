@@ -28,6 +28,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingskvitteri
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.V3Simuleringsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.UtbetalingsoversiktRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktklient
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.SimuleringV3HttpKlient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.UtbetalingHttpKlient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utbetalingsoversikt.UtbetalingsoversiktHttpKlient
@@ -124,6 +125,10 @@ open class UtbetalingContext(
             oppfølgesFra = utbetalingerFølgesOppFra,
         )
     }
+
+    /** Deles av jobbene som simulerer, slik at de har felles pause når økonomisystemet er stengt. */
+    val økonomisystemÅpningstider by lazy { ØkonomisystemÅpningstider() }
+
     open val simulerService: SimulerService by lazy {
         SimulerService(
             utbetalingRepo = utbetalingRepo,

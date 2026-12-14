@@ -56,6 +56,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.domene.tiltakshistorikk.TiltakshistorikkRepo
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.TiltaksdeltakelseKlient
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.OppdatertTiltaksdeltakelseJobb
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider
 import no.nav.tiltakspenger.saksbehandling.utbetaling.service.SimulerService
 import no.nav.tiltakspenger.saksbehandling.vedtak.infra.repo.RammevedtakPostgresRepo
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
@@ -81,6 +82,7 @@ open class BehandlingOgVedtakContext(
     sokosUtbetaldataClient: SokosUtbetaldataClient,
     navkontorService: NavkontorService,
     simulerService: SimulerService,
+    økonomisystemÅpningstider: ØkonomisystemÅpningstider,
     oppgaveKlient: OppgaveKlient,
     tiltakspengerArenaClient: TiltakspengerArenaClient,
     tiltaksdeltakerRepo: TiltaksdeltakerRepo,
@@ -378,6 +380,8 @@ open class BehandlingOgVedtakContext(
             delautomatiskForlengelseService = delautomatiskForlengelseService,
             delautomatiskOmgjøringService = delautomatiskOmgjøringService,
             korrelasjon = MdcKorrelasjon(),
+            økonomisystemÅpningstider = økonomisystemÅpningstider,
+            clock = clock,
         )
     }
 

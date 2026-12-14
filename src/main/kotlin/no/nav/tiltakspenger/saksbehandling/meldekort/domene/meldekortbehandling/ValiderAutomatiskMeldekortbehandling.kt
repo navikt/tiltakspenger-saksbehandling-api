@@ -8,7 +8,7 @@ import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.brukersmeldekort.BrukersMeldekort
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.Meldeperiode
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Åpningstider
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -157,13 +157,13 @@ private fun Meldekortbehandling.Behandlet.meldeperiodeForKjede(kjedeId: Meldeper
 
 /**
  * Fristen for å korrigere en meldeperiode før utbetalingen kan ha gått gjennom, gitt tidspunktet første behandling fristen regnes fra ble iverksatt, se [korrigeringsfrist].
- * Fristen er 10 minutter før stengetid neste virkedag, se [Åpningstider.senesteÅpneTidspunkt].
- * Lørdager regnes ikke som virkedager, siden økonomisystemet kan være stengt da, se [Åpningstider.nesteÅpneDag].
+ * Fristen er 10 minutter før stengetid neste virkedag, se [ØkonomisystemÅpningstider.senesteÅpneTidspunkt].
+ * Lørdager regnes ikke som virkedager, siden økonomisystemet kan være stengt da, se [ØkonomisystemÅpningstider.nesteÅpneDag].
  * Økonomisystemet er likevel av og til åpent på lørdager.
  * Det gir en romsligere frist, som er trygt siden simuleringen fanger opp om meldeperioden likevel er utbetalt på lørdagen.
  */
 fun fristForKorrigering(førsteIverksettelse: LocalDateTime): LocalDateTime =
-    Åpningstider.senesteÅpneTidspunkt(Åpningstider.nesteÅpneDag(førsteIverksettelse.toLocalDate()))
+    ØkonomisystemÅpningstider.senesteÅpneTidspunkt(ØkonomisystemÅpningstider.nesteÅpneDag(førsteIverksettelse.toLocalDate()))
 
 /** Validering som kan gi midlertidige feil - kan prøves på nytt */
 private fun Sak.validerTilstanderSomKanPrøvesPåNytt(brukersMeldekort: BrukersMeldekort): Either<MeldekortBehandletAutomatiskStatus, Unit> {

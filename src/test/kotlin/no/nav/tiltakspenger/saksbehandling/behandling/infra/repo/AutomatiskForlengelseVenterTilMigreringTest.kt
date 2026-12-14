@@ -5,6 +5,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotliquery.queryOf
+import no.nav.tiltakspenger.libs.common.fixedClockAt
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.juni
@@ -73,7 +74,8 @@ class AutomatiskForlengelseVenterTilMigreringTest {
             }
             tac.behandlingContext.rammebehandlingRepo.hent(søknadsbehandling.id).venterTil shouldBe venterTil
 
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurderinger()
+            // Standardklokka står på 1. mai, da økonomisystemet er stengt, så jobben får en klokke i åpningstiden.
+            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurderinger(clock = fixedClockAt(2.mai(2025).atTime(12, 0)))
 
             tac.behandlingContext.rammebehandlingRepo.hent(forlengelse.id).also {
                 it.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING

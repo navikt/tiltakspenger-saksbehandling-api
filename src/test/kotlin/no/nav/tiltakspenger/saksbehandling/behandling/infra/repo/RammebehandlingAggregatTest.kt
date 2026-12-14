@@ -7,6 +7,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.server.testing.ApplicationTestBuilder
 import kotliquery.queryOf
 import no.nav.tiltakspenger.libs.common.CorrelationId
+import no.nav.tiltakspenger.libs.common.fixedClockAt
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.dato.april
 import no.nav.tiltakspenger.libs.dato.januar
@@ -80,7 +81,7 @@ class RammebehandlingAggregatTest {
      * Køen for automatiske revurderinger har to kriterier: behandlingstypen revurdering og statusen `UNDER_AUTOMATISK_BEHANDLING`.
      * Den rommer både stans og forlengelse, som opprettes av jobben for endringer i tiltaksdeltakelse.
      * Revurderinger settes ikke lenger på vent til et tidspunkt, så `venter_til` filtreres ikke bort.
-     * Jobben som konsumerer køen testes i `DelautomatiskStansServiceTest` og `DelautomatiskForlengelseServiceTest`.
+     * Jobben som konsumerer køen testes i `DelautomatiskStansServiceTest` og `DelautomatiskForlengelseServiceTest`, og åpningstiden i `DelautomatiskRevurderingJobbTest`.
      */
     @Test
     @IsolatedDatabaseTest
@@ -109,7 +110,8 @@ class RammebehandlingAggregatTest {
             }
             repo.hentAutomatiskeRevurderingIder(limit = 10) shouldBe listOf(eldst.id, nyest.id)
 
-            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurderinger()
+            // Standardklokka står på 1. mai, da økonomisystemet er stengt, så jobben får en klokke i åpningstiden.
+            tac.behandlingContext.delautomatiskRevurderingJobb.automatiskBehandleRevurderinger(clock = fixedClockAt(2.mai(2025).atTime(12, 0)))
 
             repo.hentAutomatiskeRevurderingIder(limit = 10).shouldBeEmpty()
             tac.sakContext.sakRepo.hentForSakId(eldst.sakId)!!.hentRammebehandling(eldst.id)!!.status shouldBe

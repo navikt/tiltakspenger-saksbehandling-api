@@ -34,7 +34,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.fjernedeYtelserPerÅrsak
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.tilUtbetalingsoversiktMetadata
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.utbetalinger
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Åpningstider.erInnenforØkonomisystemetsÅpningstider
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider.Companion.erInnenforØkonomisystemetsÅpningstider
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime

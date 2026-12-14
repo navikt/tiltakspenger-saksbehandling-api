@@ -1,7 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 
 import no.nav.tiltakspenger.libs.common.backoff.shouldRetry
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Åpningstider
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -21,7 +21,7 @@ data class Oppslagsplan(
          * Intervallene er faste til vi har målinger fra dev.
          */
         fun etterVellykketOppslag(hentet: LocalDateTime, harNyligSendtUtbetaling: Boolean): Oppslagsplan = Oppslagsplan(
-            nesteOppslag = Åpningstider.førsteÅpneTidspunkt(
+            nesteOppslag = ØkonomisystemÅpningstider.førsteÅpneTidspunkt(
                 if (harNyligSendtUtbetaling) hentet.toLocalDate().plusDays(1).atStartOfDay() else hentet.plusDays(30),
             ),
             antallFeilPåRad = 0,
@@ -36,7 +36,7 @@ data class Oppslagsplan(
             val antallFeilPåRad = tidligereFeilPåRad + 1
             val (_, nesteForsøk) = hentet.shouldRetry(count = antallFeilPåRad.toLong(), clock = clock)
             return Oppslagsplan(
-                nesteOppslag = Åpningstider.førsteÅpneTidspunkt(nesteForsøk),
+                nesteOppslag = ØkonomisystemÅpningstider.førsteÅpneTidspunkt(nesteForsøk),
                 antallFeilPåRad = antallFeilPåRad,
             )
         }

@@ -14,7 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.UtbetalingsoversiktMetadata
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.UtbetalingsoversiktRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.utbetalingsoversikt.Utbetalingsoversiktstatus
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Åpningstider
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider
 import java.time.LocalDateTime
 
 /**
@@ -139,7 +139,7 @@ class UtbetalingsoversiktPostgresRepo(
                 "naa" to nå,
                 "dagens_start" to nå.toLocalDate().atStartOfDay(),
                 "sendt_etter" to nå.minusDays(30),
-                "sendt_foer" to Åpningstider.senesteSendetidspunktSomKanStåIReskontroen(nå),
+                "sendt_foer" to ØkonomisystemÅpningstider.senesteSendetidspunktSomKanStåIReskontroen(nå),
                 "oppfolges_fra" to oppfølgesFra,
                 "limit" to limit,
             ).map { SakId.fromString(it.string("sak_id")) }.asList,

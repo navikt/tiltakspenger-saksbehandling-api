@@ -41,6 +41,7 @@ import no.nav.tiltakspenger.saksbehandling.saksbehandler.NavIdentClient
 import no.nav.tiltakspenger.saksbehandling.statistikk.StatistikkService
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.MeldekortvedtakRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingRepo
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.repo.UtbetalingPostgresRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.service.SimulerService
 import java.time.Clock
@@ -58,6 +59,7 @@ open class MeldekortContext(
     sakRepo: SakRepo,
     clock: Clock,
     simulerService: SimulerService,
+    økonomisystemÅpningstider: ØkonomisystemÅpningstider,
     statistikkService: StatistikkService,
     genererVedtaksbrevForMeldekortKlient: GenererVedtaksbrevForMeldekortKlient,
     navIdentClient: NavIdentClient,
@@ -139,6 +141,7 @@ open class MeldekortContext(
             oppgaveKlient = oppgaveKlient,
             statistikkService = statistikkService,
             korrelasjon = MdcKorrelasjon(),
+            økonomisystemÅpningstider = økonomisystemÅpningstider,
             clock = clock,
         )
     }

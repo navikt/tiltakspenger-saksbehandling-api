@@ -34,6 +34,7 @@ import no.nav.tiltakspenger.saksbehandling.statistikk.Statistikkhendelser
 import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.StatistikkhendelseType
 import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.rammebehandling.genererSaksstatistikk
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KanIkkeIverksetteUtbetaling
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KunneIkkeSimulere
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.SimuleringMedMetadata
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.logg
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.validerKanIverksetteUtbetaling
@@ -128,6 +129,7 @@ class DelautomatiskRevurderingSteg(
     /**
      * Revurderingen simuleres én gang, og den samme simuleringen brukes både på utbetalingen og som kontroll ved send til beslutning.
      * Kaster dersom simuleringen feiler, siden det er en teknisk feil som skal forsøkes på nytt.
+     * Svarer simuleringen at økonomisystemet er stengt, kastes [ØkonomisystemetErStengtException], slik at jobben kan sette seg på pause.
      */
     suspend fun simuler(
         sak: Sak,
@@ -143,6 +145,9 @@ class DelautomatiskRevurderingSteg(
             saksbehandler = AUTOMATISK_SAKSBEHANDLER.navIdent,
             kanSendeInnHelgForMeldekort = sak.kanSendeInnHelgForMeldekort,
         ) { navkontor }.getOrElse {
+            if (it is KunneIkkeSimulere.Stengt) {
+                throw ØkonomisystemetErStengtException("Simulering av automatisk revurdering svarte at økonomisystemet er stengt - ${revurdering.loggkontekst()}")
+            }
             throw IllegalStateException("Simulering av automatisk revurdering feilet: ${it::class.simpleName} - ${revurdering.loggkontekst()}")
         }
 
@@ -281,6 +286,12 @@ class DelautomatiskRevurderingSteg(
         }
     }
 }
+
+/**
+ * Simuleringen av en automatisk revurdering svarte at økonomisystemet er stengt.
+ * Kastes i stedet for en vanlig teknisk feil, slik at jobben kan skille stengt-svaret fra andre feil.
+ */
+class ØkonomisystemetErStengtException(melding: String) : RuntimeException(melding)
 
 data class SimulertUtbetaling(
     val utbetaling: BehandlingUtbetaling,

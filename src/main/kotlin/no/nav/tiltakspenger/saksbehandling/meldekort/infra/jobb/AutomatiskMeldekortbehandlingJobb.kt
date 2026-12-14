@@ -19,7 +19,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Prioritering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.loggkontekst
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
-import no.nav.tiltakspenger.saksbehandling.felles.Forsøkshistorikk
 import no.nav.tiltakspenger.saksbehandling.felles.Korrelasjon
 import no.nav.tiltakspenger.saksbehandling.felles.getOrThrow
 import no.nav.tiltakspenger.saksbehandling.felles.plusVirkedagstid
@@ -46,8 +45,8 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KanIkkeIverksetteUt
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KunneIkkeSimulere
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.MeldekortvedtakRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.validerKanIverksetteUtbetaling
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Åpningstider.Åpningsstatus
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Åpningstider.økonomisystemetsÅpningsstatus
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ØkonomisystemÅpningstider.Kjøreutfall
 import no.nav.tiltakspenger.saksbehandling.utbetaling.service.SimulerService
 import java.time.Clock
 import kotlin.time.Duration
@@ -67,110 +66,92 @@ class AutomatiskMeldekortbehandlingJobb(
     private val oppgaveKlient: OppgaveKlient,
     private val statistikkService: StatistikkService,
     private val korrelasjon: Korrelasjon,
+    private val økonomisystemÅpningstider: ØkonomisystemÅpningstider,
     private val clock: Clock,
 ) {
     private val logger = KotlinLogging.logger { }
 
-    /**
-     * Settes når simuleringen svarer at økonomisystemet er stengt i mulig åpningstid, slik at vi ikke simulerer på nytt hvert minutt.
-     * Pausen blir lengre for hvert stengt-svar på rad, etter [PAUSER_NÅR_ØKONOMISYSTEMET_ER_STENGT].
-     * Den nullstilles når en kjøring går gjennom alle meldekortene uten at simuleringen svarer stengt.
-     * Pausen ligger i minnet, så hver pod har sin egen pause, og den nullstilles ved omstart.
-     */
-    @Volatile
-    private var pause: Forsøkshistorikk? = null
-
     suspend fun behandleBrukersMeldekort() = behandleBrukersMeldekort(clock)
 
-    /** Tar egen [clock] for tester som må hoppe fram og tilbake i tid. */
+    /**
+     * Tar egen [clock] for tester som må hoppe fram og tilbake i tid.
+     * Følger økonomisystemets åpningstid og deler pause med automatisk behandling av revurderinger, se [ØkonomisystemÅpningstider.kjørNårØkonomisystemetKanVæreÅpent].
+     */
     suspend fun behandleBrukersMeldekort(clock: Clock) {
-        if (pause?.let { nå(clock) < it.nesteForsøk } == true) {
-            return
-        }
-        val åpningsstatus = økonomisystemetsÅpningsstatus(clock)
-        if (åpningsstatus == Åpningsstatus.STENGT) {
-            return
-        }
-        // Utenfor antatt åpningstid vet vi ikke om økonomisystemet er åpent, så da setter et stengt-svar fra simuleringen jobben på pause.
-        val pauseVedStengt = åpningsstatus == Åpningsstatus.MULIG_ÅPENT
+        økonomisystemÅpningstider.kjørNårØkonomisystemetKanVæreÅpent(
+            jobb = "automatisk behandling av meldekort",
+            clock = clock,
+        ) kjøring@{ pauseVedStengt ->
+            val meldekortListe = Either.catch {
+                brukersMeldekortRepo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(clock), limit = ANTALL_PER_BATCH)
+            }.getOrElse {
+                logger.error(it) { "Feil ved henting av meldekort til automatisk behandling - ${it.message}" }
+                return@kjøring Kjøreutfall.AVBRUTT
+            }
 
-        val meldekortListe = Either.catch {
-            brukersMeldekortRepo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(clock), limit = ANTALL_PER_BATCH)
-        }.getOrElse {
-            logger.error(it) { "Feil ved henting av meldekort til automatisk behandling - ${it.message}" }
-            return
-        }
+            logger.debug { "Fant ${meldekortListe.size} meldekort som skal behandles automatisk" }
 
-        logger.debug { "Fant ${meldekortListe.size} meldekort som skal behandles automatisk" }
+            meldekortListe.forEach { meldekort ->
+                val økonomisystemetErStengt = korrelasjon.medNyCorrelationId { correlationId ->
+                    val id = meldekort.id
+                    val sakId = meldekort.sakId
 
-        meldekortListe.forEach { meldekort ->
-            val økonomisystemetErStengt = korrelasjon.medNyCorrelationId { correlationId ->
-                val id = meldekort.id
-                val sakId = meldekort.sakId
+                    // Hentes utenfor catch-blokken, slik at feilhåndteringen kan prioritere meldekortet også ved ukjente feil.
+                    val sak: Lazy<Sak> = lazy {
+                        requireNotNull(sakRepo.hentForSakId(sakId)) {
+                            "Fant ikke sak for mottatt meldekort med id $id, sakId $sakId"
+                        }
+                    }
 
-                // Hentes utenfor catch-blokken, slik at feilhåndteringen kan prioritere meldekortet også ved ukjente feil.
-                val sak: Lazy<Sak> = lazy {
-                    requireNotNull(sakRepo.hentForSakId(sakId)) {
-                        "Fant ikke sak for mottatt meldekort med id $id, sakId $sakId"
+                    Either.catch {
+                        opprettMeldekortbehandling(meldekort, sak.value, clock).fold(
+                            ifLeft = { ikkeBehandlet ->
+                                when (ikkeBehandlet) {
+                                    // Forsøket lagres ikke, slik at det ikke teller mot maksgrensen for nye forsøk.
+                                    is IkkeBehandlet.ØkonomisystemetErStengt if pauseVedStengt -> true
+
+                                    // I antatt åpningstid regnes stengt-svaret som et vanlig feilet forsøk.
+                                    is IkkeBehandlet.ØkonomisystemetErStengt -> {
+                                        håndterOpprettBehandlingFeil(ikkeBehandlet.status, meldekort, sak, clock, correlationId)
+                                        false
+                                    }
+
+                                    is IkkeBehandlet.Feilet -> {
+                                        håndterOpprettBehandlingFeil(
+                                            status = ikkeBehandlet.status,
+                                            meldekort = meldekort,
+                                            sak = sak,
+                                            clock = clock,
+                                            correlationId = correlationId,
+                                            simuleringViserTidligereUtbetaling = ikkeBehandlet.simuleringViserTidligereUtbetaling,
+                                        )
+                                        false
+                                    }
+
+                                    IkkeBehandlet.SakenMigreres -> {
+                                        logger.info { "Venter med automatisk behandling av meldekort $id til saken $sakId er migrert til oppdragsversjon 3" }
+                                        false
+                                    }
+                                }
+                            },
+                            ifRight = { behandling ->
+                                logger.info { "Opprettet automatisk behandling ${behandling.id} for brukers meldekort $id på sak $sakId" }
+                                false
+                            },
+                        )
+                    }.getOrElse {
+                        logger.error(it) { "Ukjent feil ved automatisk behandling av meldekort fra bruker ${meldekort.id} - ${it.message}" }
+                        håndterOpprettBehandlingFeil(MeldekortBehandletAutomatiskStatus.UKJENT_FEIL, meldekort, sak, clock, correlationId)
+                        false
                     }
                 }
 
-                Either.catch {
-                    opprettMeldekortbehandling(meldekort, sak.value, clock).fold(
-                        ifLeft = { ikkeBehandlet ->
-                            when (ikkeBehandlet) {
-                                // Forsøket lagres ikke, slik at det ikke teller mot maksgrensen for nye forsøk.
-                                is IkkeBehandlet.ØkonomisystemetErStengt if pauseVedStengt -> true
-
-                                // I antatt åpningstid regnes stengt-svaret som et vanlig feilet forsøk.
-                                is IkkeBehandlet.ØkonomisystemetErStengt -> {
-                                    håndterOpprettBehandlingFeil(ikkeBehandlet.status, meldekort, sak, clock, correlationId)
-                                    false
-                                }
-
-                                is IkkeBehandlet.Feilet -> {
-                                    håndterOpprettBehandlingFeil(
-                                        status = ikkeBehandlet.status,
-                                        meldekort = meldekort,
-                                        sak = sak,
-                                        clock = clock,
-                                        correlationId = correlationId,
-                                        simuleringViserTidligereUtbetaling = ikkeBehandlet.simuleringViserTidligereUtbetaling,
-                                    )
-                                    false
-                                }
-
-                                IkkeBehandlet.SakenMigreres -> {
-                                    logger.info { "Venter med automatisk behandling av meldekort $id til saken $sakId er migrert til oppdragsversjon 3" }
-                                    false
-                                }
-                            }
-                        },
-                        ifRight = { behandling ->
-                            logger.info { "Opprettet automatisk behandling ${behandling.id} for brukers meldekort $id på sak $sakId" }
-                            false
-                        },
-                    )
-                }.getOrElse {
-                    logger.error(it) { "Ukjent feil ved automatisk behandling av meldekort fra bruker ${meldekort.id} - ${it.message}" }
-                    håndterOpprettBehandlingFeil(MeldekortBehandletAutomatiskStatus.UKJENT_FEIL, meldekort, sak, clock, correlationId)
-                    false
+                // Simuleringen vil feile for resten av meldekortene også, så vi setter jobbene på pause.
+                if (økonomisystemetErStengt) {
+                    return@kjøring Kjøreutfall.ØKONOMISYSTEMET_ER_STENGT
                 }
             }
-
-            // Simuleringen vil feile for resten av meldekortene også, så vi setter jobben på pause.
-            if (økonomisystemetErStengt) {
-                val nyPause = (pause ?: Forsøkshistorikk.opprett(clock = clock))
-                    .inkrementer(delays = PAUSER_NÅR_ØKONOMISYSTEMET_ER_STENGT, clock = clock)
-                pause = nyPause
-                logger.info { "Økonomisystemet er stengt utenfor antatt åpningstid - setter automatisk behandling av meldekort på pause til ${nyPause.nesteForsøk} (pause nr. ${nyPause.antallForsøk} på rad)" }
-                return
-            }
-        }
-
-        pause?.let {
-            pause = null
-            logger.info { "Simuleringen svarte ikke stengt etter ${it.antallForsøk} pauser på rad - nullstiller pausen for automatisk behandling av meldekort" }
+            Kjøreutfall.FULLFØRT
         }
     }
 
@@ -575,15 +556,6 @@ class AutomatiskMeldekortbehandlingJobb(
          * Etter det går meldekortet til manuell behandling fra benken.
          */
         val MAKS_DELAY_FOR_AKKUMULATOR = 3.days.toJavaDuration()
-
-        /** Pausen etter første, andre osv. stengt-svar på rad; etter det siste varer hver pause like lenge som den siste. */
-        private val PAUSER_NÅR_ØKONOMISYSTEMET_ER_STENGT: List<Duration> = listOf(
-            5.minutes,
-            15.minutes,
-            30.minutes,
-            45.minutes,
-            60.minutes,
-        )
     }
 }
 
