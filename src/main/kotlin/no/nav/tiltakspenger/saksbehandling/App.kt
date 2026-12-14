@@ -14,6 +14,7 @@ import no.nav.tiltakspenger.saksbehandling.infra.setup.CALL_ID_MDC_KEY
 import no.nav.tiltakspenger.saksbehandling.infra.setup.Configuration
 import no.nav.tiltakspenger.saksbehandling.infra.setup.ktorSetup
 import java.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 fun main() {
     val log = forberedMiljø()
@@ -98,6 +99,7 @@ class SaksbehandlingApp(
             meterRegistry = applicationContext.meterRegistry,
             tasks = jobboppsettRegister.jobber(isNais = isNais),
             taskGrupper = jobboppsettRegister.taskGrupper(isNais = isNais),
+            loggFeilVedVarighetOver = 30.seconds,
         ),
         kafkaConsumers = kafkaConsumerRegister.kafkaConsumers(isNais = isNais),
     )
