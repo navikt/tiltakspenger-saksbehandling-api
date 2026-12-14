@@ -5,8 +5,8 @@ import no.nav.tiltakspenger.saksbehandling.felles.Loggbar
 import no.nav.tiltakspenger.saksbehandling.felles.Loggkontekst
 
 sealed interface KanIkkeUnderkjenne : Loggbar {
-    data object ManglerBegrunnelse : KanIkkeUnderkjenne {
-        override val loggkontekst = Loggkontekst("begrunnelse mangler")
+    data object ManglerMeldingTilSaksbehandler : KanIkkeUnderkjenne {
+        override val loggkontekst = Loggkontekst("melding til saksbehandler mangler")
     }
 
     /**

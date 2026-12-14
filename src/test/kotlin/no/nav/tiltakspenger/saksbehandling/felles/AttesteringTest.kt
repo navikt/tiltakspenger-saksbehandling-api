@@ -22,4 +22,12 @@ class AttesteringTest {
         godkjentAttestering.isUnderkjent() shouldBe false
         underkjentAttestering.isUnderkjent() shouldBe true
     }
+
+    @Test
+    fun `sendt til beslutning er verken godkjent eller underkjent`() {
+        val sendtTilBeslutningAttestering = ObjectMother.sendtTilBeslutningAttestering()
+
+        sendtTilBeslutningAttestering.isGodkjent() shouldBe false
+        sendtTilBeslutningAttestering.isUnderkjent() shouldBe false
+    }
 }

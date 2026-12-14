@@ -69,7 +69,7 @@ class LeserolleTilgangMeldekortbehandlingTest {
         leseroller.forEach { bruker ->
             shouldThrow<TilgangException> {
                 behandling.underkjenn(
-                    besluttersBegrunnelse = "begrunnelse".toNonBlankString(),
+                    meldingTilSaksbehandler = "begrunnelse".toNonBlankString(),
                     beslutter = bruker,
                     clock = ObjectMother.clock,
                 )

@@ -17,7 +17,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.underkjenn.KanIkkeU
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.underkjenn.underkjenn
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.felles.Attestering
-import no.nav.tiltakspenger.saksbehandling.felles.Attesteringsstatus
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.statistikk.StatistikkService
 import no.nav.tiltakspenger.saksbehandling.statistikk.Statistikkhendelser
@@ -50,24 +49,23 @@ class RammebehandlingService(
         sakId: SakId,
         behandlingId: RammebehandlingId,
         beslutter: Saksbehandler,
-        begrunnelse: String?,
+        meldingTilSaksbehandler: String?,
     ): Either<KanIkkeUnderkjenne, Pair<Sak, Rammebehandling>> {
         val (sak, rammebehandling) = hentSakOgRammebehandling(sakId, behandlingId)
 
-        val nonBlankBegrunnelse = Either.catch { begrunnelse?.toNonBlankString() }.getOrElse {
-            return KanIkkeUnderkjenne.ManglerBegrunnelse.left()
+        val nonBlankMelding = Either.catch { meldingTilSaksbehandler?.toNonBlankString() }.getOrElse {
+            return KanIkkeUnderkjenne.ManglerMeldingTilSaksbehandler.left()
         }
 
-        val attestering = Attestering(
-            status = Attesteringsstatus.SENDT_TILBAKE,
-            begrunnelse = nonBlankBegrunnelse,
-            beslutter = beslutter.navIdent,
+        val sendtTilbake = Attestering.SendtTilbake(
             tidspunkt = nå(clock),
+            utførtAv = beslutter.navIdent,
+            meldingTilSaksbehandler = nonBlankMelding,
         )
 
         // Denne validerer saksbehandler
         return rammebehandling
-            .underkjenn(utøvendeBeslutter = beslutter, attestering, clock)
+            .underkjenn(utøvendeBeslutter = beslutter, sendtTilbake, clock)
             .map { (oppdatertRammebehandling, statistikkhendelser) ->
                 val oppdatertSak = sak.oppdaterRammebehandling(oppdatertRammebehandling)
                 val vellykket = lagreMedStatistikkHvisFortsattUnderBeslutning(

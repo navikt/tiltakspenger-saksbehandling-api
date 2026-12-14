@@ -99,6 +99,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprett
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettTilbakekrevingBehandlingTilGodkjenning
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.sendRevurderingTilBeslutningForBehandlingId
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.sendSøknadsbehandlingTilBeslutning
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.sendSøknadsbehandlingTilBeslutningForBehandlingId
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.settKlagebehandlingPåVent
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.settMeldekortbehandlingPåVent
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.settRammebehandlingPåVent
@@ -299,6 +300,20 @@ class BenkAggregatTest {
                 (it.begrunnelse != null) shouldBe true
                 (it.frist != null) shouldBe true
             }
+        }
+    }
+
+    @Test
+    @IsolatedDatabaseTest
+    fun `en underkjent behandling er ikke lenger underkjent når den er sendt til beslutning på nytt`() {
+        withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
+            val (sak, _, behandlingId) = underkjenn(tac = tac)
+            sendSøknadsbehandlingTilBeslutningForBehandlingId(tac, sak.id, behandlingId)
+
+            val rad = tac.benkContext.benkRepo.hentSøknader(søknaderCommand()).behandlinger.single { it.felles.sakId == sak.id }
+
+            rad.felles.erUnderkjent shouldBe false
+            tac.behandlingContext.rammebehandlingRepo.hent(behandlingId).attesteringer.harVærtSendtTilbake() shouldBe true
         }
     }
 

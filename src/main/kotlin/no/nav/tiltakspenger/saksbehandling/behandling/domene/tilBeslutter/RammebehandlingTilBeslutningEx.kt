@@ -12,6 +12,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingssta
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandlingsstatus.UNDER_BESLUTNING
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Søknadsbehandling
+import no.nav.tiltakspenger.saksbehandling.felles.Attestering
 import no.nav.tiltakspenger.saksbehandling.felles.RammebehandlingBeslutterEndringer
 import no.nav.tiltakspenger.saksbehandling.felles.krevSaksbehandlerRolle
 import java.time.Clock
@@ -28,11 +29,19 @@ fun Rammebehandling.tilBeslutning(
 
     val status = if (beslutter == null) KLAR_TIL_BESLUTNING else UNDER_BESLUTNING
     val sendtTilBeslutning = nå(clock)
+    val attesteringer = attesteringer.leggTil(
+        Attestering.SendtTilBeslutning(
+            tidspunkt = sendtTilBeslutning,
+            utførtAv = kommando.saksbehandler.navIdent,
+            meldingTilBeslutter = kommando.meldingTilBeslutter,
+        ),
+    )
 
     return when (this) {
         is Revurdering -> this.copy(
             status = status,
             sendtTilBeslutning = sendtTilBeslutning,
+            attesteringer = attesteringer,
             sistEndret = sendtTilBeslutning,
             // resetter endringer beslutter har gjort, da saksbehandler nå får mulighet til å endre valgene igjen
             beslutterEndringer = RammebehandlingBeslutterEndringer(
@@ -43,6 +52,7 @@ fun Rammebehandling.tilBeslutning(
         is Søknadsbehandling -> this.copy(
             status = status,
             sendtTilBeslutning = sendtTilBeslutning,
+            attesteringer = attesteringer,
             sistEndret = sendtTilBeslutning,
             // resetter endringer beslutter har gjort, da saksbehandler nå får mulighet til å endre valgene igjen
             beslutterEndringer = RammebehandlingBeslutterEndringer(

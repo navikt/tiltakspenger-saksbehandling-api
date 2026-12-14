@@ -33,11 +33,11 @@ class UnderkjennMeldekortbehandlingService(
         if (meldekortbehandling !is MeldekortbehandlingManuell) {
             return KanIkkeUnderkjenneMeldekortbehandling.BehandlingenErIkkeUnderBeslutning.left()
         }
-        val begrunnelse = Either.catch { command.begrunnelse.toNonBlankString() }.getOrElse {
-            return KanIkkeUnderkjenneMeldekortbehandling.BegrunnelseMåVæreUtfylt.left()
+        val meldingTilSaksbehandler = Either.catch { command.meldingTilSaksbehandler.toNonBlankString() }.getOrElse {
+            return KanIkkeUnderkjenneMeldekortbehandling.MeldingTilSaksbehandlerMåVæreUtfylt.left()
         }
         return meldekortbehandling.underkjenn(
-            besluttersBegrunnelse = begrunnelse,
+            meldingTilSaksbehandler = meldingTilSaksbehandler,
             beslutter = command.saksbehandler,
             clock = clock,
         ).map { oppdatertMeldekortbehandling ->

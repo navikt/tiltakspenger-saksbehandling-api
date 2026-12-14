@@ -17,6 +17,7 @@ import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Prioritering
 import no.nav.tiltakspenger.saksbehandling.beregning.Utbetalingskontroll
+import no.nav.tiltakspenger.saksbehandling.felles.Attestering
 import no.nav.tiltakspenger.saksbehandling.felles.Attesteringer
 import no.nav.tiltakspenger.saksbehandling.felles.Avbrutt
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
@@ -135,6 +136,7 @@ data class MeldekortUnderBehandling(
         // Behandlingen går rett tilbake til samme beslutter dersom den kommer fra en underkjenning.
         val status =
             if (beslutter == null) MeldekortbehandlingStatus.KLAR_TIL_BESLUTNING else MeldekortbehandlingStatus.UNDER_BESLUTNING
+        val sendtTilBeslutning = nå(clock)
 
         return MeldekortbehandlingManuell(
             id = this.id,
@@ -145,14 +147,20 @@ data class MeldekortUnderBehandling(
             simulering = this.simulering,
             utbetalingskontroll = this.utbetalingskontroll,
             saksbehandler = this.saksbehandler!!,
-            sendtTilBeslutning = nå(clock),
+            sendtTilBeslutning = sendtTilBeslutning,
             beslutter = this.beslutter,
             status = status,
             iverksattTidspunkt = null,
             navkontor = this.navkontor,
             begrunnelse = this.begrunnelse,
-            attesteringer = this.attesteringer,
-            sistEndret = nå(clock),
+            attesteringer = this.attesteringer.leggTil(
+                Attestering.SendtTilBeslutning(
+                    tidspunkt = sendtTilBeslutning,
+                    utførtAv = kommando.saksbehandler.navIdent,
+                    meldingTilBeslutter = kommando.meldingTilBeslutter,
+                ),
+            ),
+            sistEndret = sendtTilBeslutning,
             fritekstTilVedtaksbrev = this.fritekstTilVedtaksbrev,
             skalJournalføreVedtaksbrev = skalJournalføreVedtaksbrev,
             skalDistribuereVedtaksbrev = skalDistribuereVedtaksbrev,

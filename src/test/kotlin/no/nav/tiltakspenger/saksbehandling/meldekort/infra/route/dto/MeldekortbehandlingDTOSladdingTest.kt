@@ -4,10 +4,10 @@ import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.FritekstTilVedtaksbrev
 import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregningerVedtatt
 import no.nav.tiltakspenger.saksbehandling.common.januarDateTime
-import no.nav.tiltakspenger.saksbehandling.felles.Attesteringsstatus
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
 import no.nav.tiltakspenger.saksbehandling.felles.createOrThrow
 import no.nav.tiltakspenger.saksbehandling.infra.route.AttesteringDTO
+import no.nav.tiltakspenger.saksbehandling.infra.route.AttesteringsstatusDTO
 import no.nav.tiltakspenger.saksbehandling.infra.route.SladdetVerdi
 import no.nav.tiltakspenger.saksbehandling.infra.route.VentestatusHendelseDTO
 import no.nav.tiltakspenger.saksbehandling.infra.route.ikkeSladdet
@@ -42,7 +42,7 @@ class MeldekortbehandlingDTOSladdingTest {
             it.saksbehandler shouldBe meldekortbehandlingDTO.saksbehandler
             it.periode shouldBe meldekortbehandlingDTO.periode
             it.status shouldBe meldekortbehandlingDTO.status
-            it.attesteringer.single().endretAv shouldBe meldekortbehandlingDTO.attesteringer.single().endretAv
+            it.attesteringer.map { h -> h.utførtAv } shouldBe meldekortbehandlingDTO.attesteringer.map { h -> h.utførtAv }
         }
     }
 
@@ -80,10 +80,11 @@ class MeldekortbehandlingDTOSladdingTest {
     ).copy(
         attesteringer = listOf(
             AttesteringDTO(
-                endretAv = "B12345",
-                status = Attesteringsstatus.SENDT_TILBAKE,
-                begrunnelse = "Feil antall dager for barnet".ikkeSladdet(),
-                endretTidspunkt = 1.januarDateTime(2025),
+                id = "att_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+                status = AttesteringsstatusDTO.SENDT_TIL_BESLUTNING,
+                utførtAv = "Z12345",
+                tidspunkt = 1.januarDateTime(2025),
+                tekst = "Barnet bor delvis hos den andre forelderen".ikkeSladdet(),
             ),
         ),
         ventestatus = listOf(

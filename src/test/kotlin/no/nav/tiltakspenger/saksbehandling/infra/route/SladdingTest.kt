@@ -4,7 +4,6 @@ import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.common.Saksbehandlerrolle
 import no.nav.tiltakspenger.libs.common.Saksbehandlerroller
 import no.nav.tiltakspenger.saksbehandling.common.januarDateTime
-import no.nav.tiltakspenger.saksbehandling.felles.Attesteringsstatus
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import org.junit.jupiter.api.Test
 
@@ -59,16 +58,17 @@ class SladdingTest {
     }
 
     @Test
-    fun `begrunnelsen i attesteringen sladdes, også når den mangler`() {
-        val attestering = AttesteringDTO(
-            endretAv = "B12345",
-            status = Attesteringsstatus.SENDT_TILBAKE,
-            begrunnelse = "Mangler dokumentasjon på bostedet til barnet".ikkeSladdet(),
-            endretTidspunkt = 1.januarDateTime(2025),
+    fun `teksten i attesteringen sladdes, også når den mangler`() {
+        val hendelse = AttesteringDTO(
+            id = "att_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+            status = AttesteringsstatusDTO.SENDT_TIL_BESLUTNING,
+            utførtAv = "Z12345",
+            tidspunkt = 1.januarDateTime(2025),
+            tekst = "Barnet er registrert på en annen adresse".ikkeSladdet(),
         )
 
-        attestering.sladdet() shouldBe attestering.copy(begrunnelse = SladdetVerdi)
-        attestering.copy(begrunnelse = null.ikkeSladdet()).sladdet().begrunnelse shouldBe SladdetVerdi
+        hendelse.sladdet() shouldBe hendelse.copy(tekst = SladdetVerdi)
+        hendelse.copy(tekst = null.ikkeSladdet()).sladdet().tekst shouldBe SladdetVerdi
     }
 
     @Test

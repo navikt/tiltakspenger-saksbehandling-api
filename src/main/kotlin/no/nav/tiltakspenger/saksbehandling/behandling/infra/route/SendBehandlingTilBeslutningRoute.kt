@@ -5,10 +5,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import no.nav.tiltakspenger.libs.common.CorrelationId
+import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
+import no.nav.tiltakspenger.libs.common.RammebehandlingId
+import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJsonMedData
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
+import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.libs.ktor.common.withRammebehandlingId
 import no.nav.tiltakspenger.libs.ktor.common.withSakId
 import no.nav.tiltakspenger.libs.texas.TexasPrincipalInternal
@@ -31,6 +36,23 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.routes.tilSimulering
 
 private const val PATH = "/sak/{sakId}/behandling/{behandlingId}/sendtilbeslutning"
 
+private data class SendRammebehandlingTilBeslutningBody(
+    val meldingTilBeslutter: String?,
+) {
+    fun tilKommando(
+        sakId: SakId,
+        behandlingId: RammebehandlingId,
+        saksbehandler: Saksbehandler,
+        correlationId: CorrelationId,
+    ) = SendBehandlingTilBeslutningKommando(
+        sakId = sakId,
+        behandlingId = behandlingId,
+        saksbehandler = saksbehandler,
+        correlationId = correlationId,
+        meldingTilBeslutter = meldingTilBeslutter?.toNonBlankString(),
+    )
+}
+
 fun Route.sendRammebehandlingTilBeslutningRoute(
     sendBehandlingTilBeslutningService: SendRammebehandlingTilBeslutningService,
     auditService: AuditService,
@@ -43,99 +65,88 @@ fun Route.sendRammebehandlingTilBeslutningRoute(
         val saksbehandler = call.saksbehandler(autoriserteBrukerroller()) ?: return@post
         call.withSakId { sakId ->
             call.withRammebehandlingId { behandlingId ->
-                val correlationId = call.correlationId()
-                krevSaksbehandlerRolle(saksbehandler)
-                tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)
+                call.withBody<SendRammebehandlingTilBeslutningBody> { body ->
+                    val correlationId = call.correlationId()
+                    krevSaksbehandlerRolle(saksbehandler)
+                    tilgangskontrollService.harTilgangTilPersonForSakId(sakId, saksbehandler, token)
 
-                sendBehandlingTilBeslutningService.sendTilBeslutning(
-                    kommando = SendBehandlingTilBeslutningKommando(
-                        sakId = sakId,
-                        behandlingId = behandlingId,
-                        saksbehandler = saksbehandler,
-                        correlationId = correlationId,
-                    ),
-                ).onLeft {
-                    when (it) {
-                        is KanIkkeSendeRammebehandlingTilBeslutter.BehandlingenEiesAvAnnenSaksbehandler,
-                        KanIkkeSendeRammebehandlingTilBeslutter.ErPaVent,
-                        KanIkkeSendeRammebehandlingTilBeslutter.ErIkkeFerdigutfylt,
-                        KanIkkeSendeRammebehandlingTilBeslutter.MåVæreUnderBehandlingEllerAutomatisk,
-                        is KanIkkeSendeRammebehandlingTilBeslutter.SimuleringFeil,
-                        KanIkkeSendeRammebehandlingTilBeslutter.MåHaBegrunnelseForÅJournalføreNotat,
-                        KanIkkeSendeRammebehandlingTilBeslutter.MåHaBegrunnelseForBarnetilleggForÅJournalføreNotat,
-                        is KanIkkeSendeRammebehandlingTilBeslutter.InnvilgelsenPasserIkkeMedTiltaksdeltakelsene,
-                        -> call.respondJson(statusAndValue = it.toErrorJson(saksbehandler))
-
-                        is KanIkkeSendeRammebehandlingTilBeslutter.UtbetalingFeil -> call.respondJson(it.toErrorJson(saksbehandler))
-
-                        KanIkkeSendeRammebehandlingTilBeslutter.UgyldigeMeldeperioderHelg,
-                        is KanIkkeSendeRammebehandlingTilBeslutter.OmgjøringsgrunnlagetErEndret,
-                        KanIkkeSendeRammebehandlingTilBeslutter.ForlengelsesgrunnlagetErEndret,
-                        -> call.respondJson(it.toErrorJson(saksbehandler))
-                    }
-                }.onRight { (sak, behandling) ->
-                    auditService.logMedRammebehandlingId(
-                        behandlingId = behandlingId,
-                        navIdent = saksbehandler.navIdent,
-                        action = AuditLogEvent.Action.UPDATE,
-                        contextMessage = when (behandling) {
-                            is Revurdering -> "Sender revurdering til beslutter"
-                            is Søknadsbehandling -> "Sender søknadsbehandling til beslutter"
-                        },
-                        correlationId = correlationId,
+                    sendBehandlingTilBeslutningService.sendTilBeslutning(
+                        kommando = body.tilKommando(
+                            sakId = sakId,
+                            behandlingId = behandlingId,
+                            saksbehandler = saksbehandler,
+                            correlationId = correlationId,
+                        ),
                     )
-                    call.respondJson(value = sak.tilRammebehandlingDTO(behandlingId, saksbehandler))
+                        .onLeft { call.respondJson(it.toErrorJson(saksbehandler)) }
+                        .onRight { (sak, behandling) ->
+                            auditService.logMedRammebehandlingId(
+                                behandlingId = behandlingId,
+                                navIdent = saksbehandler.navIdent,
+                                action = AuditLogEvent.Action.UPDATE,
+                                contextMessage = when (behandling) {
+                                    is Revurdering -> "Sender revurdering til beslutter"
+                                    is Søknadsbehandling -> "Sender søknadsbehandling til beslutter"
+                                },
+                                correlationId = correlationId,
+                            )
+                            call.respondJson(value = sak.tilRammebehandlingDTO(behandlingId, saksbehandler))
+                        }
                 }
             }
         }
     }
 }
 
-private fun KanIkkeSendeRammebehandlingTilBeslutter.toErrorJson(saksbehandler: Saksbehandler): Pair<HttpStatusCode, Any> = when (this) {
-    is KanIkkeSendeRammebehandlingTilBeslutter.BehandlingenEiesAvAnnenSaksbehandler -> HttpStatusCode.BadRequest to Standardfeil.behandlingenEiesAvAnnenSaksbehandler(
-        this.eiesAvSaksbehandler,
-    )
-
-    KanIkkeSendeRammebehandlingTilBeslutter.MåVæreUnderBehandlingEllerAutomatisk -> HttpStatusCode.BadRequest to ErrorJson(
-        "Behandlingen må være under behandling eller automatisk for å kunne sendes til beslutning",
-        "må_være_under_behandling_eller_automatisk",
-    )
-
-    KanIkkeSendeRammebehandlingTilBeslutter.ErPaVent -> HttpStatusCode.BadRequest to ErrorJson(
-        "Behandlingen er satt på vent",
-        "behandlingen_er_pa_vent",
-    )
-
-    KanIkkeSendeRammebehandlingTilBeslutter.ErIkkeFerdigutfylt -> HttpStatusCode.BadRequest to ErrorJson(
-        "Behandlingen må ha et ferdig utfylt resultat med vedtaksperiode for å kunne sendes til beslutning",
-        "behandlingen_er_ikke_ferdigutfylt",
-    )
-
-    is KanIkkeSendeRammebehandlingTilBeslutter.InnvilgelsenPasserIkkeMedTiltaksdeltakelsene -> HttpStatusCode.BadRequest to innvilgelsenPasserIkkeMedTiltaksdeltakelsene(this.ugyldigePerioder)
-
-    is KanIkkeSendeRammebehandlingTilBeslutter.SimuleringFeil -> this.feil.tilSimuleringErrorJson()
-
-    is KanIkkeSendeRammebehandlingTilBeslutter.UtbetalingFeil -> this.feil.tilErrorJson().let { (status, errorJson) ->
-        status to ErrorJsonMedData(
-            melding = errorJson.melding,
-            kode = errorJson.kode,
-            data = this.sak.tilRammebehandlingDTO(this.behandling.id, saksbehandler),
+private fun KanIkkeSendeRammebehandlingTilBeslutter.toErrorJson(saksbehandler: Saksbehandler): Pair<HttpStatusCode, Any> =
+    when (this) {
+        is KanIkkeSendeRammebehandlingTilBeslutter.BehandlingenEiesAvAnnenSaksbehandler -> HttpStatusCode.BadRequest to Standardfeil.behandlingenEiesAvAnnenSaksbehandler(
+            this.eiesAvSaksbehandler,
         )
+
+        KanIkkeSendeRammebehandlingTilBeslutter.MåVæreUnderBehandlingEllerAutomatisk -> HttpStatusCode.BadRequest to ErrorJson(
+            "Behandlingen må være under behandling eller automatisk for å kunne sendes til beslutning",
+            "må_være_under_behandling_eller_automatisk",
+        )
+
+        KanIkkeSendeRammebehandlingTilBeslutter.ErPaVent -> HttpStatusCode.BadRequest to ErrorJson(
+            "Behandlingen er satt på vent",
+            "behandlingen_er_pa_vent",
+        )
+
+        KanIkkeSendeRammebehandlingTilBeslutter.ErIkkeFerdigutfylt -> HttpStatusCode.BadRequest to ErrorJson(
+            "Behandlingen må ha et ferdig utfylt resultat med vedtaksperiode for å kunne sendes til beslutning",
+            "behandlingen_er_ikke_ferdigutfylt",
+        )
+
+        is KanIkkeSendeRammebehandlingTilBeslutter.InnvilgelsenPasserIkkeMedTiltaksdeltakelsene -> HttpStatusCode.BadRequest to innvilgelsenPasserIkkeMedTiltaksdeltakelsene(
+            this.ugyldigePerioder,
+        )
+
+        is KanIkkeSendeRammebehandlingTilBeslutter.SimuleringFeil -> this.feil.tilSimuleringErrorJson()
+
+        is KanIkkeSendeRammebehandlingTilBeslutter.UtbetalingFeil -> this.feil.tilErrorJson()
+            .let { (status, errorJson) ->
+                status to ErrorJsonMedData(
+                    melding = errorJson.melding,
+                    kode = errorJson.kode,
+                    data = this.sak.tilRammebehandlingDTO(this.behandling.id, saksbehandler),
+                )
+            }
+
+        KanIkkeSendeRammebehandlingTilBeslutter.UgyldigeMeldeperioderHelg -> HttpStatusCode.Conflict to ErrorJson(
+            "Behandlingen har meldeperioder med kun rett i helg, men saken er ikke markert for melding på helgedager",
+            "ugyldige_meldeperioder_for_helg",
+        )
+
+        is KanIkkeSendeRammebehandlingTilBeslutter.OmgjøringsgrunnlagetErEndret -> omgjøringsgrunnlagetErEndretForSaksbehandler
+
+        KanIkkeSendeRammebehandlingTilBeslutter.ForlengelsesgrunnlagetErEndret -> HttpStatusCode.Conflict to ErrorJson(
+            "Vedtaket kan ikke lenger forlenges, fordi et annet vedtak er iverksatt etter at forlengelsen ble opprettet. Forlengelsen må avsluttes.",
+            "forlengelsesgrunnlaget_er_endret",
+        )
+
+        KanIkkeSendeRammebehandlingTilBeslutter.MåHaBegrunnelseForÅJournalføreNotat -> HttpStatusCode.BadRequest to Standardfeil.måHaBegrunnelseForÅJournalføreNotat()
+
+        KanIkkeSendeRammebehandlingTilBeslutter.MåHaBegrunnelseForBarnetilleggForÅJournalføreNotat -> HttpStatusCode.BadRequest to Standardfeil.måHaBegrunnelseForBarnetilleggForÅJournalføreNotat()
     }
-
-    KanIkkeSendeRammebehandlingTilBeslutter.UgyldigeMeldeperioderHelg -> HttpStatusCode.Conflict to ErrorJson(
-        "Behandlingen har meldeperioder med kun rett i helg, men saken er ikke markert for melding på helgedager",
-        "ugyldige_meldeperioder_for_helg",
-    )
-
-    is KanIkkeSendeRammebehandlingTilBeslutter.OmgjøringsgrunnlagetErEndret -> omgjøringsgrunnlagetErEndretForSaksbehandler
-
-    KanIkkeSendeRammebehandlingTilBeslutter.ForlengelsesgrunnlagetErEndret -> HttpStatusCode.Conflict to ErrorJson(
-        "Vedtaket kan ikke lenger forlenges, fordi et annet vedtak er iverksatt etter at forlengelsen ble opprettet. Forlengelsen må avsluttes.",
-        "forlengelsesgrunnlaget_er_endret",
-    )
-
-    KanIkkeSendeRammebehandlingTilBeslutter.MåHaBegrunnelseForÅJournalføreNotat -> HttpStatusCode.BadRequest to Standardfeil.måHaBegrunnelseForÅJournalføreNotat()
-
-    KanIkkeSendeRammebehandlingTilBeslutter.MåHaBegrunnelseForBarnetilleggForÅJournalføreNotat -> HttpStatusCode.BadRequest to Standardfeil.måHaBegrunnelseForBarnetilleggForÅJournalføreNotat()
-}

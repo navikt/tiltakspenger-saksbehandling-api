@@ -7,6 +7,7 @@ import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.HendelseVersjon
 import no.nav.tiltakspenger.libs.common.MeldekortId
+import no.nav.tiltakspenger.libs.common.NonBlankString
 import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksbehandler
@@ -1139,12 +1140,14 @@ interface MeldekortMother : MotherOfAllMothers {
         correlationId: CorrelationId = CorrelationId.generate(),
         dager: OppdatertMeldeperiode? = null,
         fritekstTilVedtaksbrev: FritekstTilVedtaksbrev? = null,
+        meldingTilBeslutter: NonBlankString? = null,
     ): SendMeldekortbehandlingTilBeslutterKommando {
         return SendMeldekortbehandlingTilBeslutterKommando(
             sakId = sakId,
             meldekortId = meldekortId,
             saksbehandler = saksbehandler,
             correlationId = correlationId,
+            meldingTilBeslutter = meldingTilBeslutter,
         )
     }
 }
@@ -1229,12 +1232,15 @@ private fun genererMeldekortdagerFraMeldeperiode(
     }
 }
 
-fun OppdaterMeldekortbehandlingKommando.tilSendMeldekortTilBeslutterKommando(): SendMeldekortbehandlingTilBeslutterKommando {
+fun OppdaterMeldekortbehandlingKommando.tilSendMeldekortTilBeslutterKommando(
+    meldingTilBeslutter: NonBlankString? = null,
+): SendMeldekortbehandlingTilBeslutterKommando {
     return SendMeldekortbehandlingTilBeslutterKommando(
         sakId = sakId,
         meldekortId = meldekortId,
         saksbehandler = saksbehandler,
         correlationId = correlationId,
+        meldingTilBeslutter = meldingTilBeslutter,
     )
 }
 

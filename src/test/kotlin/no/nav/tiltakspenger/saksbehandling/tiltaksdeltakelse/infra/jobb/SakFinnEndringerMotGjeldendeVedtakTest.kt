@@ -1011,7 +1011,7 @@ class SakFinnEndringerMotGjeldendeVedtakTest {
             .taBehandling(beslutter, clock).getOrFail().first
             .iverksett(
                 utøvendeBeslutter = beslutter,
-                attestering = ObjectMother.godkjentAttestering(beslutter),
+                godkjenning = ObjectMother.godkjentAttestering(beslutter, clock),
                 correlationId = CorrelationId.generate(),
                 clock = clock,
             ).getOrFail().first
@@ -1135,7 +1135,7 @@ class SakFinnEndringerMotGjeldendeVedtakTest {
             .taBehandling(beslutter, innvilgelseClock).getOrFail().first
             .iverksett(
                 utøvendeBeslutter = beslutter,
-                attestering = ObjectMother.godkjentAttestering(beslutter),
+                godkjenning = ObjectMother.godkjentAttestering(beslutter, innvilgelseClock),
                 correlationId = CorrelationId.generate(),
                 clock = innvilgelseClock,
             ).getOrFail().first as Revurdering

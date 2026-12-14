@@ -9,7 +9,7 @@ import no.nav.tiltakspenger.saksbehandling.felles.ServiceCommand
 data class UnderkjennMeldekortbehandlingKommando(
     val sakId: SakId,
     val meldekortId: MeldekortId,
-    val begrunnelse: String,
+    val meldingTilSaksbehandler: String,
     override val saksbehandler: Saksbehandler,
     override val correlationId: CorrelationId,
 ) : ServiceCommand

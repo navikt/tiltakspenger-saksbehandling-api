@@ -123,6 +123,7 @@ interface SendMeldekortbehandlingTilBeslutningBuilder {
         meldekortId: MeldekortId,
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
+        meldingTilBeslutter: String? = null,
         medJsonBody: ((jsonBody: String) -> Unit)? = null,
     ): Triple<Sak, MeldekortbehandlingManuell, MeldekortbehandlingDTOJson>? {
         val jwt = tac.lagToken()
@@ -131,6 +132,7 @@ interface SendMeldekortbehandlingTilBeslutningBuilder {
             HttpMethod.POST,
             "/sak/$sakId/meldekort/$meldekortId/sendtilbeslutning",
             jwt = jwt,
+            body = """{"meldingTilBeslutter": ${meldingTilBeslutter?.let { "\"$it\"" } ?: "null"}}""",
             forventet = forventet,
         ).apply {
             val bodyAsText = body

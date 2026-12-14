@@ -34,7 +34,7 @@ fun harPersoninnsyn(saksbehandler: Saksbehandler): Boolean = saksbehandler.rolle
 fun kanSeBenken(saksbehandler: Saksbehandler): Boolean = saksbehandler.roller.any { it in ROLLER_SOM_KAN_SE_BENK }
 
 fun AttesteringDTO.sladdet(): AttesteringDTO = this.copy(
-    begrunnelse = SladdetVerdi,
+    tekst = SladdetVerdi,
 )
 
 fun AvbruttDTO.sladdet(): AvbruttDTO = this.copy(

@@ -37,13 +37,13 @@ import java.time.LocalDateTime
  */
 fun Rammebehandling.iverksett(
     utøvendeBeslutter: Saksbehandler,
-    attestering: Attestering,
+    godkjenning: Attestering.Godkjent,
     correlationId: CorrelationId,
     clock: Clock,
 ): Either<KanIkkeIverksetteBehandling, Pair<Rammebehandling, Statistikkhendelser>> {
     kanIverksette(utøvendeBeslutter).onLeft { return it.left() }
 
-    val attesteringer = attesteringer.leggTil(attestering)
+    val attesteringer = attesteringer.leggTil(godkjenning)
     val iverksattTidspunkt = nå(clock)
 
     val (oppdatertKlagebehandling, klagestatistikk) = iverksettKlagebehandling(correlationId, iverksattTidspunkt)
@@ -143,7 +143,7 @@ private fun Rammebehandling.kanIverksette(utøvendeBeslutter: Saksbehandler): Ei
     if (this.beslutter != utøvendeBeslutter.navIdent) {
         return KanIkkeIverksetteBehandling.BehandlingenEiesAvAnnenBeslutter(eiesAvBeslutter = this.beslutter).left()
     }
-    if (this.attesteringer.any { it.isGodkjent() }) {
+    if (this.attesteringer.harGodkjenning()) {
         return KanIkkeIverksetteBehandling.BehandlingenErAlleredeGodkjent.left()
     }
     if (ventestatus.erSattPåVent) {

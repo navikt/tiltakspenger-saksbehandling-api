@@ -8,8 +8,6 @@ import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.common.getOrFail
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.saksbehandling.felles.Attestering
-import no.nav.tiltakspenger.saksbehandling.felles.AttesteringId
-import no.nav.tiltakspenger.saksbehandling.felles.Attesteringsstatus
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.MeldekortbehandlingStatus
@@ -28,24 +26,22 @@ class MeldekortbehandlingManuellTest {
         )
 
         val actual = meldekortBehandlet.underkjenn(
-            besluttersBegrunnelse = NonBlankString.create("skal ikke kunne underkjenne"),
+            meldingTilSaksbehandler = NonBlankString.create("skal ikke kunne underkjenne"),
             beslutter = ObjectMother.beslutter(),
             clock = fixedClock,
         )
 
-        val expectedAttestering = Attestering(
-            // ignorert
-            id = AttesteringId.random(),
-            status = Attesteringsstatus.SENDT_TILBAKE,
-            begrunnelse = NonBlankString.create("skal ikke kunne underkjenne"),
-            beslutter = ObjectMother.beslutter().navIdent,
+        val expectedHendelse = Attestering.SendtTilbake(
             tidspunkt = nå(fixedClock),
+            utførtAv = ObjectMother.beslutter().navIdent,
+            meldingTilSaksbehandler = NonBlankString.create("skal ikke kunne underkjenne"),
         )
 
         actual.getOrFail().let {
             it.shouldBeInstanceOf<MeldekortUnderBehandling>()
             it.attesteringer.size shouldBe 1
-            it.attesteringer.first().shouldBeEqualToIgnoringFields(expectedAttestering, Attestering::id)
+            it.attesteringer.first().shouldBeEqualToIgnoringFields(expectedHendelse, Attestering.SendtTilbake::id)
+            it.erUnderkjent shouldBe true
             it.begrunnelse shouldBe Begrunnelse.create("asdf")
             it.beslutter shouldBe ObjectMother.beslutter().navIdent
         }

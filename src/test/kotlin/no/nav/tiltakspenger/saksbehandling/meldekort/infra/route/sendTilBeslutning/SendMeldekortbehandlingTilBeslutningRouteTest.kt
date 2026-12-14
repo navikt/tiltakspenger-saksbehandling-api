@@ -1,11 +1,14 @@
 package no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.sendTilBeslutning
 
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
+import no.nav.tiltakspenger.libs.common.NonBlankString.Companion.toNonBlankString
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContext
+import no.nav.tiltakspenger.saksbehandling.felles.Attestering
 import no.nav.tiltakspenger.saksbehandling.infra.route.harKode
 import no.nav.tiltakspenger.saksbehandling.meldekort.infra.route.dto.MeldekortDagStatusDTO
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgelsesperioder
@@ -20,6 +23,38 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.sendMel
 import org.junit.jupiter.api.Test
 
 class SendMeldekortbehandlingTilBeslutningRouteTest {
+    @Test
+    fun `melding til beslutter lagres i attesteringene og holdes adskilt fra begrunnelsen`() {
+        runTest {
+            withTestApplicationContext { tac ->
+                val (sak) = iverksettSøknadsbehandling(tac = tac)
+                val (_, meldekortbehandling) = opprettOgOppdaterMeldekortbehandling(
+                    tac = tac,
+                    sakId = sak.id,
+                    begrunnelse = "Korrigerer fravær etter ny dokumentasjon",
+                )!!
+
+                val (_, sendt, json) = this.sendMeldekortbehandlingTilBeslutning(
+                    tac = tac,
+                    sakId = sak.id,
+                    meldekortId = meldekortbehandling.id,
+                    meldingTilBeslutter = "Se på dag 3",
+                )!!
+
+                sendt.begrunnelse?.verdi shouldBe "Korrigerer fravær etter ny dokumentasjon"
+                sendt.attesteringer.single().shouldBeInstanceOf<Attestering.SendtTilBeslutning>().let {
+                    it.utførtAv shouldBe saksbehandler().navIdent
+                    it.meldingTilBeslutter shouldBe "Se på dag 3".toNonBlankString()
+                }
+                val behandlingJson = json.getJSONObject("meldekortbehandlinger").getJSONObject(meldekortbehandling.id.toString())
+                behandlingJson.getJSONArray("attesteringer").also { it.length() shouldBe 1 }.getJSONObject(0).let {
+                    it.getString("status") shouldBe "SENDT_TIL_BESLUTNING"
+                    it.getJSONObject("tekst").getString("verdi") shouldBe "Se på dag 3"
+                }
+            }
+        }
+    }
+
     @Test
     fun `kan sende meldekortbehandling til beslutter`() {
         runTest {

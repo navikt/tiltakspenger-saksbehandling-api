@@ -113,6 +113,7 @@ interface SendRevurderingTilBeslutningBuilder {
         behandlingId: RammebehandlingId,
         saksbehandler: Saksbehandler = ObjectMother.saksbehandler(),
         forventet: ForventetRespons? = ForventetRespons(200, contentType = "application/json; charset=UTF-8"),
+        meldingTilBeslutter: String? = null,
     ): String {
         val jwt = tac.lagToken()
         tac.leggTilBruker(jwt, saksbehandler)
@@ -120,6 +121,7 @@ interface SendRevurderingTilBeslutningBuilder {
             HttpMethod.POST,
             "/sak/$sakId/behandling/$behandlingId/sendtilbeslutning",
             jwt = jwt,
+            body = """{"meldingTilBeslutter": ${meldingTilBeslutter?.let { "\"$it\"" } ?: "null"}}""",
             forventet = forventet,
         ).apply {
             val bodyAsText = this.body

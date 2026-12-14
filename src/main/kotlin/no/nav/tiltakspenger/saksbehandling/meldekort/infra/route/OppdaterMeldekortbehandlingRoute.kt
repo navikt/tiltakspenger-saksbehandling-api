@@ -4,10 +4,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.principal
 import io.ktor.server.routing.Route
-import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.post
 import no.nav.tiltakspenger.libs.ktor.common.ErrorJson
-import no.nav.tiltakspenger.libs.ktor.common.respond400BadRequest
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.libs.ktor.common.withMeldekortId
@@ -57,7 +55,7 @@ fun Route.oppdaterMeldekortbehandlingRoute(
                         clock = clock,
                     ).fold(
                         ifLeft = {
-                            respondWithError(it)
+                            call.respondJson(statusAndValue = it.toErrorJson())
                         },
                         ifRight = { (sak) ->
                             auditService.logMedMeldekortId(
@@ -78,59 +76,39 @@ fun Route.oppdaterMeldekortbehandlingRoute(
     }
 }
 
-suspend fun RoutingContext.respondWithError(meldekort: KanIkkeOppdatereMeldekortbehandling) {
-    when (meldekort) {
-        is MeldekortperiodenKanIkkeVæreFremITid -> {
-            call.respond400BadRequest(
-                melding = "Kan ikke sende inn et meldekort før meldekortperioden har begynt.",
-                kode = "meldekortperioden_kan_ikke_være_frem_i_tid",
-            )
-        }
+fun KanIkkeOppdatereMeldekortbehandling.toErrorJson(): Pair<HttpStatusCode, ErrorJson> = when (this) {
+    is MeldekortperiodenKanIkkeVæreFremITid -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "Kan ikke sende inn et meldekort før meldekortperioden har begynt.",
+        kode = "meldekortperioden_kan_ikke_være_frem_i_tid",
+    )
 
-        is KanIkkeOppdatereMeldekortbehandling.KanIkkeDistribuereVedtaksbrevUtenJournalføring -> {
-            call.respond400BadRequest(
-                melding = "Vedtaksbrevet kan ikke sendes til bruker uten at det journalføres.",
-                kode = "kan_ikke_distribuere_vedtaksbrev_uten_journalføring",
-            )
-        }
+    is KanIkkeOppdatereMeldekortbehandling.KanIkkeDistribuereVedtaksbrevUtenJournalføring -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "Vedtaksbrevet kan ikke sendes til bruker uten at det journalføres.",
+        kode = "kan_ikke_distribuere_vedtaksbrev_uten_journalføring",
+    )
 
-        is KanIkkeOppdatereMeldekortbehandling.IngenDagerGirRett -> {
-            call.respond400BadRequest(
-                melding = "Meldeperiodene må ha minst en dag med rett for å kunne behandles.",
-                kode = "ingen_dager_gir_rett",
-            )
-        }
+    is KanIkkeOppdatereMeldekortbehandling.IngenDagerGirRett -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "Meldeperiodene må ha minst en dag med rett for å kunne behandles.",
+        kode = "ingen_dager_gir_rett",
+    )
 
-        is KanIkkeOppdatereMeldekortbehandling.ForMangeDagerUtfylt -> {
-            call.respond400BadRequest(
-                melding = "For mange dager utfylt: ${meldekort.antallUtfylt} dager er utfylt, men maks antall for perioden er ${meldekort.maksAntall}.",
-                kode = "for_mange_dager_utfylt",
-            )
-        }
+    is KanIkkeOppdatereMeldekortbehandling.ForMangeDagerUtfylt -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "For mange dager utfylt: $antallUtfylt dager er utfylt, men maks antall for perioden er $maksAntall.",
+        kode = "for_mange_dager_utfylt",
+    )
 
-        is KanIkkeOppdatereMeldekortbehandling.KjedeErUnderBehandling -> {
-            call.respond400BadRequest(
-                melding = "Meldeperiodekjedene ${meldekort.kjedeIder} er allerede omfattet av en annen åpen meldekortbehandling.",
-                kode = "kjede_er_under_behandling",
-            )
-        }
+    is KanIkkeOppdatereMeldekortbehandling.KjedeErUnderBehandling -> HttpStatusCode.BadRequest to ErrorJson(
+        melding = "Meldeperiodekjedene $kjedeIder er allerede omfattet av en annen åpen meldekortbehandling.",
+        kode = "kjede_er_under_behandling",
+    )
 
-        is KanIkkeOppdatereMeldekortbehandling.KjedeBleTattSamtidig -> {
-            call.respondJson(
-                statusAndValue = HttpStatusCode.Conflict to ErrorJson(
-                    melding = "Meldeperiodekjedene ${meldekort.kjedeIder} ble behandlet av en annen behandling samtidig. Last saken på nytt og prøv igjen.",
-                    kode = "kjede_ble_tatt_samtidig",
-                ),
-            )
-        }
+    is KanIkkeOppdatereMeldekortbehandling.KjedeBleTattSamtidig -> HttpStatusCode.Conflict to ErrorJson(
+        melding = "Meldeperiodekjedene $kjedeIder ble behandlet av en annen behandling samtidig. Last saken på nytt og prøv igjen.",
+        kode = "kjede_ble_tatt_samtidig",
+    )
 
-        is KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig -> {
-            call.respondJson(
-                statusAndValue = HttpStatusCode.Conflict to ErrorJson(
-                    melding = "Meldekortbehandlingen er endret siden du hentet den. Last saken på nytt og prøv igjen.",
-                    kode = "behandlingen_er_endret_samtidig",
-                ),
-            )
-        }
-    }
+    is KanIkkeOppdatereMeldekortbehandling.BehandlingenErEndretSamtidig -> HttpStatusCode.Conflict to ErrorJson(
+        melding = "Meldekortbehandlingen er endret siden du hentet den. Last saken på nytt og prøv igjen.",
+        kode = "behandlingen_er_endret_samtidig",
+    )
 }

@@ -112,7 +112,7 @@ class GenererMeldeperioderSammenligningTest {
         // Iverksett behandlingen (gir status VEDTATT) og opprett rammevedtaket på saken
         val iverksattBehandling = behandlingUnderBeslutning.iverksett(
             utøvendeBeslutter = beslutter,
-            attestering = ObjectMother.godkjentAttestering(beslutter, clock),
+            godkjenning = ObjectMother.godkjentAttestering(beslutter, clock),
             correlationId = CorrelationId.generate(),
             clock = clock,
         ).getOrFail().first
