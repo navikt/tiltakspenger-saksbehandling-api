@@ -20,6 +20,9 @@ enum class ManueltBehandlesGrunn {
     SOKNAD_INTRO,
     SOKNAD_INSTITUSJONSOPPHOLD,
 
+    /** Bruker har søkt barnetillegg for flere barn enn det kan gis barnetillegg for, se [no.nav.tiltakspenger.saksbehandling.barnetillegg.BarnetilleggV2.MAKS_ANTALL_BARN]. */
+    SOKNAD_FOR_MANGE_BARN,
+
     SAKSOPPLYSNING_FANT_IKKE_TILTAK,
     SAKSOPPLYSNING_TILTAK_MANGLER_PERIODE,
     SAKSOPPLYSNING_TILTAK_MANGLER_DELTAKELSESMENGDE,

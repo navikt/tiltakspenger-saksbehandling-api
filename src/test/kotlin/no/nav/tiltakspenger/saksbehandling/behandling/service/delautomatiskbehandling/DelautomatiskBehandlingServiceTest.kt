@@ -110,6 +110,20 @@ class DelautomatiskBehandlingServiceTest {
     }
 
     @Test
+    fun `behandleAutomatisk - søknad med flere enn 20 barn - manuell behandling`() {
+        withTestApplicationContext { tac ->
+            val barn = (1..21).map { ObjectMother.barnetilleggMedIdent(fornavn = "Barn$it", fødselsdato = 1.januar(2015)) }
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(tac, barnetillegg = barn)
+
+            tac.behandlingContext.delautomatiskBehandlingService.behandleAutomatisk(behandling, CorrelationId.generate())
+
+            val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandling.id) as Søknadsbehandling
+            oppdatertBehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BEHANDLING
+            oppdatertBehandling.manueltBehandlesGrunner shouldBe listOf(ManueltBehandlesGrunn.SOKNAD_FOR_MANGE_BARN)
+        }
+    }
+
+    @Test
     fun `behandleAutomatisk - barn som blir født og barn som fyller 16 i perioden - får barnetillegg dagene de har rett`() {
         withTestApplicationContext { tac ->
             val født = ObjectMother.barnetilleggMedIdent(fornavn = "Født", fødselsdato = 1.februar(2023))

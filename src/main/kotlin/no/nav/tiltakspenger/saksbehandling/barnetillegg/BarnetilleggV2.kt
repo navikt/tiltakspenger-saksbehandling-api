@@ -26,6 +26,7 @@ import java.time.LocalDate
  * Slik avkortes barnetillegget automatisk for barn som blir født eller fyller 16 år i innvilgelsesperioden.
  *
  * Valideringen ligger i [create], og ikke i init, siden barnetillegget skal kunne leses fra databasen selv om et barn da ikke lenger har rett i perioden.
+ * Unntaket er [MAKS_ANTALL_BARN], som sjekkes i init, siden ingen lagrede barnetillegg har flere barn.
  *
  * @param barn Tom liste betyr at det ikke er gitt barnetillegg.
  */
@@ -33,6 +34,12 @@ data class BarnetilleggV2(
     val barn: List<BarnMedBarnetillegg>,
     override val begrunnelse: Begrunnelse?,
 ) : Barnetillegg {
+
+    init {
+        require(barn.size <= MAKS_ANTALL_BARN) {
+            "Kan ikke gi barnetillegg for flere enn $MAKS_ANTALL_BARN barn, men fikk ${barn.size}"
+        }
+    }
 
     /** Dager mellom [innvilgelsesperioder] er ikke innvilget, og har ikke barnetillegg. */
     override fun periodisering(innvilgelsesperioder: NonEmptyList<Periode>): IkkeTomPeriodisering<AntallBarn> {
@@ -77,6 +84,12 @@ data class BarnetilleggV2(
     }
 
     companion object {
+        /**
+         * Høyeste antall barn det kan gis barnetillegg for i én behandling.
+         * Søknader med flere barn behandles manuelt, og frontend hindrer at flere barn lagres.
+         */
+        const val MAKS_ANTALL_BARN = 20
+
         fun utenBarnetillegg(): BarnetilleggV2 = BarnetilleggV2(barn = emptyList(), begrunnelse = null)
 
         /**

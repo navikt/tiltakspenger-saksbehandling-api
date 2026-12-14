@@ -280,6 +280,9 @@ class DelautomatiskBehandlingService(
         if (behandling.søknad.harBarnUtenforEOS()) {
             manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SOKNAD_BARN_UTENFOR_EOS)
         }
+        if (behandling.søknad.barnetillegg.size > BarnetilleggV2.MAKS_ANTALL_BARN) {
+            manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SOKNAD_FOR_MANGE_BARN)
+        }
         if (behandling.søknad.harKvp()) {
             manueltBehandlesGrunner.add(ManueltBehandlesGrunn.SOKNAD_HAR_KVP)
         }

@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.barnetillegg
 
 import arrow.core.nonEmptyListOf
 import arrow.core.toNonEmptyListOrNull
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -290,5 +291,15 @@ class BarnetilleggV2Test {
 
         feil.melding shouldContain "14. februar 2016"
         UgyldigBarnetilleggException(feil).message shouldBe "Ugyldig barnetillegg: ManglerNavn"
+    }
+
+    @Test
+    fun `kan ikke ha flere enn 20 barn`() {
+        val tjueBarn = (1..20).map { barn(fornavn = "Barn$it") }
+
+        BarnetilleggV2(barn = tjueBarn, begrunnelse = null).barn.size shouldBe 20
+        shouldThrow<IllegalArgumentException> {
+            BarnetilleggV2(barn = tjueBarn + barn(fornavn = "Barn21"), begrunnelse = null)
+        }.message shouldBe "Kan ikke gi barnetillegg for flere enn 20 barn, men fikk 21"
     }
 }
