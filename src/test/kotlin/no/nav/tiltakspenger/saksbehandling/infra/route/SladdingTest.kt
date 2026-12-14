@@ -61,7 +61,7 @@ class SladdingTest {
     fun `teksten i attesteringen sladdes, også når den mangler`() {
         val hendelse = AttesteringDTO(
             id = "att_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-            type = AttesteringstypeDTO.SENDT_TIL_BESLUTNING,
+            status = AttesteringsstatusDTO.SENDT_TIL_BESLUTNING,
             utførtAv = "Z12345",
             tidspunkt = 1.januarDateTime(2025),
             tekst = "Barnet er registrert på en annen adresse".ikkeSladdet(),

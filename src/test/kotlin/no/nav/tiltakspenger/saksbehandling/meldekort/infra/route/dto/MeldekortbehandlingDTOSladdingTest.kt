@@ -7,7 +7,7 @@ import no.nav.tiltakspenger.saksbehandling.common.januarDateTime
 import no.nav.tiltakspenger.saksbehandling.felles.Begrunnelse
 import no.nav.tiltakspenger.saksbehandling.felles.createOrThrow
 import no.nav.tiltakspenger.saksbehandling.infra.route.AttesteringDTO
-import no.nav.tiltakspenger.saksbehandling.infra.route.AttesteringstypeDTO
+import no.nav.tiltakspenger.saksbehandling.infra.route.AttesteringsstatusDTO
 import no.nav.tiltakspenger.saksbehandling.infra.route.SladdetVerdi
 import no.nav.tiltakspenger.saksbehandling.infra.route.VentestatusHendelseDTO
 import no.nav.tiltakspenger.saksbehandling.infra.route.ikkeSladdet
@@ -81,7 +81,7 @@ class MeldekortbehandlingDTOSladdingTest {
         attesteringer = listOf(
             AttesteringDTO(
                 id = "att_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-                type = AttesteringstypeDTO.SENDT_TIL_BESLUTNING,
+                status = AttesteringsstatusDTO.SENDT_TIL_BESLUTNING,
                 utførtAv = "Z12345",
                 tidspunkt = 1.januarDateTime(2025),
                 tekst = "Barnet bor delvis hos den andre forelderen".ikkeSladdet(),
