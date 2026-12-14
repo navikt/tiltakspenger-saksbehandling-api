@@ -48,7 +48,7 @@ class SendMeldekortbehandlingTilBeslutningRouteTest {
                 }
                 val behandlingJson = json.getJSONObject("meldekortbehandlinger").getJSONObject(meldekortbehandling.id.toString())
                 behandlingJson.getJSONArray("attesteringer").also { it.length() shouldBe 1 }.getJSONObject(0).let {
-                    it.getString("type") shouldBe "SENDT_TIL_BESLUTNING"
+                    it.getString("status") shouldBe "SENDT_TIL_BESLUTNING"
                     it.getJSONObject("tekst").getString("verdi") shouldBe "Se på dag 3"
                 }
             }

@@ -47,7 +47,7 @@ class SendSøknadsbehandlingTilBeslutningTest {
                     it.meldingTilBeslutter shouldBe "Usikker på barnetillegget".toNonBlankString()
                 }
             json.getJSONArray("attesteringer").also { it.length() shouldBe 1 }.getJSONObject(0).let {
-                it.getString("type") shouldBe "SENDT_TIL_BESLUTNING"
+                it.getString("status") shouldBe "SENDT_TIL_BESLUTNING"
                 it.getString("utførtAv") shouldBe saksbehandler.navIdent
                 it.getJSONObject("tekst").getString("verdi") shouldBe "Usikker på barnetillegget"
             }

@@ -30,13 +30,13 @@ fun String.shouldBeRevurderingDTO(
               "tekst": {"verdi": null, "erSladdet": false},
               "utførtAv": "$saksbehandler",
               "tidspunkt": "2025-01-01T01:03:04.456789",
-              "type": "SENDT_TIL_BESLUTNING"
+              "status": "SENDT_TIL_BESLUTNING"
             }""",
         """{
               "tekst": {"verdi": null, "erSladdet": false},
               "utførtAv": "B12345",
               "tidspunkt": "2025-01-01T01:03:04.456789",
-              "type": "GODKJENT"
+              "status": "GODKJENT"
             }""",
     ),
     utbetalingskontroll: String? = null,
@@ -322,7 +322,7 @@ fun String.shouldBeSøknadsbehandlingDTO(
     val expected = """
         {
           "attesteringer": [
-            ${attesteringer.joinToString(",") { """{"tekst": {"verdi": null, "erSladdet": false}, "utførtAv": "$saksbehandler", "tidspunkt": "2025-01-01T01:03:04.456789", "type": "SENDT_TIL_BESLUTNING"}, {"tekst": {"verdi": null, "erSladdet": false}, "utførtAv": "B12345", "tidspunkt": "2025-01-01T01:03:04.456789", "type": "GODKJENT"}""" }}
+            ${attesteringer.joinToString(",") { """{"tekst": {"verdi": null, "erSladdet": false}, "utførtAv": "$saksbehandler", "tidspunkt": "2025-01-01T01:03:04.456789", "status": "SENDT_TIL_BESLUTNING"}, {"tekst": {"verdi": null, "erSladdet": false}, "utførtAv": "B12345", "tidspunkt": "2025-01-01T01:03:04.456789", "status": "GODKJENT"}""" }}
           ],
           "saksnummer": "$saksnummer",
           "utbetalingskontroll": ${utbetalingskontroll?.let { "\"$it\"" }},
