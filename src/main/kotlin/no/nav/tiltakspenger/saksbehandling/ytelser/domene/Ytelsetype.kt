@@ -1,11 +1,12 @@
 package no.nav.tiltakspenger.saksbehandling.ytelser.domene
 
 /**
- * Ytelsestypene vi henter fra sokos-utbetaldata, bortsett fra [AKTIVITETSPENGER], som hentes fra ung-sak.
+ * Ytelsestypene vi henter fra sokos-utbetaldata og ung-sak.
+ * [AKTIVITETSPENGER] hentes bare fra ung-sak, [UNGDOMSPROGRAMYTELSE] hentes fra både sokos-utbetaldata og ung-sak, og øvrige typer hentes fra sokos-utbetaldata.
  * Det gis ikke tiltakspenger for samme periode som deltakeren har rett til andre ytelser til livsopphold: https://lovdata.no/forskrift/2013-11-04-1286/%C2%A77
  * Rundskrivet til paragrafen regner med ytelser fra både offentlige og private trygde- og pensjonsordninger: https://lovdata.no/nav/rundskriv/r76-13-02
  * Typene vi kjenner, men ikke henter, står i [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.response.utelatteYtelsestyper].
- * Teksten tjenesten sender står i klientlaget, lagringsformatet i repo-laget og visningsteksten i route-laget.
+ * Teksten tjenestene sender står i klientlaget, lagringsformatet i repo-laget og visningsteksten i route-laget.
  */
 enum class Ytelsetype {
     /** Folketrygdloven kapittel 11: https://lovdata.no/lov/1997-02-28-19/kap11, og Navs beskrivelse: https://www.nav.no/aap */

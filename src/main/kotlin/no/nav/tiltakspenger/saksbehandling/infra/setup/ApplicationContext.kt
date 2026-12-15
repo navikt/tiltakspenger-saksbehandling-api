@@ -406,6 +406,8 @@ open class ApplicationContext(
             tiltaksdeltakelseKlient = tiltakContext.tiltaksdeltakelseKlient,
             clock = clock,
             sokosUtbetaldataClient = sokosUtbetaldataClient,
+            ungSakKlient = ungSakKlient,
+            erProd = erProd,
             navkontorService = navkontorService,
             simulerService = utbetalingContext.simulerService,
             økonomisystemÅpningstider = utbetalingContext.økonomisystemÅpningstider,

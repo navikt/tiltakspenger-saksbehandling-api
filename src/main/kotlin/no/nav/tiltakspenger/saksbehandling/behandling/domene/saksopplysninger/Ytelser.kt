@@ -9,7 +9,8 @@ import java.time.LocalDateTime
 sealed interface Ytelser : List<Ytelse> {
     /**
      * Perioden vi har bedt om data for.
-     * Merk at for Utbetaldata kan man ikke spørre om lengre enn dagens dato.
+     * For sokos-utbetaldata kan vi bare spørre til og med dagens dato.
+     * Når ung-sak er påslått kan [oppslagsperiode] gå fram til slutten av saksopplysningsperioden, men delen etter dagens dato dekker bare ytelser fra ung-sak.
      * Kun satt dersom vi har gjort et oppslag.
      */
     val oppslagsperiode: Periode?

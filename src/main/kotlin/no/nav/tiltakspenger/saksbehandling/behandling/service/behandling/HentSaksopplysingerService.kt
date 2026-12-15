@@ -26,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Yt
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.medPaddingForAndreYtelser
 import no.nav.tiltakspenger.saksbehandling.felles.loggFeil
 import no.nav.tiltakspenger.saksbehandling.felles.min
+import no.nav.tiltakspenger.saksbehandling.infra.route.SE_SIKKERLOGG
 import no.nav.tiltakspenger.saksbehandling.person.EnkelPerson
 import no.nav.tiltakspenger.saksbehandling.person.Fødselsnumre
 import no.nav.tiltakspenger.saksbehandling.person.KunneIkkeHenteFødselsnumre
@@ -36,6 +37,8 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.loggFeil
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilTiltaksdeltakelseIntern
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilTiltaksdeltakelseSomFratarRett
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import java.time.Clock
 import java.time.LocalDate
 
@@ -45,6 +48,8 @@ class HentSaksopplysingerService(
     private val tiltaksdeltakelseKlient: TiltaksdeltakelseKlient,
     private val sokosUtbetaldataClient: SokosUtbetaldataClient,
     private val tiltakspengerArenaClient: TiltakspengerArenaClient,
+    private val ungSakKlient: UngSakKlient,
+    private val ungSakErPåslått: Boolean,
     private val clock: Clock,
     private val tiltaksdeltakerRepo: TiltaksdeltakerRepo,
 ) {
@@ -63,7 +68,7 @@ class HentSaksopplysingerService(
      * Husk og sett [inkluderOverlappendeTiltaksdeltakelserDetErSøktOm] til true dersom vi skal hente saksopplysninger for tiltaksdeltakelser som overlapper denne.
      * @param inkluderOverlappendeTiltaksdeltakelserDetErSøktOm Typisk bare brukt ved søknadsbehandling når det er søkt om mer enn 1 tiltaksdeltakelse.
      *
-     * Kaster når tiltakshistorikken, PDL, Utbetaldata eller Arena ikke svarer, slik at automatiske behandlinger prøves på nytt og saksbehandler får en feil i stedet for ufullstendige saksopplysninger.
+     * Kaster når tiltakshistorikken, PDL, Utbetaldata, ung-sak eller Arena ikke svarer, slik at automatiske behandlinger prøves på nytt og saksbehandler får en feil i stedet for ufullstendige saksopplysninger.
      * TODO: Returner Either i stedet for å kaste.
      *  Det krever at typealiasen HentSaksopplysninger og kallerne, både servicene og domenefunksjonene den sendes inn i, får en egen feilvariant med statuskode i rutene.
      */
@@ -223,52 +228,142 @@ class HentSaksopplysingerService(
         saksnummer: Saksnummer? = null,
         behandlingId: RammebehandlingId? = null,
     ): Ytelser {
+        val loggkontekst = lagLoggcontext(
+            correlationId = correlationId,
+            sakId = sakId,
+            saksnummer = saksnummer,
+            behandlingId = behandlingId,
+        )
+
         // Gjør et unntak for sokosperioden, siden måneden ikke nødvendigvis er utbetalt enda, henter vi fra 1. forrige måned.
         // Vi henter likevel aldri kortere tilbake i tid enn paddingen for andre ytelser.
-        // Vi henter også hele inneværende måned (men ikke lenger enn dagens dato, siden det er en begrensing de har).
-        // Klienten fikser det sistnevnte.
-        val utbetaldataFraOgMed = min(
+        // Både sokos-utbetaldata og ung-sak starter fra samme oppslagsperiode for å unngå hull.
+        val sokosOgUngSakOppslagsperiodeFraOgMed = min(
             saksopplysningsperiode.fraOgMed.minusMonths(1).withDayOfMonth(1),
             saksopplysningsperiode.medPaddingForAndreYtelser().fraOgMed,
         )
+
+        val ytelserFraSokosUtbetaldata = hentYtelserFraSokosUtbetaldata(
+            saksopplysningsperiode,
+            fnr,
+            correlationId,
+            loggkontekst,
+            utbetaldataFraOgMed = sokosOgUngSakOppslagsperiodeFraOgMed,
+        )
+
+        // ung-sak er per (14.12.2026) kun tilgjengelig i dev
+        if (ungSakErPåslått) {
+            val ytelserFraUngSak = hentYtelserFraUngSak(
+                saksopplysningsperiode,
+                fnr,
+                correlationId,
+                loggkontekst,
+                ungSakFraOgMed = sokosOgUngSakOppslagsperiodeFraOgMed,
+            )
+
+            return Ytelser.fromList(
+                ytelser = ytelserFraSokosUtbetaldata.ytelser + ytelserFraUngSak.ytelser,
+                oppslagsperiode = ytelserFraUngSak.oppslagsperiode,
+                oppslagstidspunkt = nå(clock),
+            )
+        } else {
+            return when (ytelserFraSokosUtbetaldata) {
+                is YtelserFraKilde.Hentet ->
+                    Ytelser.fromList(
+                        ytelser = ytelserFraSokosUtbetaldata.ytelser,
+                        oppslagsperiode = ytelserFraSokosUtbetaldata.oppslagsperiode,
+                        oppslagstidspunkt = nå(clock),
+                    )
+
+                YtelserFraKilde.IngenOppslagsperiode ->
+                    Ytelser.IkkeBehandlingsgrunnlag
+            }
+        }
+    }
+
+    private suspend fun hentYtelserFraUngSak(
+        saksopplysningsperiode: Periode,
+        fnr: Fnr,
+        correlationId: CorrelationId,
+        loggkontekst: String,
+        ungSakFraOgMed: LocalDate,
+    ): YtelserFraKilde.Hentet {
+        // Perioden bygges fra starten av sokos-utbetaldata til slutten av saksopplysningsperioden for å unngå hull i perioden.
+        val ungSakPeriode = Periode(
+            fraOgMed = ungSakFraOgMed,
+            tilOgMed = saksopplysningsperiode.tilOgMed,
+        )
+
+        val ytelserFraUngSak = ungSakKlient.hentYtelserFraUngSak(
+            fnr = fnr,
+            periode = ungSakPeriode,
+            correlationId = correlationId,
+        ).getOrElse { feil ->
+            // Et tomt svar ville blitt lagret som IngenTreff, og da kunne en automatisk behandling gått videre uten at ytelser var sjekket.
+            feil.loggFeil(logger, "henting av ytelser fra ung-sak", loggkontekst)
+            // TODO osjohansen: Gjør om til left ved neste korsvei
+            throw IllegalStateException("Kunne ikke hente ytelser fra ung-sak. $loggkontekst")
+        }
+
+        val ukjenteYtelserFraUngSak = ytelserFraUngSak.filterIsInstance<Ytelse.Ukjent>()
+
+        if (ukjenteYtelserFraUngSak.isNotEmpty()) {
+            val ukjenteKoderFraUngSak = ukjenteYtelserFraUngSak.mapNotNull { it.kildetekst }.distinct()
+
+            logger.warn {
+                "Mottok ukjent ytelsestype fra ung-sak. $loggkontekst. $SE_SIKKERLOGG"
+            }
+            Sikkerlogg.warn {
+                "Mottok ukjent ytelsestype fra ung-sak: $ukjenteKoderFraUngSak. $loggkontekst"
+            }
+        }
+
+        return YtelserFraKilde.Hentet(
+            ytelser = ytelserFraUngSak,
+            oppslagsperiode = ungSakPeriode,
+        )
+    }
+
+    private suspend fun hentYtelserFraSokosUtbetaldata(
+        saksopplysningsperiode: Periode,
+        fnr: Fnr,
+        correlationId: CorrelationId,
+        loggkontekst: String,
+        utbetaldataFraOgMed: LocalDate,
+    ): YtelserFraKilde {
+        // Vi henter også hele inneværende måned (men ikke lenger enn dagens dato, siden det er en begrensing de har).
+        // Klienten fikser det sistnevnte.
         // Utbetaldata støtter senest dagens dato.
         val utbetaldataTilOgMed = saksopplysningsperiode.tilOgMed.let {
             min(LocalDate.now(clock), it.withDayOfMonth(it.lengthOfMonth()))
         }
         val utbetaldataPeriode =
             if (utbetaldataTilOgMed < utbetaldataFraOgMed) {
-                return Ytelser.IkkeBehandlingsgrunnlag
+                return YtelserFraKilde.IngenOppslagsperiode
             } else {
                 Periode(utbetaldataFraOgMed, utbetaldataTilOgMed)
             }
         val fødselsnumre = hentNåværendeOgHistoriskeFnr(fnr).getOrElse { feil ->
-            val loggkontekst = lagLoggcontext(correlationId = correlationId, sakId = sakId, saksnummer = saksnummer, behandlingId = behandlingId)
             feil.loggFeil(logger, Sikkerlogg, loggkontekst)
             // TODO jah: Gjør om til left ved neste korsvei
             throw IllegalStateException("Kunne ikke hente identer fra PDL. $loggkontekst")
         }
-        val ytelser = sokosUtbetaldataClient.hentYtelserFraUtbetaldata(
+        val ytelserFraSokosUtbetaldata = sokosUtbetaldataClient.hentYtelserFraUtbetaldata(
             fødselsnumre,
             utbetaldataPeriode,
             correlationId,
         ).getOrElse { error ->
             // Et tomt svar ville blitt lagret som IngenTreff, og da kunne en automatisk behandling gått videre uten at ytelser var sjekket.
-            val loggkontekst = lagLoggcontext(
-                correlationId = correlationId,
-                sakId = sakId,
-                saksnummer = saksnummer,
-                behandlingId = behandlingId,
-            )
             error.loggFeil(logger, "henting av ytelser fra Utbetaldata", loggkontekst)
             // TODO jah: Gjør om til left ved neste korsvei
             throw IllegalStateException("Kunne ikke hente ytelser fra Utbetaldata. $loggkontekst")
         }
         // TODO: Metadataene fra sokos-utbetaldata (ytelser.metadata) brukes ikke ennå.
         // Planen er å skrive om litt, slik at behandlingen kan peke på utbetalingsoversikten i stedet for å lagre metadataene selv.
-        return Ytelser.fromList(
-            ytelser = ytelser.ytelser,
+
+        return YtelserFraKilde.Hentet(
+            ytelser = ytelserFraSokosUtbetaldata.ytelser,
             oppslagsperiode = utbetaldataPeriode,
-            oppslagstidspunkt = nå(clock),
         )
     }
 
@@ -302,5 +397,18 @@ class HentSaksopplysingerService(
             oppslagsperiode = arenaPeriode,
             oppslagstidspunkt = nå(clock),
         )
+    }
+
+    private sealed interface YtelserFraKilde {
+        val ytelser: List<Ytelse>
+
+        data class Hentet(
+            override val ytelser: List<Ytelse>,
+            val oppslagsperiode: Periode,
+        ) : YtelserFraKilde
+
+        data object IngenOppslagsperiode : YtelserFraKilde {
+            override val ytelser: List<Ytelse> = emptyList()
+        }
     }
 }

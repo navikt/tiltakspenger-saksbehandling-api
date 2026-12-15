@@ -6,8 +6,12 @@ import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.common.fixedClockAt
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.random
+import no.nav.tiltakspenger.libs.dato.april
 import no.nav.tiltakspenger.libs.dato.juni
 import no.nav.tiltakspenger.libs.dato.mai
+import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.periode.til
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.ManueltBehandlesGrunn
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Oppgavebehov
@@ -30,6 +34,7 @@ import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprett
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UngSakFakeKlient
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -282,6 +287,46 @@ class DelautomatiskSøknadsbehandlingJobbTest {
                     ManueltBehandlesGrunn.SAKSOPPLYSNING_HAR_IKKE_DELTATT_PA_TILTAK,
                     ManueltBehandlesGrunn.SAKSOPPLYSNING_ANDRE_YTELSER,
                 )
+            }
+        }
+    }
+
+    @Test
+    fun `automatiskBehandleSøknadsbehandling - aktivitetspenger fra ung-sak - manuell behandling`() {
+        val klokke = TikkendeKlokke(fixedClockAt(1.mai(2025)))
+        withTestApplicationContextAndPostgres(clock = klokke) { tac ->
+            val fnr = Fnr.random()
+            val tiltaksperiode = 1.april(2025) til 30.april(2025)
+
+            val ungSakYtelse = Ytelse.Kjent(
+                ytelsetype = Ytelsetype.AKTIVITETSPENGER,
+                kildetekst = "AKTIVITETSPENGER",
+                perioder = listOf(
+                    tiltaksperiode,
+                ),
+            )
+
+            tac.leggTilYtelserFraUngSak(fnr, listOf(ungSakYtelse))
+
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(
+                tac = tac,
+                fnr = fnr,
+                tiltaksdeltakelse = tac.tiltaksdeltakelse(periode = tiltaksperiode),
+            )
+
+            tac.søknadContext.delautomatiskSøknadsbehandlingJobb.automatiskBehandleSøknadsbehandling(behandling.id)
+
+            tac.ungSakOppslag shouldBe listOf(
+                UngSakFakeKlient.Oppslag(fnr, periode = 1.mars(2025) til 30.april(2025)),
+            )
+
+            (tac.behandlingContext.rammebehandlingRepo.hent(behandlingId = behandling.id) as Søknadsbehandling).also { rammebehandling ->
+                rammebehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BEHANDLING
+                rammebehandling.manueltBehandlesGrunner shouldBe listOf(
+                    ManueltBehandlesGrunn.SAKSOPPLYSNING_ANDRE_YTELSER,
+                )
+                rammebehandling.saksopplysninger.ytelser.value shouldBe listOf(ungSakYtelse)
+                rammebehandling.saksopplysninger.ytelser.oppslagsperiode shouldBe (1.mars(2025) til 30.april(2025))
             }
         }
     }
