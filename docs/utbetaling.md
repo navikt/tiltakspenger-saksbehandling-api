@@ -38,6 +38,14 @@ Dette garanterer likt meldingsinnhold, ikke at Kafka leverer meldingen bare én 
 Feil ved lagring før sending hindrer Kafka-forsøket.
 Versjon 2 er uendret.
 
+## Maksbeløp per meldeperiode
+
+Rett før sending kontrollerer jobben at ingen meldeperiode i utbetalingen har et høyere totalbeløp enn forventet maksimum.
+Maksimum er full sats pluss barnetillegg for 20 barn for alle 14 dagene, med satsene som gjelder for hver dag.
+En utbetaling over grensen sendes verken på versjon 2 eller 3, og blir liggende usendt med en feillogg ved hver kjøring.
+For versjon 3 fanges den også av alarmen for utbetalinger som ikke har gått ok etter 3 dager.
+For versjon 2 er feilloggen eneste varsel, siden den alarmen bare følger opp utbetalinger som er sendt.
+
 ## Synkron simulering
 
 Sakens lagrede oppdragsversjon avgjør hvilken simuleringsklient som brukes, også før første utbetaling.

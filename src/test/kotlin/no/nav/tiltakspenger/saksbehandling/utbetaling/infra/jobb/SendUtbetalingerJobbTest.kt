@@ -11,7 +11,12 @@ import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.fixedClock
+import no.nav.tiltakspenger.libs.dato.januar
+import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.libs.periodisering.PeriodeMedVerdi
+import no.nav.tiltakspenger.libs.periodisering.SammenhengendePeriodisering
 import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
+import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.beregning.BeregningKilde
 import no.nav.tiltakspenger.saksbehandling.infra.setup.MdcKorrelasjon
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
@@ -108,5 +113,27 @@ class SendUtbetalingerJobbTest {
             verify(exactly = 0) { oppsett.utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
             coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any(), any()) }
         }
+    }
+
+    @Test
+    fun `utbetaling over maksbeløpet for en meldeperiode sendes ikke`() = runTest {
+        val utbetaling = ObjectMother.utbetaling(
+            beregning = ObjectMother.lagBeregning(
+                startDato = 5.januar(2026),
+                barnetilleggsPerioder = SammenhengendePeriodisering(
+                    PeriodeMedVerdi(AntallBarn(99), Periode(5.januar(2026), 18.januar(2026))),
+                ),
+            ),
+        )
+        val oppsett = Oppsett()
+        every { oppsett.utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
+
+        oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+
+        verify(exactly = 0) { oppsett.utbetalingRepo.hentOppdragsversjon(any()) }
+        verify(exactly = 0) { oppsett.utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
+        coVerify(exactly = 0) { oppsett.statistikkService.generer(*anyVararg<Statistikkhendelse>()) }
+        coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any(), any()) }
+        verify(exactly = 0) { oppsett.utbetalingProducer.produser(any(), any()) }
     }
 }

@@ -25,6 +25,8 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingProducer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.maksbeløp
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.meldeperioderOverMaksbeløp
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.tilHelvedUtbetalingJson
 import java.time.Clock
 
@@ -35,6 +37,8 @@ import java.time.Clock
  * Feiler kallet, rulles transaksjonen tilbake, og et vellykket kall som ikke ble registrert i databasen prøves igjen med Hel Veds deduplisering.
  * For V3 lagres request-strengen først i en egen fullført transaksjon, før statistikk, sendt-markering og Kafka-produksjon skjer i en ny transaksjon.
  * Hvis Kafka bekrefter meldingen, men sendetransaksjonen feiler, bruker neste forsøk samme lagrede JSON byte for byte og samme utbetalingId som Kafka-nøkkel.
+ * En utbetaling der en meldeperiode er over [maksbeløp] sendes aldri, verken for V2 eller V3.
+ * Den blir liggende usendt og logges som feil ved hver kjøring til den er rettet manuelt.
  */
 class SendUtbetalingerJobb(
     private val utbetalingRepo: UtbetalingRepo,
@@ -71,6 +75,13 @@ class SendUtbetalingerJobb(
         correlationId: CorrelationId,
         kontekst: String,
     ) {
+        val overMaksbeløp = utbetaling.meldeperioderOverMaksbeløp()
+        if (overMaksbeløp.isNotEmpty()) {
+            val perioder = overMaksbeløp.joinToString { "${it.kjedeId}: ${it.totalBeløp} > ${it.maksbeløp()}" }
+            logger.error { "Utbetalingen sendes ikke fordi beløpet for en eller flere meldeperioder er over maksbeløpet. $kontekst. Meldeperioder: $perioder" }
+            return
+        }
+
         val forrigeUtbetalingJson = utbetaling.forrigeUtbetalingId?.let { utbetalingRepo.hentUtbetalingJson(it) }
         val statistikk = statistikkService.generer(utbetaling.tilStatistikk(hentRammevedtakIder(utbetaling), clock))
 
