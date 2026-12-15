@@ -103,7 +103,8 @@ class SendUtbetalingerJobbVersjon3Test {
     fun `eksisterende snapshot brukes uten å kjøre mapperen på nytt`() = runTest {
         with(Oppsett()) {
             val utbetalingSomIkkeKanMappes = utbetaling.copy(satstype = Satstype.MÅNEDLIG)
-            val lagretRequest = """{ "body": "lagret uendret" }"""
+            // Mapperen feiler for månedlig satstype, så requesten må komme fra den lagrede strengen.
+            val lagretRequest = utbetaling.tilHelvedUtbetalingJson(null)
             every { utbetalingRepo.hentForUtsjekk() } returns listOf(utbetalingSomIkkeKanMappes)
             every { utbetalingRepo.hentOppdragsversjon(utbetalingSomIkkeKanMappes.sakId) } returns Oppdragsversjon.V3
             every { utbetalingRepo.låsOppdragstilstand(utbetalingSomIkkeKanMappes.sakId, any()) } returns Oppdragstilstand(Oppdragsversjon.V3, null)
@@ -146,6 +147,20 @@ class SendUtbetalingerJobbVersjon3Test {
 
             verify(exactly = 0) { utbetalingProducer.produser(any(), any()) }
             verify(exactly = 0) { statistikkService.lagre(statistikk, tx) }
+        }
+    }
+
+    @Test
+    fun `lagret request over maksbeløpet produseres ikke`() = runTest {
+        with(Oppsett()) {
+            val lagretRequest = utbetaling.tilHelvedUtbetalingJson(null)
+                .replaceFirst(Regex(""""beløp":\d+"""), """"beløp":99999""")
+            every { utbetalingRepo.hentUtbetalingJson(utbetaling.id) } returns lagretRequest
+
+            sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+
+            verify(exactly = 0) { utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
+            verify(exactly = 0) { utbetalingProducer.produser(any(), any()) }
         }
     }
 }

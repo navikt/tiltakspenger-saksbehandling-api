@@ -1,6 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.jobb
 
 import arrow.core.Either
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -9,6 +10,7 @@ import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
+import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.periode.Periode
@@ -30,10 +32,12 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsmigrering
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragstilstand
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.SendtUtbetaling
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingId
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingProducer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
+import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.toUtbetalingRequestDTO
 import org.junit.jupiter.api.Test
 
 class SendUtbetalingerJobbTest {
@@ -132,24 +136,41 @@ class SendUtbetalingerJobbTest {
     }
 
     @Test
-    fun `utbetaling over maksbeløpet for en meldeperiode sendes ikke`() = runTest {
-        val utbetaling = ObjectMother.utbetaling(
+    fun `utbetaling sendes ikke når en meldeperiode kopiert fra forrige utbetaling er over maksbeløpet`() = runTest {
+        val oppsett = Oppsett()
+        val forrigeUtbetalingId = UtbetalingId.random()
+        val utbetaling = oppsett.utbetaling.copy(forrigeUtbetalingId = forrigeUtbetalingId)
+        val endretForrigeJson = ObjectMother.utbetaling(
             beregning = ObjectMother.lagBeregning(
                 startDato = 5.januar(2026),
                 barnetilleggsPerioder = SammenhengendePeriodisering(
                     PeriodeMedVerdi(AntallBarn(99), Periode(5.januar(2026), 18.januar(2026))),
                 ),
             ),
-        )
+        ).toUtbetalingRequestDTO(null)
+        every { oppsett.utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
+        every { oppsett.utbetalingRepo.hentUtbetalingJson(forrigeUtbetalingId) } returns endretForrigeJson
+
+        oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+
+        verify(exactly = 0) { oppsett.statistikkService.lagre(oppsett.statistikk, oppsett.tx) }
+        verify(exactly = 0) { oppsett.utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
+        coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any(), any()) }
+    }
+
+    @Test
+    fun `utbetaling sendes ikke når beregningen avviker fra kontrollberegningen selv om totalbeløpet er likt`() = runTest {
         val oppsett = Oppsett()
+        val beregning = oppsett.utbetaling.beregning
+        val utbetaling = oppsett.utbetaling.copy(
+            beregning = beregning.copy(beregninger = beregning.beregninger.map { it.copy(meldekortId = MeldekortId.random()) }),
+        )
+        utbetaling.totalBeløp shouldBe oppsett.utbetaling.totalBeløp
         every { oppsett.utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
 
         oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 
-        verify(exactly = 0) { oppsett.utbetalingRepo.hentOppdragsversjon(any()) }
-        verify(exactly = 0) { oppsett.utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
         coVerify(exactly = 0) { oppsett.statistikkService.generer(*anyVararg<Statistikkhendelse>()) }
         coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any(), any()) }
-        verify(exactly = 0) { oppsett.utbetalingProducer.produser(any(), any()) }
     }
 }

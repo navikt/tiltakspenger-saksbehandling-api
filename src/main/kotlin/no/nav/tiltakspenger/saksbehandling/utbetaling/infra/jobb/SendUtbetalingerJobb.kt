@@ -28,7 +28,9 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.kontrollberegn
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.maksbeløp
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.meldeperioderOverMaksbeløp
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.stemmerMed
+import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.meldeperioderOverMaksbeløp
+import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.toUtbetalingRequestDTO
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.tilHelvedUtbetalingJson
 import java.time.Clock
 
@@ -39,11 +41,11 @@ import java.time.Clock
  * Feiler kallet, rulles transaksjonen tilbake, og et vellykket kall som ikke ble registrert i databasen prøves igjen med Hel Veds deduplisering.
  * For V3 lagres request-strengen først i en egen fullført transaksjon, før statistikk, sendt-markering og Kafka-produksjon skjer i en ny transaksjon.
  * Hvis Kafka bekrefter meldingen, men sendetransaksjonen feiler, bruker neste forsøk samme lagrede JSON byte for byte og samme utbetalingId som Kafka-nøkkel.
- * En utbetaling der en meldeperiode er over [maksbeløp] sendes aldri, verken for V2 eller V3.
- * Den blir liggende usendt og logges som feil ved hver kjøring til den er rettet manuelt.
- * Før sending beregnes utbetalingen også på nytt fra behandlingen, med [kontrollberegn].
- * Er totalbeløpet i kontrollberegningen ulikt totalbeløpet på utbetalingen, sendes den ikke, og avviket logges som feil ved hver kjøring.
+ * Før sending beregnes utbetalingen på nytt fra behandlingen, med [kontrollberegn].
+ * Avviker beregningen på utbetalingen fra kontrollberegningen i en meldeperiode, en dag eller et beløp, sendes den ikke.
  * Formålet er å fange utilsiktede eller ondsinnede endringer av beregningen i databasen.
+ * Deretter kontrolleres hele requesten til Hel Ved mot [maksbeløp] per meldeperiode, også meldeperiodene som er kopiert fra forrige utbetaling.
+ * Feiler en av kontrollene, sendes ikke utbetalingen, og feilen logges ved hver kjøring til den er rettet manuelt.
  */
 class SendUtbetalingerJobb(
     private val utbetalingRepo: UtbetalingRepo,
@@ -81,17 +83,10 @@ class SendUtbetalingerJobb(
         correlationId: CorrelationId,
         kontekst: String,
     ) {
-        val overMaksbeløp = utbetaling.meldeperioderOverMaksbeløp()
-        if (overMaksbeløp.isNotEmpty()) {
-            val perioder = overMaksbeløp.joinToString { "${it.kjedeId}: ${it.totalBeløp} > ${it.maksbeløp()}" }
-            logger.error { "Utbetalingen sendes ikke fordi beløpet for en eller flere meldeperioder er over maksbeløpet. $kontekst. Meldeperioder: $perioder" }
-            return
-        }
-
         val sak = checkNotNull(sakRepo.hentForSakId(utbetaling.sakId)) { "Fant ikke saken til utbetalingen. $kontekst" }
-        val kontrollbeløp = sak.kontrollberegn(utbetaling)?.totalBeløp
-        if (kontrollbeløp != utbetaling.totalBeløp) {
-            logger.error { "Utbetalingen sendes ikke fordi totalbeløpet avviker fra kontrollberegningen av behandlingen. $kontekst, beregningKilde: ${utbetaling.beregningKilde.id}, totalbeløp: ${utbetaling.totalBeløp}, kontrollberegnet totalbeløp: $kontrollbeløp" }
+        val kontrollberegning = sak.kontrollberegn(utbetaling)
+        if (!utbetaling.beregning.stemmerMed(kontrollberegning)) {
+            logger.error { "Utbetalingen sendes ikke fordi beregningen avviker fra kontrollberegningen av behandlingen. $kontekst, beregningKilde: ${utbetaling.beregningKilde.id}, totalbeløp: ${utbetaling.totalBeløp}, kontrollberegnet totalbeløp: ${kontrollberegning?.totalBeløp}" }
             return
         }
 
@@ -102,6 +97,8 @@ class SendUtbetalingerJobb(
             produserUtbetaling(utbetaling, forrigeUtbetalingJson, statistikk, kontekst)
             return
         }
+
+        if (erOverMaksbeløp(utbetaling.toUtbetalingRequestDTO(forrigeUtbetalingJson), kontekst)) return
 
         val sendtUtbetaling = try {
             sessionFactory.withTransactionContext { tx ->
@@ -153,6 +150,7 @@ class SendUtbetalingerJobb(
                     utbetalingRepo.lagreUtbetalingJsonHvisMangler(utbetaling.id, kandidat, tx)
                 } ?: error("Fant ikke utbetaling ${utbetaling.id} da V3-requesten skulle lagres")
             }
+        if (erOverMaksbeløp(helvedUtbetalingJson, kontekst)) return
 
         val sperret = sessionFactory.withTransactionContext { tx ->
             if (!utbetalingRepo.låsOppdragstilstand(utbetaling.sakId, tx).kanSende(Oppdragsversjon.V3)) return@withTransactionContext true
@@ -168,6 +166,23 @@ class SendUtbetalingerJobb(
         }
         logger.info { "Produserte utbetaling til Hel Ved på Kafka, markert som sendt til utbetaling. $kontekst. Se sikkerlogg for detaljer." }
         Sikkerlogg.info { "Produserte utbetaling til Hel Ved på Kafka. $kontekst. Request: $helvedUtbetalingJson" }
+    }
+
+    /**
+     * Kontrollerer hele requesten til Hel Ved, også meldeperiodene som er kopiert fra forrige utbetaling.
+     * For V3 er det den lagrede requesten som kontrolleres, siden det er den som sendes.
+     */
+    private fun erOverMaksbeløp(
+        requestJson: String,
+        kontekst: String,
+    ): Boolean {
+        val overMaksbeløp = meldeperioderOverMaksbeløp(requestJson)
+        if (overMaksbeløp.isEmpty()) return false
+        val perioder = overMaksbeløp.joinToString {
+            "${it.kjedeId}: ${it.beløp} (maks ${it.maksbeløp}${if (it.utenforMeldeperioden) ", har utbetalingsperioder utenfor meldeperioden" else ""})"
+        }
+        logger.error { "Utbetalingen sendes ikke fordi en eller flere meldeperioder i requesten til Hel Ved er over maksbeløpet. $kontekst. Meldeperioder: $perioder" }
+        return true
     }
 
     // Foreign key-en utbetaling_meldekortvedtak_id_fkey garanterer at meldekortvedtaket finnes.

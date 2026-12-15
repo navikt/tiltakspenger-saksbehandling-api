@@ -43,3 +43,12 @@ fun Sak.kontrollberegn(utbetaling: VedtattUtbetaling): Beregning? {
         }
     }
 }
+
+/**
+ * Om [kontrollberegning] har de samme meldeperiodene, dagene og beløpene som beregningen.
+ * Id-en til en meldeperiodeberegning lages på nytt ved hver beregning, og beregningstidspunktet kan avvike, så de sammenlignes ikke.
+ */
+fun Beregning.stemmerMed(kontrollberegning: Beregning?): Boolean =
+    kontrollberegning != null &&
+        beregninger.size == kontrollberegning.beregninger.size &&
+        beregninger.zip(kontrollberegning.beregninger).all { (lagret, kontroll) -> lagret.copy(id = kontroll.id) == kontroll }

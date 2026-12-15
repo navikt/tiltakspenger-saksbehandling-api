@@ -18,7 +18,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
 import org.junit.jupiter.api.Test
 
 /**
- * Verifiserer at en beregning som er endret i databasen etter vedtaket stopper utbetalingen, og at den sendes når beregningen er rettet.
+ * Verifiserer at en beregning som er endret i databasen etter vedtaket stopper utbetalingen, også når totalbeløpet er uendret, og at den sendes når beregningen er rettet.
  */
 class SendUtbetalingerJobbKontrollberegningTest {
 
@@ -71,7 +71,7 @@ class SendUtbetalingerJobbKontrollberegningTest {
     }
 
     /**
-     * Øker beløpet for første dag i den lagrede beregningen med én krone og kjører jobben.
+     * Flytter én krone mellom to dager i den lagrede beregningen, slik at totalbeløpet er uendret, og kjører jobben.
      * Deretter settes den opprinnelige beregningen tilbake, og jobben kjøres på nytt.
      */
     private suspend fun TestApplicationContextMedPostgres.verifiserStoppetVedEndretBeregning(
@@ -81,11 +81,12 @@ class SendUtbetalingerJobbKontrollberegningTest {
         behandlingId: String,
     ) {
         val opprinnelig = hentBeregningJson(tabell, kolonne, behandlingId)
-        val treff = Regex(""""beløp":\s*(\d+)""").find(opprinnelig)!!
-        val endret = opprinnelig.replaceRange(treff.range, """"beløp": ${treff.groupValues[1].toInt() + 1}""")
-        (endret != opprinnelig) shouldBe true
+        val (første, andre) = Regex(""""beløp":\s*([1-9]\d*)""").findAll(opprinnelig).take(2).toList()
+        val endret = opprinnelig
+            .replaceRange(andre.range, """"beløp": ${andre.groupValues[1].toInt() - 1}""")
+            .replaceRange(første.range, """"beløp": ${første.groupValues[1].toInt() + 1}""")
         lagreBeregningJson(tabell, kolonne, behandlingId, endret)
-        hentUtbetaling(utbetaling.id).totalBeløp shouldBe utbetaling.totalBeløp + 1
+        hentUtbetaling(utbetaling.id).totalBeløp shouldBe utbetaling.totalBeløp
 
         utbetalingContext.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 

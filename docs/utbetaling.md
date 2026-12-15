@@ -38,24 +38,31 @@ Dette garanterer likt meldingsinnhold, ikke at Kafka leverer meldingen bare én 
 Feil ved lagring før sending hindrer Kafka-forsøket.
 Versjon 2 er uendret.
 
-## Maksbeløp per meldeperiode
-
-Rett før sending kontrollerer jobben at ingen meldeperiode i utbetalingen har et høyere totalbeløp enn forventet maksimum.
-Maksimum er full sats pluss barnetillegg for 20 barn for alle 14 dagene, med satsene som gjelder for hver dag.
-En utbetaling over grensen sendes verken på versjon 2 eller 3, og blir liggende usendt med en feillogg ved hver kjøring.
-For versjon 3 fanges den også av alarmen for utbetalinger som ikke har gått ok etter 3 dager.
-For versjon 2 er feilloggen eneste varsel, siden den alarmen bare følger opp utbetalinger som er sendt.
-
 ## Kontrollberegning før sending
 
-Etter maksbeløpskontrollen beregner jobben utbetalingen på nytt fra behandlingen som er beregningskilden.
+Før sending beregner jobben utbetalingen på nytt fra behandlingen som er beregningskilden.
 Formålet er å fange opp utilsiktede eller ondsinnede endringer av den lagrede beregningen i databasen.
 Kontrollberegningen bruker sakens vedtak slik de var før vedtaket for utbetalingen ble opprettet.
 For meldekort beregnes dagene i meldekortbehandlingen, og for rammebehandlinger beregnes resultatet av behandlingen.
-Gir kontrollberegningen et annet totalbeløp enn utbetalingen, logges en feil, og utbetalingen sendes ikke.
-Utbetalingen blir liggende usendt med samme varsling som ved for høyt maksbeløp.
+Hver meldeperiode, dag og beløp sammenlignes, ikke bare totalbeløpet, så også endringer som går i null fanges.
+Id-en til meldeperiodeberegningene og beregningstidspunktet sammenlignes ikke.
+En beregningsdag med negativt beløp eller barnetillegg kan heller ikke leses fra databasen.
 Endres satsene eller beregningsreglene mens en utbetaling venter på sending, kan kontrollen slå ut uten at noe er galt.
-Kontrollen dekker ikke endringer i grunnlaget for beregningen, som meldekortdagene eller innvilgelsesperiodene, eller i en allerede lagret V3-forespørsel.
+Kontrollen dekker ikke endringer i grunnlaget for beregningen, som meldekortdagene eller innvilgelsesperiodene.
+
+## Maksbeløp per meldeperiode
+
+Etter kontrollberegningen kontrollerer jobben hele requesten til Hel Ved, også meldeperiodene som er kopiert fra forrige utbetaling.
+For versjon 3 er det den lagrede requesten som kontrolleres, siden det er den som sendes.
+Ingen meldeperiode kan ha et høyere totalbeløp enn full sats pluss barnetillegg for 20 barn for alle 14 dagene, med satsene som gjelder for hver dag.
+En utbetalingsperiode som ligger utenfor meldeperioden sin, gir også treff.
+
+## Når en kontroll slår ut
+
+Slår en av kontrollene ut, sendes ikke utbetalingen, og det logges en feil ved hver kjøring til årsaken er undersøkt og rettet manuelt.
+Utbetalingen blir liggende først i køen og kan dermed forsinke andre utbetalinger, men vi forventer at kontrollene svært sjelden eller aldri slår ut.
+For versjon 3 fanges den også av alarmen for utbetalinger som ikke har gått ok etter 3 dager.
+For versjon 2 er feilloggen eneste varsel, siden den alarmen bare følger opp utbetalinger som er sendt.
 
 ## Synkron simulering
 
