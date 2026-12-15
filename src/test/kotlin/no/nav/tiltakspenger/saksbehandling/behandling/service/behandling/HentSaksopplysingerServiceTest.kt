@@ -34,11 +34,17 @@ import no.nav.tiltakspenger.saksbehandling.arenavedtak.domene.ArenaStatistikkFor
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.domene.ArenaTPVedtak
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.domene.ArenaUtbetalingerForMåned
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.infra.TiltakspengerArenaClient
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengeperioder
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengesøknader
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelseDetErSøktTiltakspengerFor
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Tiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelserDetErSøktTiltakspengerFor
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltakspengevedtakFraArena
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Ytelser
+import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerFakeKlient
+import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerKlient
 import no.nav.tiltakspenger.saksbehandling.felles.lukketEllerÅpenPeriode
 import no.nav.tiltakspenger.saksbehandling.felles.uventetStatus
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
@@ -67,12 +73,9 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.UUID
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse as LibsTiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelser as LibsTiltaksdeltakelser
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengeperioder
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerFakeKlient
-import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerKlient
 
 class HentSaksopplysingerServiceTest {
 
@@ -232,6 +235,13 @@ class HentSaksopplysingerServiceTest {
                 oppslagsperiode = 2.desember(2022) til 30.januar(2023),
                 oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
             )
+            result.dagpenger shouldBeEqual Dagpengeperioder.IngenTreff(
+                oppslagsperiode = 2.desember(2022) til 30.januar(2023),
+                oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
+            )
+            result.dagpengesøknader shouldBeEqual Dagpengesøknader.IngenTreff(
+                oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
+            )
         }
     }
 
@@ -385,6 +395,8 @@ class HentSaksopplysingerServiceTest {
             result.periode.shouldBeNull()
             result.ytelser shouldBeEqual Ytelser.IkkeBehandlingsgrunnlag
             result.tiltakspengevedtakFraArena shouldBeEqual TiltakspengevedtakFraArena.IkkeBehandlingsgrunnlag
+            result.dagpenger shouldBeEqual Dagpengeperioder.IkkeBehandlingsgrunnlag
+            result.dagpengesøknader shouldBeEqual Dagpengesøknader.IkkeBehandlingsgrunnlag
         }
     }
 
@@ -1304,6 +1316,11 @@ class HentSaksopplysingerServiceTest {
                     forespurtePerioder.add(periode)
                     return listOf(dagpengeperiode).right()
                 }
+
+                override suspend fun hentDagpengesøknader(
+                    fnr: Fnr,
+                    correlationId: CorrelationId,
+                ): Either<HttpKlientError, List<Dagpengesøknad>> = emptyList<Dagpengesøknad>().right()
             }
             val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
 
@@ -1336,6 +1353,11 @@ class HentSaksopplysingerServiceTest {
                     periode: Periode,
                     correlationId: CorrelationId,
                 ): Either<HttpKlientError, List<Dagpengeperiode>> = uventetStatus().left()
+
+                override suspend fun hentDagpengesøknader(
+                    fnr: Fnr,
+                    correlationId: CorrelationId,
+                ): Either<HttpKlientError, List<Dagpengesøknad>> = emptyList<Dagpengesøknad>().right()
             }
             val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
 
@@ -1349,6 +1371,75 @@ class HentSaksopplysingerServiceTest {
                     inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
                 )
             }.message shouldStartWith "Kunne ikke hente dagpenger fra dp-datadeling."
+        }
+    }
+
+    @Test
+    fun `dagpengesøknader hentes og sorteres med nyeste først`() {
+        runBlocking {
+            val fnr = Fnr.random()
+            val periode: Periode = 2.januar(2023) til 30.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
+            val eldre = Dagpengesøknad(
+                søknadId = UUID.randomUUID(),
+                innsendt = LocalDateTime.of(2022, 6, 1, 9, 0),
+                tilstand = Dagpengesøknad.Tilstand.FERDIG,
+                utfall = "Innvilgelse",
+            )
+            val nyere = Dagpengesøknad(
+                søknadId = UUID.randomUUID(),
+                innsendt = LocalDateTime.of(2023, 1, 10, 9, 0),
+                tilstand = Dagpengesøknad.Tilstand.UNDER_BEHANDLING,
+                utfall = null,
+            )
+            val dagpengerKlient = DagpengerFakeKlient().apply { leggTilDagpengesøknader(fnr, listOf(eldre, nyere)) }
+            val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
+
+            val result = service.hentSaksopplysningerFraRegistre(
+                fnr = fnr,
+                correlationId = CorrelationId.generate(),
+                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
+                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                sakId = SakId.random(),
+                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            )
+
+            result.dagpengesøknader shouldBeEqual Dagpengesøknader.Treff(
+                value = nonEmptyListOf(nyere, eldre),
+                oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
+            )
+        }
+    }
+
+    @Test
+    fun `kaster når dagpengesøknader ikke kan hentes`() {
+        runBlocking {
+            val periode: Periode = 2.januar(2023) til 30.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
+            val dagpengerKlient = object : DagpengerKlient {
+                override suspend fun hentDagpengeperioder(
+                    fnr: Fnr,
+                    periode: Periode,
+                    correlationId: CorrelationId,
+                ): Either<HttpKlientError, List<Dagpengeperiode>> = emptyList<Dagpengeperiode>().right()
+
+                override suspend fun hentDagpengesøknader(
+                    fnr: Fnr,
+                    correlationId: CorrelationId,
+                ): Either<HttpKlientError, List<Dagpengesøknad>> = uventetStatus().left()
+            }
+            val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
+
+            shouldThrow<IllegalStateException> {
+                service.hentSaksopplysningerFraRegistre(
+                    fnr = Fnr.random(),
+                    correlationId = CorrelationId.generate(),
+                    tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
+                    aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                    sakId = SakId.random(),
+                    inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+                )
+            }.message shouldStartWith "Kunne ikke hente dagpengesøknader fra dp-datadeling."
         }
     }
 

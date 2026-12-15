@@ -4,13 +4,14 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengeperioder
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengesøknader
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import org.junit.jupiter.api.Test
 
 /**
  * Ren mapping testes uten database.
  * Saksopplysninger lagret før tiltaksdeltakelser som ikke gir rett ble tatt med, mangler feltet, og kan ikke produseres av noen prodsti i dag.
- * Det samme gjelder saksopplysninger lagret før dagpenger ble tatt med.
+ * Det samme gjelder saksopplysninger lagret før dagpenger og dagpengesøknader ble tatt med.
  */
 class SaksopplysningerDbJsonTest {
 
@@ -42,5 +43,14 @@ class SaksopplysningerDbJsonTest {
 
         lagretFørFeltetFantes.contains("dagpenger") shouldBe false
         lagretFørFeltetFantes.toSaksopplysninger().dagpenger shouldBe Dagpengeperioder.BehandletFørFeature
+    }
+
+    @Test
+    fun `saksopplysninger lagret uten dagpengesøknader leses som behandlet før featuren`() {
+        val lagret = ObjectMother.saksopplysninger(dagpengesøknader = Dagpengesøknader.IkkeBehandlingsgrunnlag).toDbJson()
+        val lagretFørFeltetFantes = lagret.replace(Regex(""""dagpengesøknader":\{[^{}]*\},"""), "")
+
+        lagretFørFeltetFantes.contains("dagpengesøknader") shouldBe false
+        lagretFørFeltetFantes.toSaksopplysninger().dagpengesøknader shouldBe Dagpengesøknader.BehandletFørFeature
     }
 }

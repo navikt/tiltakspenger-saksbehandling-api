@@ -25,6 +25,8 @@ import java.time.LocalDateTime
  * @param tiltaksdeltakelserSomFratarRett tiltaksdeltakelser som fratar rett til tiltakspenger, og som vises til saksbehandler (i første omgang lønnstilskudd).
  * Inneholder de som overlapper med [periode], inkludert tvilstilfellene der manglende datoer gjør at vi ikke kan si sikkert.
  * Brukes aldri som grunnlag for beregning, men sender behandlingen til manuell behandling i den del-automatiske behandlingen.
+ * @param dagpengesøknader brukers søknader om dagpenger i ny dagpengeløsning.
+ * Vises kun til saksbehandler, og påvirker ikke den del-automatiske behandlingen.
  */
 data class Saksopplysninger(
     val fødselsdato: LocalDate,
@@ -33,6 +35,7 @@ data class Saksopplysninger(
     val ytelser: Ytelser,
     val tiltakspengevedtakFraArena: TiltakspengevedtakFraArena,
     val dagpenger: Dagpengeperioder,
+    val dagpengesøknader: Dagpengesøknader,
     val oppslagstidspunkt: LocalDateTime,
 ) {
     val periode: Periode? = tiltaksdeltakelser.totalPeriode

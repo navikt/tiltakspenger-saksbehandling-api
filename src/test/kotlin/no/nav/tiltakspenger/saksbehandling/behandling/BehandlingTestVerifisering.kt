@@ -222,6 +222,7 @@ fun String.shouldBeRevurderingDTO(
             "ytelser": [],
             "tiltakspengevedtakFraArena": [],
             "dagpenger": [],
+            "dagpengesøknader": [],
             "periode": {
               "fraOgMed": "$periodeFraOgMed",
               "tilOgMed": "$periodeTilOgMed"
@@ -357,6 +358,7 @@ fun String.shouldBeSøknadsbehandlingDTO(
             "ytelser": [],
             "tiltakspengevedtakFraArena": [],
             "dagpenger": [],
+            "dagpengesøknader": [],
             "periode": {
                 "fraOgMed": "$periodeFraOgMed",
                 "tilOgMed": "$periodeTilOgMed"

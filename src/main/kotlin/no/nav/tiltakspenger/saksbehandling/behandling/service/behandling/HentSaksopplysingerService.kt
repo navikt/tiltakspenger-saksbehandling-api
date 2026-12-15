@@ -20,6 +20,7 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.overlapper
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.infra.TiltakspengerArenaClient
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengeperioder
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengesøknader
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Saksopplysninger
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Tiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelserDetErSøktTiltakspengerFor
@@ -156,6 +157,17 @@ class HentSaksopplysingerService(
                     )
                 }
                 ?: Dagpengeperioder.IkkeBehandlingsgrunnlag,
+            dagpengesøknader = saksopplysningsperiode
+                ?.let {
+                    hentDagpengesøknader(
+                        fnr = fnr,
+                        correlationId = correlationId,
+                        sakId = sakId,
+                        saksnummer = saksnummer,
+                        behandlingId = behandlingId,
+                    )
+                }
+                ?: Dagpengesøknader.IkkeBehandlingsgrunnlag,
             oppslagstidspunkt = oppslagstidspunkt,
         )
     }
@@ -451,6 +463,36 @@ class HentSaksopplysingerService(
         return Dagpengeperioder.fromList(
             dagpengeperioder = dagpengeperioder,
             oppslagsperiode = oppslagsperiode,
+            oppslagstidspunkt = nå(clock),
+        )
+    }
+
+    /**
+     * Søknadene vises kun til saksbehandler, men vi feiler likevel heller enn å lagre et tomt svar som IngenTreff.
+     * Ellers ville saksbehandler fått inntrykk av at bruker ikke har søkt dagpenger.
+     */
+    private suspend fun hentDagpengesøknader(
+        fnr: Fnr,
+        correlationId: CorrelationId,
+        sakId: SakId? = null,
+        saksnummer: Saksnummer? = null,
+        behandlingId: RammebehandlingId? = null,
+    ): Dagpengesøknader {
+        val dagpengesøknader = dagpengerKlient.hentDagpengesøknader(
+            fnr,
+            correlationId,
+        ).getOrElse { error ->
+            val loggkontekst = lagLoggcontext(
+                correlationId = correlationId,
+                sakId = sakId,
+                saksnummer = saksnummer,
+                behandlingId = behandlingId,
+            )
+            error.loggFeil(logger, "henting av dagpengesøknader fra dp-datadeling", loggkontekst)
+            throw IllegalStateException("Kunne ikke hente dagpengesøknader fra dp-datadeling. $loggkontekst")
+        }
+        return Dagpengesøknader.fromList(
+            dagpengesøknader = dagpengesøknader,
             oppslagstidspunkt = nå(clock),
         )
     }

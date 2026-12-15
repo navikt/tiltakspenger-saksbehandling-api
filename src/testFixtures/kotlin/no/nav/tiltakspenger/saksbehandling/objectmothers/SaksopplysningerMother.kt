@@ -5,6 +5,7 @@ import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.mars
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengeperioder
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengesøknader
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Saksopplysninger
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Tiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltakspengevedtakFraArena
@@ -36,6 +37,10 @@ interface SaksopplysningerMother {
             oppslagsperiode,
             oppslagstidspunkt,
         ),
+        dagpengesøknader: Dagpengesøknader = Dagpengesøknader.fromList(
+            emptyList(),
+            oppslagstidspunkt,
+        ),
     ): Saksopplysninger {
         return Saksopplysninger(
             fødselsdato = fødselsdato,
@@ -44,6 +49,7 @@ interface SaksopplysningerMother {
             ytelser = ytelser,
             tiltakspengevedtakFraArena = tiltakspengevedtakFraArena,
             dagpenger = dagpenger,
+            dagpengesøknader = dagpengesøknader,
             oppslagstidspunkt = oppslagstidspunkt,
         )
     }

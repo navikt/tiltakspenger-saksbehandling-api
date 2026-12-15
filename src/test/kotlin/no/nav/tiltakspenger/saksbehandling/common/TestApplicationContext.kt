@@ -32,6 +32,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.infra.setup.BehandlingOgVe
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkRepo
 import no.nav.tiltakspenger.saksbehandling.benk.infra.setup.BenkContext
 import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
 import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerFakeKlient
 import no.nav.tiltakspenger.saksbehandling.datadeling.DatadelingClient
 import no.nav.tiltakspenger.saksbehandling.datadeling.infra.client.DatadelingFakeKlient
@@ -707,6 +708,11 @@ sealed class TestApplicationContext(
     /** Registrerer dagpengeperiodene [DagpengerFakeKlient] skal svare med for [fnr]. */
     fun leggTilDagpengeperioder(fnr: Fnr, perioder: List<Dagpengeperiode>) {
         dagpengerFakeKlient.leggTilDagpengeperioder(fnr = fnr, perioder = perioder)
+    }
+
+    /** Registrerer dagpengesøknadene [DagpengerFakeKlient] skal svare med for [fnr]. */
+    fun leggTilDagpengesøknader(fnr: Fnr, søknader: List<Dagpengesøknad>) {
+        dagpengerFakeKlient.leggTilDagpengesøknader(fnr = fnr, søknader = søknader)
     }
 
     /** Registrerer ytelsene [SokosUtbetaldataFakeClient] skal svare med for [fnr]. */
