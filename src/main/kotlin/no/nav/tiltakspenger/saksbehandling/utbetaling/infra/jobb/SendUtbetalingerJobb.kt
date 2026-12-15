@@ -69,7 +69,9 @@ class SendUtbetalingerJobb(
 
     suspend fun sendUtbetalingerTilHelved() {
         Either.catch {
-            utbetalingRepo.hentForUtsjekk().forEach { utbetaling ->
+            val utbetalinger = utbetalingRepo.hentForUtsjekk()
+            logger.debug { "Hentet ${utbetalinger.size} utbetalinger for utsjekk" }
+            utbetalinger.forEach { utbetaling ->
                 korrelasjon.medNyCorrelationId { correlationId ->
                     // correlationId sendes som Nav-Call-Id til helved, så den kan brukes til å korrelere med loggene deres.
                     val kontekst = "${utbetaling.enkelLoggKontekst}, correlationId: ${correlationId.value}"
