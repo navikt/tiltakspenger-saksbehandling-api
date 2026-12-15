@@ -235,6 +235,7 @@ class SendUtbetalingerJobb(
     /**
      * Kontrollerer hele requesten til Hel Ved, også meldeperiodene som er kopiert fra forrige utbetaling.
      * For V3 er det den lagrede requesten som kontrolleres, siden det er den som sendes.
+     * Formålet med denne sjekken er å fange opp eventuelle feil i beregningene våre som fører til "umulig" høye beløp
      */
     private fun erOverMaksbeløp(
         requestJson: String,
