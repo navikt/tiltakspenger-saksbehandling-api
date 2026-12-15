@@ -3,12 +3,14 @@ package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.jobb
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.ktor.server.testing.ApplicationTestBuilder
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.persistering.infra.sqlQuery
 import no.nav.tiltakspenger.saksbehandling.common.IsolatedDatabaseTest
 import no.nav.tiltakspenger.saksbehandling.common.TestApplicationContextMedPostgres
 import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndPostgres
+import no.nav.tiltakspenger.saksbehandling.infra.metrikker.Utbetalingsmålinger
 import no.nav.tiltakspenger.saksbehandling.infra.setup.MdcKorrelasjon
 import no.nav.tiltakspenger.saksbehandling.routes.JobberEtterIverksettelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
@@ -231,6 +233,7 @@ class SendUtbetalingerJobbVersjon3RetryTest {
         producer: UtbetalingProducer,
     ) = SendUtbetalingerJobb(
         utbetalingRepo = tac.utbetalingContext.utbetalingRepo,
+        sakRepo = tac.sakContext.sakRepo,
         meldekortvedtakRepo = tac.utbetalingContext.meldekortvedtakRepo,
         utbetalingsklient = tac.utbetalingContext.utbetalingsklient,
         utbetalingProducer = producer,
@@ -238,6 +241,7 @@ class SendUtbetalingerJobbVersjon3RetryTest {
         sessionFactory = tac.sessionFactory,
         clock = tac.clock,
         korrelasjon = MdcKorrelasjon(),
+        målinger = Utbetalingsmålinger(SimpleMeterRegistry()),
     )
 
     private fun TestApplicationContextMedPostgres.opprettSnapshotCommitfeil() {

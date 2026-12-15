@@ -12,9 +12,11 @@ import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.InnvilgelsesperiodeVerdi
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Innvilgelsesperioder
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Revurdering
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Omgjøringsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Søknadsbehandlingsresultat
 import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregningDag.Deltatt.DeltattMedLønnITiltaket
 import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregningDag.Deltatt.DeltattUtenLønnITiltaket
 import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregningDag.Fravær.Syk.SykBruker
@@ -43,6 +45,7 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortDagStatus.I
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.UtfyltMeldeperiode
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.Meldeperiodebehandling
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
+import no.nav.tiltakspenger.saksbehandling.vedtak.Vedtaksliste
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -318,7 +321,7 @@ fun Sak.beregnRevurderingStans(
         "Behandlingen ${behandling?.id} må være en revurdering til stans"
     }
 
-    return beregnRammebehandling(
+    return vedtaksliste.beregnRammebehandling(
         behandlingId = behandlingId,
         vedtaksperiode = stansperiode,
         innvilgelsesperioder = null,
@@ -337,7 +340,7 @@ fun Sak.beregnOpphør(
         "Behandlingen ${behandling?.id} må være en omgjøring"
     }
 
-    return beregnRammebehandling(
+    return vedtaksliste.beregnRammebehandling(
         behandlingId = behandlingId,
         vedtaksperiode = opphørsperiode,
         innvilgelsesperioder = null,
@@ -360,7 +363,7 @@ fun Sak.beregnInnvilgelse(
     barnetilleggsperioder: Periodisering<AntallBarn>,
     beregningstidspunkt: LocalDateTime,
 ): Beregning? {
-    return beregnRammebehandling(
+    return vedtaksliste.beregnRammebehandling(
         behandlingId = behandlingId,
         vedtaksperiode = vedtaksperiode,
         innvilgelsesperioder = innvilgelsesperioder,
@@ -370,12 +373,59 @@ fun Sak.beregnInnvilgelse(
 }
 
 /**
+ * Beregner rammebehandlingen ut fra resultatet og periodene som er lagret på den.
+ * Gir `null` når resultatet ikke gir en beregning, eller når ingen meldeperioder er berørt.
+ * Brukes direkte på en [Vedtaksliste] når beregningen skal gjøres mot vedtakene slik de var på et tidligere tidspunkt.
+ */
+fun Vedtaksliste.beregnRammebehandling(
+    behandling: Rammebehandling,
+    beregningstidspunkt: LocalDateTime,
+): Beregning? {
+    val behandlingId = behandling.id
+
+    fun feilmelding(felt: String): String =
+        "$felt kan ikke være null ved beregning." +
+            " sakId: ${behandling.sakId}, saksnummer: ${behandling.saksnummer}, behandlingId: $behandlingId," +
+            " status: ${behandling.status}, type: ${behandling.behandlingstype}," +
+            " resultat: ${behandling.resultat::class.simpleName}"
+
+    return when (behandling.resultat) {
+        is Omgjøringsresultat.OmgjøringInnvilgelse,
+        is Revurderingsresultat.Innvilgelse,
+        is Revurderingsresultat.Forlengelse,
+        is Søknadsbehandlingsresultat.Innvilgelse,
+        -> this.beregnRammebehandling(
+            behandlingId = behandlingId,
+            vedtaksperiode = behandling.vedtaksperiode ?: error(feilmelding("vedtaksperiode")),
+            innvilgelsesperioder = behandling.innvilgelsesperioder ?: error(feilmelding("innvilgelsesperioder")),
+            nyeBarnetilleggsperioder = behandling.barnetilleggsperioder ?: error(feilmelding("barnetillegg")),
+            beregningstidspunkt = beregningstidspunkt,
+        )
+
+        is Omgjøringsresultat.OmgjøringOpphør,
+        is Revurderingsresultat.Stans,
+        -> this.beregnRammebehandling(
+            behandlingId = behandlingId,
+            vedtaksperiode = behandling.vedtaksperiode ?: error(feilmelding("vedtaksperiode")),
+            innvilgelsesperioder = null,
+            beregningstidspunkt = beregningstidspunkt,
+        )
+
+        is Søknadsbehandlingsresultat.Avslag,
+        is Omgjøringsresultat.OmgjøringIkkeValgt,
+        is Søknadsbehandlingsresultat.IkkeValgt,
+        is Revurderingsresultat.Ubestemt,
+        -> null
+    }
+}
+
+/**
  *  Beregner perioden for en rammebehandling på nytt
  *
  *  @param vedtaksperiode Hele perioden som omfattes av behandlingen (inkluderer innvilgelses og avslags/opphørs-periode).
  *  @param innvilgelsesperioder Perioder med rett til tiltakspenger innenfor [vedtaksperiode]
  * */
-private fun Sak.beregnRammebehandling(
+private fun Vedtaksliste.beregnRammebehandling(
     behandlingId: RammebehandlingId,
     vedtaksperiode: Periode,
     innvilgelsesperioder: Innvilgelsesperioder?,
@@ -400,7 +450,7 @@ private fun Sak.beregnRammebehandling(
         meldeperioderSomBeregnes = meldeperioderSomBeregnesPåNytt,
         hentAntallBarn = {
             nyeBarnetilleggsperioder?.hentVerdiForDag(it)
-                ?: this.barnetilleggsperioder.hentVerdiForDag(it)
+                ?: this.rammevedtaksliste.barnetilleggsperioder.hentVerdiForDag(it)
         },
         hentInnvilgelse = {
             if (vedtaksperiode.inneholder(it)) {
@@ -419,10 +469,26 @@ fun Sak.beregnMeldekort(
     meldeperioderSomBeregnes: NonEmptyList<UtfyltMeldeperiode>,
     beregningstidspunkt: LocalDateTime,
 ): Beregning {
+    return vedtaksliste.beregnMeldekort(
+        meldekortIdSomBeregnes = meldekortIdSomBeregnes,
+        meldeperioderSomBeregnes = meldeperioderSomBeregnes,
+        beregningstidspunkt = beregningstidspunkt,
+    )
+}
+
+/**
+ * Beregner meldekortet ut fra vedtakene i lista.
+ * Brukes direkte når beregningen skal gjøres mot vedtakene slik de var på et tidligere tidspunkt.
+ */
+fun Vedtaksliste.beregnMeldekort(
+    meldekortIdSomBeregnes: MeldekortId,
+    meldeperioderSomBeregnes: NonEmptyList<UtfyltMeldeperiode>,
+    beregningstidspunkt: LocalDateTime,
+): Beregning {
     return beregnMeldekort(
         meldekortIdSomBeregnes = meldekortIdSomBeregnes,
         meldeperioderSomBeregnes = meldeperioderSomBeregnes,
-        barnetilleggsPerioder = this.barnetilleggsperioder,
+        barnetilleggsPerioder = this.rammevedtaksliste.barnetilleggsperioder,
         hentInnvilgelse = this.rammevedtaksliste.innvilgelsesperioder::hentVerdiForDag,
         gjeldendeBeregninger = this.meldeperiodeBeregninger,
         meldeperiodebehandlingerTidslinje = this.meldekortvedtaksliste.meldeperiodebehandlingTidslinje,

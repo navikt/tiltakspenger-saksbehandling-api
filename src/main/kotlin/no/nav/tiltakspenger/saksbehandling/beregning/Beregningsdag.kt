@@ -18,6 +18,8 @@ data class Beregningsdag(
 ) {
     init {
         require(dato == satsdag.dato)
+        require(beløp >= 0) { "Beløpet kan ikke være negativt - dato: $dato" }
+        require(beløpBarnetillegg >= 0) { "Barnetillegget kan ikke være negativt - dato: $dato" }
         if (beløpBarnetillegg > 0) {
             require(antallBarn.value > 0) {
                 "Antall barn må være større enn 0 for å få barnetillegg"

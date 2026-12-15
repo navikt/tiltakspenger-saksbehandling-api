@@ -140,6 +140,7 @@ open class UtbetalingContext(
     val sendUtbetalingerJobb: SendUtbetalingerJobb by lazy {
         SendUtbetalingerJobb(
             utbetalingRepo = utbetalingRepo,
+            sakRepo = sakRepo,
             meldekortvedtakRepo = meldekortvedtakRepo,
             utbetalingsklient = utbetalingsklient,
             utbetalingProducer = utbetalingProducer,
@@ -147,6 +148,7 @@ open class UtbetalingContext(
             sessionFactory = sessionFactory,
             clock = clock,
             korrelasjon = MdcKorrelasjon(),
+            målinger = utbetalingsmålinger,
         )
     }
     val migrerTilOppdragsversjon3Service by lazy {

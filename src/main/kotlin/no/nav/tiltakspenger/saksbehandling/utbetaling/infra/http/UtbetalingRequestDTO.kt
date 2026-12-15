@@ -60,12 +60,7 @@ fun Beregning.tilUtbetalingerDTO(
     brukersNavkontor: Navkontor,
     forrigeUtbetalingJson: String?,
 ): List<UtbetalingV2Dto> {
-    val meldeperioderTilOppdrag = this.beregninger.map { MeldeperiodeTilOppdrag(it) }
-
-    val utbetalingerStønad = meldeperioderTilOppdrag.toUtbetalingDto(brukersNavkontor, barnetillegg = false)
-    val utbetalingerBarnetillegg = meldeperioderTilOppdrag.toUtbetalingDto(brukersNavkontor, barnetillegg = true)
-
-    val nyeOgOppdaterteUtbetalinger = utbetalingerStønad.plus(utbetalingerBarnetillegg)
+    val nyeOgOppdaterteUtbetalinger = beregninger.tilUtbetalingslinjer(brukersNavkontor)
 
     val tidligereUtbetalinger = forrigeUtbetalingJson
         ?.let { lesUtbetalingerFraRequest(it) }
@@ -75,6 +70,16 @@ fun Beregning.tilUtbetalingerDTO(
 
     utbetalinger.valider()
     return utbetalinger
+}
+
+/**
+ * Utbetalingslinjene for meldeperiodene, først ordinære linjer og så barnetillegg.
+ * Linjer som kopieres fra en tidligere utbetaling, er ikke med.
+ */
+fun List<MeldeperiodeBeregning>.tilUtbetalingslinjer(brukersNavkontor: Navkontor): List<UtbetalingV2Dto> {
+    val meldeperioderTilOppdrag = this.map { MeldeperiodeTilOppdrag(it) }
+    return meldeperioderTilOppdrag.toUtbetalingDto(brukersNavkontor, barnetillegg = false) +
+        meldeperioderTilOppdrag.toUtbetalingDto(brukersNavkontor, barnetillegg = true)
 }
 
 private fun List<MeldeperiodeTilOppdrag>.toUtbetalingDto(

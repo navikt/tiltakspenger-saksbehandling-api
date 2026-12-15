@@ -35,7 +35,6 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingDetSkalHe
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingId
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsstatus
-import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utsjekk.kontrakter.iverksett.IverksettStatus
 import java.net.URI
 import java.time.Clock
@@ -82,14 +81,12 @@ class UtbetalingHttpKlient(
     private val migrerUri = URI.create("$baseUrl/api/iverksetting/v2/migrate")
 
     override suspend fun iverksett(
-        utbetaling: VedtattUtbetaling,
-        forrigeUtbetalingJson: String?,
+        requestJson: String,
         correlationId: CorrelationId,
     ): Either<KunneIkkeUtbetale, SendtUtbetaling> {
-        val jsonPayload = utbetaling.toUtbetalingRequestDTO(forrigeUtbetalingJson)
         return iverksettKlient.postJsonUtenSvar(
             uri = iverksettUri,
-            body = SerialisertJson(jsonPayload),
+            body = SerialisertJson(requestJson),
             // Dette er kun for vår del, open telemetry vil kunne være et alternativ.
             // Slack tråd: https://nav-it.slack.com/archives/C06SJTR2X3L/p1724072054018589
             headere = listOf(NavHeadere.navCallId(correlationId.value)),
@@ -97,7 +94,7 @@ class UtbetalingHttpKlient(
         ).fold(
             ifRight = { response ->
                 SendtUtbetaling(
-                    request = jsonPayload,
+                    request = requestJson,
                     response = response.rawResponseString,
                     responseStatus = response.statusCode,
                     alleredeMottattTidligere = false,
@@ -109,14 +106,14 @@ class UtbetalingHttpKlient(
                     // TODO post-mvp jah: På sikt er dette en litt skjør sjekk som kan føre til at vi må endre denne sjekken dersom helved forandrer meldingen.
                     // Vi har bestilt et ønske fra helved om at vi får en json-respons med en kontraktsfestet kode, evt. at de garanterer at 409 kun brukes til dedupformål.
                     feil is HttpKlientError.UventetStatus && feil.harStatus(409) && feil.body.contains("Iverksettingen er allerede mottatt") -> SendtUtbetaling(
-                        request = jsonPayload,
+                        request = requestJson,
                         response = feil.body,
                         responseStatus = feil.statusCode,
                         alleredeMottattTidligere = true,
                     ).right()
 
                     // Alt annet (inkl. 409 uten dedup-meldingen, der vi ikke tør anta at utbetalingen er mottatt): feilen videre urørt.
-                    else -> KunneIkkeUtbetale(request = jsonPayload, feil = feil).left()
+                    else -> KunneIkkeUtbetale(request = requestJson, feil = feil).left()
                 }
             },
         )

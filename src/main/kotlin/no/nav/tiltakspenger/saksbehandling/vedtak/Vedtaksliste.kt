@@ -82,6 +82,17 @@ data class Vedtaksliste(
         return copy(rammevedtaksliste = rammevedtaksliste.leggTil(rammevedtak))
     }
 
+    /**
+     * Vedtakslista slik den så ut rett før [tidspunkt], uten vedtak opprettet på eller etter tidspunktet.
+     */
+    fun opprettetFør(tidspunkt: LocalDateTime): Vedtaksliste {
+        return Vedtaksliste(
+            rammevedtaksliste = rammevedtaksliste.opprettetFør(tidspunkt),
+            meldekortvedtaksliste = Meldekortvedtaksliste(meldekortvedtaksliste.filter { it.opprettet.isBefore(tidspunkt) }),
+            klagevedtaksliste = Klagevedtaksliste(klagevedtaksliste.filter { it.opprettet.isBefore(tidspunkt) }),
+        )
+    }
+
     fun leggTilMeldekortvedtak(meldekortvedtak: Meldekortvedtak): Vedtaksliste {
         return copy(meldekortvedtaksliste = meldekortvedtaksliste.leggTil(meldekortvedtak))
     }

@@ -28,6 +28,19 @@ spec:
             namespace: tpts
             severity: critical
             send_resolved: "false"
+        - alert: Kontrollberegning av utbetaling har feilet!
+          # Telleren opprettes sammen med utbetalingsjobbene, og kan få sin første økning før første scrape.
+          # Leddet med unless fanger derfor tidsserier som er nye i vinduet, mens increase fanger senere økninger.
+          # Kontrollene stopper ikke utbetalingen, så hver utbetaling med avvik telles bare én gang og alarmen går over når vinduet er utløpt.
+          expr: sum(increase(tpts_saksbehandlingapi_utbetaling_kontrollberegning_feilet_count_total{namespace="tpts", app="tiltakspenger-saksbehandling-api"}[10m])) > 0 or sum(tpts_saksbehandlingapi_utbetaling_kontrollberegning_feilet_count_total{namespace="tpts", app="tiltakspenger-saksbehandling-api"} unless tpts_saksbehandlingapi_utbetaling_kontrollberegning_feilet_count_total{namespace="tpts", app="tiltakspenger-saksbehandling-api"} offset 10m) > 0
+          annotations:
+            consequence: "Den lagrede beregningen eller requesten til Hel Ved avviker fra kontrollberegningen, eller kontrollberegningen feilet. Utbetalingen er sendt til Hel Ved likevel."
+            action: "Finn utbetalingen i feilloggen og undersøk avviket. Se «Kontrollberegning før sending» og «Kontroll av alle utbetalingslinjene» i docs/utbetaling.md."
+            dashboard_url: 'https://grafana.nav.cloud.nais.io/a/grafana-lokiexplore-app/explore/service_name/tiltakspenger-saksbehandling-api/logs?from=now-3h&to=now&var-filters=service_name%7C%3D%7Ctiltakspenger-saksbehandling-api&var-filters=service_namespace%7C%3D%7Ctpts&var-filters=k8s_cluster_name%7C%3D%7C{{k8s_cluster_name}}&var-levels=detected_level%7C%3D%7Cerror'
+          labels:
+            namespace: tpts
+            severity: critical
+            send_resolved: "false"
         - alert: Ukjent avvisningskode fra Tilgangsmaskinen
           # max_over_time, ikke increase: tidsserien opprettes først når koden dukker opp, og increase overser det første hoppet.
           # Telleren nullstilles ved deploy, så alarmen står til koden er lagt til og appen er rullet ut på nytt.
