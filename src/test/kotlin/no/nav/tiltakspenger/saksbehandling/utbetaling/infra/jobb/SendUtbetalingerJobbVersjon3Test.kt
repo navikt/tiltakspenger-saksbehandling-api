@@ -8,12 +8,12 @@ import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import no.nav.tiltakspenger.libs.common.RammebehandlingId
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
-import no.nav.tiltakspenger.saksbehandling.beregning.BeregningKilde
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.infra.setup.MdcKorrelasjon
-import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
+import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.Meldekortvedtak
+import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.statistikk.StatistikkService
 import no.nav.tiltakspenger.saksbehandling.statistikk.Statistikkhendelse
 import no.nav.tiltakspenger.saksbehandling.statistikk.saksstatistikk.StatistikkDTO
@@ -24,6 +24,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.ProdusertUtbetaling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingProducer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utsjekk.kontrakter.felles.Satstype
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.tilHelvedUtbetalingJson
 import org.junit.jupiter.api.Test
@@ -36,12 +37,24 @@ class SendUtbetalingerJobbVersjon3Test {
         val utbetalingProducer = mockk<UtbetalingProducer>()
         val statistikkService = mockk<StatistikkService>()
         val statistikk = mockk<StatistikkDTO>()
-        val utbetaling = ObjectMother.utbetaling(
-            beregningKilde = BeregningKilde.BeregningKildeRammebehandling(RammebehandlingId.random()),
-        )
+        val sakRepo = mockk<SakRepo>()
+        val meldekortvedtakRepo = mockk<MeldekortvedtakRepo>()
+        val sak: Sak
+        val meldekortvedtak: Meldekortvedtak
+        val utbetaling: VedtattUtbetaling
+
+        init {
+            sakMedMeldekortutbetaling().also { (sak, meldekortvedtak) ->
+                this.sak = sak
+                this.meldekortvedtak = meldekortvedtak
+                this.utbetaling = meldekortvedtak.utbetaling
+            }
+        }
+
         val sendUtbetalingerJobb = SendUtbetalingerJobb(
             utbetalingRepo = utbetalingRepo,
-            meldekortvedtakRepo = mockk<MeldekortvedtakRepo>(),
+            sakRepo = sakRepo,
+            meldekortvedtakRepo = meldekortvedtakRepo,
             utbetalingsklient = utbetalingsklient,
             utbetalingProducer = utbetalingProducer,
             statistikkService = statistikkService,
@@ -51,6 +64,8 @@ class SendUtbetalingerJobbVersjon3Test {
         )
 
         init {
+            every { sakRepo.hentForSakId(sak.id) } returns sak
+            every { meldekortvedtakRepo.hentForVedtakId(meldekortvedtak.id) } returns meldekortvedtak
             every { utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
             every { utbetalingRepo.hentOppdragsversjon(utbetaling.sakId) } returns Oppdragsversjon.V3
             every { utbetalingRepo.låsOppdragstilstand(utbetaling.sakId, any()) } returns Oppdragstilstand(Oppdragsversjon.V3, null)
@@ -87,10 +102,7 @@ class SendUtbetalingerJobbVersjon3Test {
     @Test
     fun `eksisterende snapshot brukes uten å kjøre mapperen på nytt`() = runTest {
         with(Oppsett()) {
-            val utbetalingSomIkkeKanMappes = ObjectMother.utbetaling(
-                beregningKilde = BeregningKilde.BeregningKildeRammebehandling(RammebehandlingId.random()),
-                satstype = Satstype.MÅNEDLIG,
-            )
+            val utbetalingSomIkkeKanMappes = utbetaling.copy(satstype = Satstype.MÅNEDLIG)
             val lagretRequest = """{ "body": "lagret uendret" }"""
             every { utbetalingRepo.hentForUtsjekk() } returns listOf(utbetalingSomIkkeKanMappes)
             every { utbetalingRepo.hentOppdragsversjon(utbetalingSomIkkeKanMappes.sakId) } returns Oppdragsversjon.V3

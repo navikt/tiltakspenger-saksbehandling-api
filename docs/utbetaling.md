@@ -46,6 +46,17 @@ En utbetaling over grensen sendes verken på versjon 2 eller 3, og blir liggende
 For versjon 3 fanges den også av alarmen for utbetalinger som ikke har gått ok etter 3 dager.
 For versjon 2 er feilloggen eneste varsel, siden den alarmen bare følger opp utbetalinger som er sendt.
 
+## Kontrollberegning før sending
+
+Etter maksbeløpskontrollen beregner jobben utbetalingen på nytt fra behandlingen som er beregningskilden.
+Formålet er å fange opp utilsiktede eller ondsinnede endringer av den lagrede beregningen i databasen.
+Kontrollberegningen bruker sakens vedtak slik de var før vedtaket for utbetalingen ble opprettet.
+For meldekort beregnes dagene i meldekortbehandlingen, og for rammebehandlinger beregnes resultatet av behandlingen.
+Gir kontrollberegningen et annet totalbeløp enn utbetalingen, logges en feil, og utbetalingen sendes ikke.
+Utbetalingen blir liggende usendt med samme varsling som ved for høyt maksbeløp.
+Endres satsene eller beregningsreglene mens en utbetaling venter på sending, kan kontrollen slå ut uten at noe er galt.
+Kontrollen dekker ikke endringer i grunnlaget for beregningen, som meldekortdagene eller innvilgelsesperiodene, eller i en allerede lagret V3-forespørsel.
+
 ## Synkron simulering
 
 Sakens lagrede oppdragsversjon avgjør hvilken simuleringsklient som brukes, også før første utbetaling.

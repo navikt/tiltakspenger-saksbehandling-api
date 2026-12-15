@@ -247,6 +247,7 @@ interface IverksettRevurderingBuilder {
         )!!.gjeldendeTotalPeriode!!,
         fritekstTilVedtaksbrev: String? = "brevtekst revurdering",
         begrunnelseVilkårsvurdering: String? = "begrunnelse revurdering",
+        jobber: JobberEtterIverksettelse = JobberEtterIverksettelse(),
     ): Triple<Sak, Rammevedtak, RammebehandlingDTOJson> {
         val (sak, revurdering, _) = startRevurderingOmgjøring(
             tac = tac,
@@ -280,6 +281,7 @@ interface IverksettRevurderingBuilder {
             sakId = sak.id,
             behandlingId = revurdering.id,
             beslutter = beslutter,
+            jobber = jobber,
         )!!
 
         return Triple(

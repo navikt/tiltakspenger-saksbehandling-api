@@ -140,6 +140,7 @@ open class UtbetalingContext(
     val sendUtbetalingerJobb: SendUtbetalingerJobb by lazy {
         SendUtbetalingerJobb(
             utbetalingRepo = utbetalingRepo,
+            sakRepo = sakRepo,
             meldekortvedtakRepo = meldekortvedtakRepo,
             utbetalingsklient = utbetalingsklient,
             utbetalingProducer = utbetalingProducer,

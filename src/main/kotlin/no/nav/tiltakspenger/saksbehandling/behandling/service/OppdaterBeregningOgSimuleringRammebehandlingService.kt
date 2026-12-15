@@ -12,21 +12,15 @@ import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.BehandlingUtbetaling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.Rammebehandling
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.RammebehandlingRepo
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Omgjøringsresultat
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
-import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Søknadsbehandlingsresultat
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
 import no.nav.tiltakspenger.saksbehandling.beregning.Utbetalingskontroll
-import no.nav.tiltakspenger.saksbehandling.beregning.beregnInnvilgelse
-import no.nav.tiltakspenger.saksbehandling.beregning.beregnOpphør
-import no.nav.tiltakspenger.saksbehandling.beregning.beregnRevurderingStans
+import no.nav.tiltakspenger.saksbehandling.beregning.beregnRammebehandling
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.KunneIkkeSimulere
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.SimuleringMedMetadata
 import no.nav.tiltakspenger.saksbehandling.utbetaling.service.SimulerService
 import java.time.Clock
-import java.time.LocalDateTime
 
 class OppdaterBeregningOgSimuleringRammebehandlingService(
     val sakService: SakService,
@@ -128,7 +122,7 @@ class OppdaterBeregningOgSimuleringRammebehandlingService(
             throw IllegalStateException("Rammebehandling må være under behandling eller beslutning for at simulering skal kunne oppdateres")
         }
 
-        val beregning = this.beregn(behandling, nå) ?: return null.right()
+        val beregning = this.vedtaksliste.beregnRammebehandling(behandling, nå) ?: return null.right()
 
         val simulering: SimuleringMedMetadata =
             beregning.let { beregning ->
@@ -146,50 +140,5 @@ class OppdaterBeregningOgSimuleringRammebehandlingService(
             }
 
         return (beregning to simulering).right()
-    }
-
-    private fun Sak.beregn(
-        behandling: Rammebehandling,
-        beregningstidspunkt: LocalDateTime,
-    ): Beregning? {
-        val behandlingId = behandling.id
-
-        fun feilmelding(felt: String): String =
-            "$felt kan ikke være null ved beregning." +
-                " sakId: ${behandling.sakId}, saksnummer: ${behandling.saksnummer}, behandlingId: $behandlingId," +
-                " status: ${behandling.status}, type: ${behandling.behandlingstype}," +
-                " resultat: ${behandling.resultat::class.simpleName}"
-
-        return when (behandling.resultat) {
-            is Omgjøringsresultat.OmgjøringInnvilgelse,
-            is Revurderingsresultat.Innvilgelse,
-            is Revurderingsresultat.Forlengelse,
-            is Søknadsbehandlingsresultat.Innvilgelse,
-            -> this.beregnInnvilgelse(
-                behandlingId = behandlingId,
-                vedtaksperiode = behandling.vedtaksperiode ?: error(feilmelding("vedtaksperiode")),
-                innvilgelsesperioder = behandling.innvilgelsesperioder ?: error(feilmelding("innvilgelsesperioder")),
-                barnetilleggsperioder = behandling.barnetilleggsperioder ?: error(feilmelding("barnetillegg")),
-                beregningstidspunkt = beregningstidspunkt,
-            )
-
-            is Omgjøringsresultat.OmgjøringOpphør -> this.beregnOpphør(
-                behandlingId = behandlingId,
-                opphørsperiode = behandling.vedtaksperiode ?: error(feilmelding("vedtaksperiode")),
-                beregningstidspunkt = beregningstidspunkt,
-            )
-
-            is Revurderingsresultat.Stans -> this.beregnRevurderingStans(
-                behandlingId = behandlingId,
-                stansperiode = behandling.vedtaksperiode ?: error(feilmelding("vedtaksperiode")),
-                beregningstidspunkt = beregningstidspunkt,
-            )
-
-            is Søknadsbehandlingsresultat.Avslag,
-            is Omgjøringsresultat.OmgjøringIkkeValgt,
-            is Søknadsbehandlingsresultat.IkkeValgt,
-            is Revurderingsresultat.Ubestemt,
-            -> null
-        }
     }
 }

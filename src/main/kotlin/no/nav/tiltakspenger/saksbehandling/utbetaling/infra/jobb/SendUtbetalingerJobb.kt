@@ -12,6 +12,7 @@ import no.nav.tiltakspenger.libs.jobber.TaskResultat
 import no.nav.tiltakspenger.libs.ktor.common.oppstart.Task
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
 import no.nav.tiltakspenger.libs.persistering.domene.SessionFactory
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.beregning.BeregningKilde
 import no.nav.tiltakspenger.saksbehandling.felles.Korrelasjon
 import no.nav.tiltakspenger.saksbehandling.statistikk.StatistikkService
@@ -25,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingProducer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.UtbetalingRepo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
+import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.kontrollberegn
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.maksbeløp
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.meldeperioderOverMaksbeløp
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.tilHelvedUtbetalingJson
@@ -39,9 +41,13 @@ import java.time.Clock
  * Hvis Kafka bekrefter meldingen, men sendetransaksjonen feiler, bruker neste forsøk samme lagrede JSON byte for byte og samme utbetalingId som Kafka-nøkkel.
  * En utbetaling der en meldeperiode er over [maksbeløp] sendes aldri, verken for V2 eller V3.
  * Den blir liggende usendt og logges som feil ved hver kjøring til den er rettet manuelt.
+ * Før sending beregnes utbetalingen også på nytt fra behandlingen, med [kontrollberegn].
+ * Er totalbeløpet i kontrollberegningen ulikt totalbeløpet på utbetalingen, sendes den ikke, og avviket logges som feil ved hver kjøring.
+ * Formålet er å fange utilsiktede eller ondsinnede endringer av beregningen i databasen.
  */
 class SendUtbetalingerJobb(
     private val utbetalingRepo: UtbetalingRepo,
+    private val sakRepo: SakRepo,
     private val meldekortvedtakRepo: MeldekortvedtakRepo,
     private val utbetalingsklient: Utbetalingsklient,
     private val utbetalingProducer: UtbetalingProducer,
@@ -79,6 +85,13 @@ class SendUtbetalingerJobb(
         if (overMaksbeløp.isNotEmpty()) {
             val perioder = overMaksbeløp.joinToString { "${it.kjedeId}: ${it.totalBeløp} > ${it.maksbeløp()}" }
             logger.error { "Utbetalingen sendes ikke fordi beløpet for en eller flere meldeperioder er over maksbeløpet. $kontekst. Meldeperioder: $perioder" }
+            return
+        }
+
+        val sak = checkNotNull(sakRepo.hentForSakId(utbetaling.sakId)) { "Fant ikke saken til utbetalingen. $kontekst" }
+        val kontrollbeløp = sak.kontrollberegn(utbetaling)?.totalBeløp
+        if (kontrollbeløp != utbetaling.totalBeløp) {
+            logger.error { "Utbetalingen sendes ikke fordi totalbeløpet avviker fra kontrollberegningen av behandlingen. $kontekst, beregningKilde: ${utbetaling.beregningKilde.id}, totalbeløp: ${utbetaling.totalBeløp}, kontrollberegnet totalbeløp: $kontrollbeløp" }
             return
         }
 

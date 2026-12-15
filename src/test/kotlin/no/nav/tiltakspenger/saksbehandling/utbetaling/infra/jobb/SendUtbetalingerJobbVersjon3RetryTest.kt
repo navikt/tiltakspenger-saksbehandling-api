@@ -231,6 +231,7 @@ class SendUtbetalingerJobbVersjon3RetryTest {
         producer: UtbetalingProducer,
     ) = SendUtbetalingerJobb(
         utbetalingRepo = tac.utbetalingContext.utbetalingRepo,
+        sakRepo = tac.sakContext.sakRepo,
         meldekortvedtakRepo = tac.utbetalingContext.meldekortvedtakRepo,
         utbetalingsklient = tac.utbetalingContext.utbetalingsklient,
         utbetalingProducer = producer,
