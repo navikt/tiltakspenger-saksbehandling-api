@@ -14,9 +14,12 @@ import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.MeldeperiodeKjeder
 
 interface Utbetalingsklient {
+    /**
+     * @param requestJson Requesten til Hel Ved på versjon 2, som sendes uendret.
+     * Den lages og kontrolleres av den som kaller, slik at det er den kontrollerte requesten som sendes.
+     */
     suspend fun iverksett(
-        utbetaling: VedtattUtbetaling,
-        forrigeUtbetalingJson: String?,
+        requestJson: String,
         correlationId: CorrelationId,
     ): Either<KunneIkkeUtbetale, SendtUtbetaling>
 

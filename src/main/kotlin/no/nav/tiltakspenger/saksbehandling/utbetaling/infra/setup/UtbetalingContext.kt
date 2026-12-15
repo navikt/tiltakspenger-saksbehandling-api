@@ -148,6 +148,7 @@ open class UtbetalingContext(
             sessionFactory = sessionFactory,
             clock = clock,
             korrelasjon = MdcKorrelasjon(),
+            målinger = utbetalingsmålinger,
         )
     }
     val migrerTilOppdragsversjon3Service by lazy {

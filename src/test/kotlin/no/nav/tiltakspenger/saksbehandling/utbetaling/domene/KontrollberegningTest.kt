@@ -44,6 +44,28 @@ class KontrollberegningTest {
     }
 
     @Test
+    fun `gjeldende meldeperioder er den siste kontrollberegningen av hver meldeperiode i kjeden fram til utbetalingen`() {
+        val clock = TikkendeKlokke()
+        val vedtaksperiode = Periode(31.desember(2024), 30.juni(2025))
+        val (sak) = nySakMedVedtak(
+            clock = clock,
+            vedtaksperiode = vedtaksperiode,
+            barnetillegg = barnetillegg(periode = vedtaksperiode, antallBarn = AntallBarn(1)),
+        ).first.genererMeldeperioder(clock)
+        val førsteMeldeperiode = sak.meldeperiodeKjeder.first().periode
+        val sakMedMeldekort = sak
+            .leggTilMeldekortBehandletAutomatisk(clock = clock, periode = førsteMeldeperiode).first
+            .leggTilMeldekortBehandletAutomatisk(clock = clock, periode = førsteMeldeperiode.plus14Dager()).first
+        val (første, andre) = sakMedMeldekort.utbetalinger.verdi
+        val id = første.beregning.beregninger.first().id
+
+        sakMedMeldekort.kontrollberegnGjeldendeMeldeperioder(første)!!.map { it.copy(id = id) } shouldBe
+            første.beregning.beregninger.map { it.copy(id = id) }
+        sakMedMeldekort.kontrollberegnGjeldendeMeldeperioder(andre)!!.map { it.copy(id = id) } shouldBe
+            (første.beregning.beregninger + andre.beregning.beregninger).map { it.copy(id = id) }
+    }
+
+    @Test
     fun `beregningen stemmer ikke med en manglende kontrollberegning eller en kontrollberegning med andre meldeperioder`() {
         val beregning = ObjectMother.lagBeregning(startDato = 5.januar(2026))
         val annenMeldeperiode = ObjectMother.lagBeregning(startDato = 19.januar(2026), beregningKilde = beregning.beregningKilde).single()

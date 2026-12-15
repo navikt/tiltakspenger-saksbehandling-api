@@ -1,6 +1,5 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.jobb
 
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.persistering.infra.sqlQuery
@@ -18,13 +17,14 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
 import org.junit.jupiter.api.Test
 
 /**
- * Verifiserer at en beregning som er endret i databasen etter vedtaket stopper utbetalingen, også når totalbeløpet er uendret, og at den sendes når beregningen er rettet.
+ * Verifiserer at en beregning som er endret i databasen etter vedtaket gir utslag i kontrollberegningen, også når totalbeløpet er uendret.
+ * Kontrollen stopper ikke utbetalingen ennå, så den sendes likevel.
  */
 class SendUtbetalingerJobbKontrollberegningTest {
 
     @Test
     @IsolatedDatabaseTest
-    fun `meldekortutbetaling med endret beregning i databasen sendes ikke`() {
+    fun `meldekortutbetaling med endret beregning i databasen telles som avvik og sendes likevel`() {
         withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
             val (sak) = iverksettSøknadsbehandling(tac = tac, jobber = JobberEtterIverksettelse.ingen)
             val (_, vedtak) = opprettOgIverksettMeldekortbehandling(
@@ -34,7 +34,7 @@ class SendUtbetalingerJobbKontrollberegningTest {
                 jobber = JobberEtterIverksettelse.ingen,
             )!!
 
-            tac.verifiserStoppetVedEndretBeregning(
+            tac.verifiserAvvikVedEndretBeregning(
                 utbetaling = vedtak.utbetaling,
                 tabell = "meldekortbehandling",
                 kolonne = "beregninger",
@@ -45,7 +45,7 @@ class SendUtbetalingerJobbKontrollberegningTest {
 
     @Test
     @IsolatedDatabaseTest
-    fun `utbetaling fra rammebehandling med endret beregning i databasen sendes ikke`() {
+    fun `utbetaling fra rammebehandling med endret beregning i databasen telles som avvik og sendes likevel`() {
         withTestApplicationContextAndPostgres(runIsolated = true) { tac ->
             val (sak, _, søknadsvedtak) = iverksettSøknadsbehandling(tac = tac)
             opprettOgIverksettMeldekortbehandling(
@@ -61,7 +61,7 @@ class SendUtbetalingerJobbKontrollberegningTest {
                 jobber = JobberEtterIverksettelse.ingen,
             )
 
-            tac.verifiserStoppetVedEndretBeregning(
+            tac.verifiserAvvikVedEndretBeregning(
                 utbetaling = omgjøringsvedtak.utbetaling.shouldNotBeNull(),
                 tabell = "behandling",
                 kolonne = "beregning",
@@ -72,9 +72,9 @@ class SendUtbetalingerJobbKontrollberegningTest {
 
     /**
      * Flytter én krone mellom to dager i den lagrede beregningen, slik at totalbeløpet er uendret, og kjører jobben.
-     * Deretter settes den opprinnelige beregningen tilbake, og jobben kjøres på nytt.
+     * Avviket fanges både av kontrollberegningen av utbetalingen og av kontrollen av alle utbetalingslinjene i requesten, så telleren øker med to.
      */
-    private suspend fun TestApplicationContextMedPostgres.verifiserStoppetVedEndretBeregning(
+    private suspend fun TestApplicationContextMedPostgres.verifiserAvvikVedEndretBeregning(
         utbetaling: VedtattUtbetaling,
         tabell: String,
         kolonne: String,
@@ -90,13 +90,8 @@ class SendUtbetalingerJobbKontrollberegningTest {
 
         utbetalingContext.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 
-        hentUtbetaling(utbetaling.id).sendtTilUtbetaling.shouldBeNull()
-
-        lagreBeregningJson(tabell, kolonne, behandlingId, opprinnelig)
-
-        utbetalingContext.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
-
         hentUtbetaling(utbetaling.id).sendtTilUtbetaling.shouldNotBeNull()
+        meterRegistry.get("tpts_saksbehandlingapi_utbetaling_kontrollberegning_feilet_count").counter().count() shouldBe 2.0
     }
 
     private fun TestApplicationContextMedPostgres.hentBeregningJson(

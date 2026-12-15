@@ -59,7 +59,7 @@ class UtbetalingHttpKlientTest {
         val correlationId = CorrelationId.generate()
 
         runTest {
-            val sendtUtbetaling = client(transport).iverksett(utbetaling, null, correlationId).getOrNull().shouldNotBeNull()
+            val sendtUtbetaling = client(transport).iverksett(utbetaling.toUtbetalingRequestDTO(null), correlationId).getOrNull().shouldNotBeNull()
             sendtUtbetaling.request shouldBe utbetaling.toUtbetalingRequestDTO(null)
             sendtUtbetaling.response shouldBe "mottatt"
             sendtUtbetaling.responseStatus shouldBe 202
@@ -80,7 +80,7 @@ class UtbetalingHttpKlientTest {
 
         runTest {
             val sendtUtbetaling =
-                client(transport).iverksett(ObjectMother.utbetaling(), null, CorrelationId.generate()).getOrNull().shouldNotBeNull()
+                client(transport).iverksett(ObjectMother.utbetaling().toUtbetalingRequestDTO(null), CorrelationId.generate()).getOrNull().shouldNotBeNull()
             sendtUtbetaling.responseStatus shouldBe 409
             sendtUtbetaling.alleredeMottattTidligere shouldBe true
         }
@@ -95,7 +95,7 @@ class UtbetalingHttpKlientTest {
 
         runTest {
             val kunneIkkeUtbetale =
-                client(transport).iverksett(utbetaling, null, CorrelationId.generate()).leftOrNull().shouldNotBeNull()
+                client(transport).iverksett(utbetaling.toUtbetalingRequestDTO(null), CorrelationId.generate()).leftOrNull().shouldNotBeNull()
             kunneIkkeUtbetale.request shouldBe utbetaling.toUtbetalingRequestDTO(null)
             kunneIkkeUtbetale.response shouldBe "en annen konflikt"
             kunneIkkeUtbetale.responseStatus shouldBe 409
@@ -110,7 +110,7 @@ class UtbetalingHttpKlientTest {
 
         runTest {
             val kunneIkkeUtbetale =
-                client(transport).iverksett(utbetaling, null, CorrelationId.generate()).leftOrNull().shouldNotBeNull()
+                client(transport).iverksett(utbetaling.toUtbetalingRequestDTO(null), CorrelationId.generate()).leftOrNull().shouldNotBeNull()
             kunneIkkeUtbetale.request shouldBe utbetaling.toUtbetalingRequestDTO(null)
             kunneIkkeUtbetale.response shouldBe "ugyldig request"
             kunneIkkeUtbetale.responseStatus shouldBe 400
@@ -124,7 +124,7 @@ class UtbetalingHttpKlientTest {
 
         runTest {
             val kunneIkkeUtbetale =
-                client(transport).iverksett(ObjectMother.utbetaling(), null, CorrelationId.generate()).leftOrNull().shouldNotBeNull()
+                client(transport).iverksett(ObjectMother.utbetaling().toUtbetalingRequestDTO(null), CorrelationId.generate()).leftOrNull().shouldNotBeNull()
             kunneIkkeUtbetale.response shouldBe null
             kunneIkkeUtbetale.responseStatus shouldBe null
             kunneIkkeUtbetale.feil.shouldBeInstanceOf<HttpKlientError.Timeout>()

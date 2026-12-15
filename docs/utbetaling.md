@@ -49,6 +49,7 @@ Id-en til meldeperiodeberegningene og beregningstidspunktet sammenlignes ikke.
 En beregningsdag med negativt beløp eller barnetillegg kan heller ikke leses fra databasen.
 Endres satsene eller beregningsreglene mens en utbetaling venter på sending, kan kontrollen slå ut uten at noe er galt.
 Kontrollen dekker ikke endringer i grunnlaget for beregningen, som meldekortdagene eller innvilgelsesperiodene.
+Inntil vi har sett i prod at kontrollen ikke gir falske positiver, logges avvik og feil bare som feil, og utbetalingen sendes likevel.
 
 ## Maksbeløp per meldeperiode
 
@@ -57,11 +58,23 @@ For versjon 3 er det den lagrede requesten som kontrolleres, siden det er den so
 Ingen meldeperiode kan ha et høyere totalbeløp enn full sats pluss barnetillegg for 20 barn for alle 14 dagene, med satsene som gjelder for hver dag.
 En utbetalingsperiode som ligger utenfor meldeperioden sin, gir også treff.
 
+## Kontroll av alle utbetalingslinjene
+
+Requesten til Hel Ved inneholder også linjene for meldeperiodene som ikke er beregnet på nytt, kopiert fra den lagrede requesten til forrige utbetaling.
+For å fange endringer i de lagrede requestene kontrollberegner jobben alle utbetalingene i kjeden på saken fram til og med utbetalingen som sendes.
+Den siste kontrollberegningen av hver meldeperiode gjøres om til utbetalingslinjer, og disse sammenlignes med alle linjene i requesten per ukedag, barnetillegg og stønadstype.
+For versjon 3 er det den lagrede requesten som kontrolleres.
+Eldre utbetalinger kontrollberegnes med dagens satser og regler, så kontrollen kan slå ut uten at noe er galt.
+Avvik og feil i denne kontrollen logges også bare som feil, og utbetalingen sendes likevel.
+Begge kontrollberegningene utløser i tillegg alarmen **Kontrollberegning av utbetaling har feilet!**.
+
 ## Når en kontroll slår ut
 
-Slår en av kontrollene ut, sendes ikke utbetalingen, og det logges en feil ved hver kjøring til årsaken er undersøkt og rettet manuelt.
-Utbetalingen blir liggende først i køen og kan dermed forsinke andre utbetalinger, men vi forventer at kontrollene svært sjelden eller aldri slår ut.
-For versjon 3 fanges den også av alarmen for utbetalinger som ikke har gått ok etter 3 dager.
+Kontrollberegningene stopper ikke sendingen.
+Avvik og feil i dem logges som feil og varsles straks med alarmen **Kontrollberegning av utbetaling har feilet!**, men utbetalingen er da allerede sendt, så avviket må undersøkes og eventuelt rettes i etterkant.
+Er requesten over maksbeløpet, sendes ikke utbetalingen, og det logges en feil ved hver kjøring til årsaken er undersøkt og rettet manuelt.
+Utbetalingen blir liggende først i køen og kan dermed forsinke andre utbetalinger, men vi forventer at kontrollen svært sjelden eller aldri slår ut.
+En stoppet utbetaling på versjon 3 fanges av alarmen for utbetalinger som ikke har gått ok etter 3 dager.
 For versjon 2 er feilloggen eneste varsel, siden den alarmen bare følger opp utbetalinger som er sendt.
 
 ## Synkron simulering
@@ -157,6 +170,8 @@ HTTP-feilkoden i meldingen brukes ikke som løfte om at Hel Ved prøver utbetali
 
 - **Utbetaling har feilet!** omfatter feilede utbetalinger og permanente feil i ubehandlede kvitteringer.
 - **Utbetaling har ikke gått ok etter 3 dager!** omfatter utbetalinger uten OK tre dager etter opprettelse, også usendte utbetalinger og utbetalinger uten kvittering, samt forbigående kvitteringsfeil tre dager etter mottak.
+- **Kontrollberegning av utbetaling har feilet!** (critical) omfatter avvik og feil i kontrollberegningen av utbetalingen og av hele kjeden før sending.
+  Kontrollene stopper ikke utbetalingen, så et avvik telles normalt bare én gang, og alarmen går over når vinduet på ti minutter er utløpt.
 
 For versjon 3 leses avvikene fra databasen ved hver jobbkjøring, også når køen er tom eller kvitteringene venter på neste forsøk.
 De eksisterende alarmtellerne økes så lenge avvikene finnes; de teller observasjoner, ikke unike utbetalinger.

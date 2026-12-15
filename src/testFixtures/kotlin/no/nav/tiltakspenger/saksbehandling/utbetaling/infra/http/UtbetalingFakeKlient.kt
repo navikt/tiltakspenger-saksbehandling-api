@@ -12,6 +12,7 @@ import no.nav.tiltakspenger.libs.common.Ulid
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.personopplysning.Navkontor
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
+import no.nav.tiltakspenger.libs.json.deserialize
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
 import no.nav.tiltakspenger.saksbehandling.fixedClock
@@ -30,6 +31,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Utbetalingsstatus
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.V3Simuleringsklient
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.VedtattUtbetaling
+import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utsjekk.kontrakter.iverksett.IverksettV2Dto
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -101,15 +103,18 @@ class UtbetalingFakeKlient(
     var underSimulering: (suspend () -> Unit)? = null
 
     override suspend fun iverksett(
-        utbetaling: VedtattUtbetaling,
-        forrigeUtbetalingJson: String?,
+        requestJson: String,
         correlationId: CorrelationId,
     ): Either<KunneIkkeUtbetale, SendtUtbetaling> {
+        val request = deserialize<IverksettV2Dto>(requestJson)
+        val utbetaling = requireNotNull(
+            sakRepo.hentForSaksnummer(Saksnummer(request.sakId))?.utbetalinger?.hentUtbetalingForUuid(request.behandlingId),
+        ) { "Fant ikke utbetalingen i requesten. saksnummer: ${request.sakId}, behandlingId: ${request.behandlingId}" }
         iverksatteUtbetalinger.add(utbetaling.id)
         iverksettFeil?.let { return it.left() }
 
         val response = SendtUtbetaling(
-            utbetaling.toUtbetalingRequestDTO(forrigeUtbetalingJson),
+            requestJson,
             "response - ${utbetaling.id}",
             responseStatus = 202,
             alleredeMottattTidligere = false,

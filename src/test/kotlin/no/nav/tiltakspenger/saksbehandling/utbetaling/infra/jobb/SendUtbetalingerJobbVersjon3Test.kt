@@ -1,5 +1,7 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.jobb
 
+import io.kotest.matchers.shouldBe
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -11,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
+import no.nav.tiltakspenger.saksbehandling.infra.metrikker.Utbetalingsmålinger
 import no.nav.tiltakspenger.saksbehandling.infra.setup.MdcKorrelasjon
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.Meldekortvedtak
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
@@ -51,6 +54,8 @@ class SendUtbetalingerJobbVersjon3Test {
             }
         }
 
+        val målinger = Utbetalingsmålinger(SimpleMeterRegistry())
+
         val sendUtbetalingerJobb = SendUtbetalingerJobb(
             utbetalingRepo = utbetalingRepo,
             sakRepo = sakRepo,
@@ -61,6 +66,7 @@ class SendUtbetalingerJobbVersjon3Test {
             sessionFactory = TestSessionFactory(),
             clock = fixedClock,
             korrelasjon = MdcKorrelasjon(),
+            målinger = målinger,
         )
 
         init {
@@ -95,7 +101,7 @@ class SendUtbetalingerJobbVersjon3Test {
                 utbetalingRepo.lagreUtbetalingsrespons(utbetaling.id, any(), tx)
                 utbetalingProducer.produser(utbetaling.id, any())
             }
-            coVerify(exactly = 0) { utbetalingsklient.iverksett(any(), any(), any()) }
+            coVerify(exactly = 0) { utbetalingsklient.iverksett(any(), any()) }
         }
     }
 
@@ -161,6 +167,7 @@ class SendUtbetalingerJobbVersjon3Test {
 
             verify(exactly = 0) { utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
             verify(exactly = 0) { utbetalingProducer.produser(any(), any()) }
+            målinger.kontrollberegningFeilet.count() shouldBe 1.0
         }
     }
 }

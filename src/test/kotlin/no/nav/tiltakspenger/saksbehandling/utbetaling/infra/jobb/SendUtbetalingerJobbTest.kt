@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.jobb
 
 import arrow.core.Either
 import io.kotest.matchers.shouldBe
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -19,6 +20,7 @@ import no.nav.tiltakspenger.libs.periodisering.SammenhengendePeriodisering
 import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
+import no.nav.tiltakspenger.saksbehandling.infra.metrikker.Utbetalingsmålinger
 import no.nav.tiltakspenger.saksbehandling.infra.setup.MdcKorrelasjon
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.Meldekortvedtak
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
@@ -62,6 +64,8 @@ class SendUtbetalingerJobbTest {
             }
         }
 
+        val målinger = Utbetalingsmålinger(SimpleMeterRegistry())
+
         val sendUtbetalingerJobb = SendUtbetalingerJobb(
             utbetalingRepo = utbetalingRepo,
             sakRepo = sakRepo,
@@ -72,6 +76,7 @@ class SendUtbetalingerJobbTest {
             sessionFactory = TestSessionFactory(),
             clock = fixedClock,
             korrelasjon = MdcKorrelasjon(),
+            målinger = målinger,
         )
 
         init {
@@ -90,7 +95,7 @@ class SendUtbetalingerJobbTest {
     fun `statistikk og markering som sendt skrives i transaksjonen før kallet til helved`() = runTest {
         val oppsett = Oppsett()
         val sendtUtbetaling = SendtUtbetaling("req", "res", 202, alleredeMottattTidligere = false)
-        coEvery { oppsett.utbetalingsklient.iverksett(any(), any(), any()) } returns Either.Right(sendtUtbetaling)
+        coEvery { oppsett.utbetalingsklient.iverksett(any(), any()) } returns Either.Right(sendtUtbetaling)
         justRun { oppsett.utbetalingRepo.lagreUtbetalingsrespons(oppsett.utbetaling.id, sendtUtbetaling, oppsett.tx) }
 
         oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
@@ -98,16 +103,17 @@ class SendUtbetalingerJobbTest {
         coVerifyOrder {
             oppsett.statistikkService.lagre(oppsett.statistikk, oppsett.tx)
             oppsett.utbetalingRepo.markerSendtTilUtbetaling(oppsett.utbetaling.id, any(), oppsett.tx)
-            oppsett.utbetalingsklient.iverksett(oppsett.utbetaling, null, any())
+            oppsett.utbetalingsklient.iverksett(oppsett.utbetaling.toUtbetalingRequestDTO(null), any())
             oppsett.utbetalingRepo.lagreUtbetalingsrespons(oppsett.utbetaling.id, sendtUtbetaling, oppsett.tx)
         }
+        oppsett.målinger.kontrollberegningFeilet.count() shouldBe 0.0
     }
 
     @Test
     fun `feilrespons fra helved lagres utenfor transaksjonen som rulles tilbake`() = runTest {
         val oppsett = Oppsett()
         val kunneIkkeUtbetale = KunneIkkeUtbetale(request = "req", feil = ObjectMother.httpKlientUventetStatus(statusCode = 409, body = "res"))
-        coEvery { oppsett.utbetalingsklient.iverksett(any(), any(), any()) } returns Either.Left(kunneIkkeUtbetale)
+        coEvery { oppsett.utbetalingsklient.iverksett(any(), any()) } returns Either.Left(kunneIkkeUtbetale)
         justRun { oppsett.utbetalingRepo.lagreUtbetalingsrespons(oppsett.utbetaling.id, kunneIkkeUtbetale, null) }
 
         oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
@@ -131,7 +137,7 @@ class SendUtbetalingerJobbTest {
 
             verify(exactly = 0) { oppsett.statistikkService.lagre(oppsett.statistikk, oppsett.tx) }
             verify(exactly = 0) { oppsett.utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
-            coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any(), any()) }
+            coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any()) }
         }
     }
 
@@ -155,22 +161,58 @@ class SendUtbetalingerJobbTest {
 
         verify(exactly = 0) { oppsett.statistikkService.lagre(oppsett.statistikk, oppsett.tx) }
         verify(exactly = 0) { oppsett.utbetalingRepo.markerSendtTilUtbetaling(any(), any(), any()) }
-        coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any(), any()) }
+        coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any()) }
     }
 
     @Test
-    fun `utbetaling sendes ikke når beregningen avviker fra kontrollberegningen selv om totalbeløpet er likt`() = runTest {
+    fun `utbetaling sendes selv om linjene kopiert fra forrige utbetaling avviker fra kontrollberegningen av kjeden`() = runTest {
+        val oppsett = Oppsett()
+        val forrigeUtbetalingId = UtbetalingId.random()
+        val utbetaling = oppsett.utbetaling.copy(forrigeUtbetalingId = forrigeUtbetalingId)
+        val forrigeJsonUtenforKjeden = ObjectMother.utbetaling(beregning = ObjectMother.lagBeregning(startDato = 5.januar(2026)))
+            .toUtbetalingRequestDTO(null)
+        val sendtUtbetaling = SendtUtbetaling("req", "res", 202, alleredeMottattTidligere = false)
+        every { oppsett.utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
+        every { oppsett.utbetalingRepo.hentUtbetalingJson(forrigeUtbetalingId) } returns forrigeJsonUtenforKjeden
+        coEvery { oppsett.utbetalingsklient.iverksett(any(), any()) } returns Either.Right(sendtUtbetaling)
+        justRun { oppsett.utbetalingRepo.lagreUtbetalingsrespons(utbetaling.id, sendtUtbetaling, oppsett.tx) }
+
+        oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+
+        coVerify(exactly = 1) { oppsett.utbetalingsklient.iverksett(utbetaling.toUtbetalingRequestDTO(forrigeJsonUtenforKjeden), any()) }
+        oppsett.målinger.kontrollberegningFeilet.count() shouldBe 1.0
+    }
+
+    @Test
+    fun `utbetaling sendes selv om beregningen avviker fra kontrollberegningen`() = runTest {
         val oppsett = Oppsett()
         val beregning = oppsett.utbetaling.beregning
         val utbetaling = oppsett.utbetaling.copy(
             beregning = beregning.copy(beregninger = beregning.beregninger.map { it.copy(meldekortId = MeldekortId.random()) }),
         )
-        utbetaling.totalBeløp shouldBe oppsett.utbetaling.totalBeløp
+        val sendtUtbetaling = SendtUtbetaling("req", "res", 202, alleredeMottattTidligere = false)
         every { oppsett.utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
+        coEvery { oppsett.utbetalingsklient.iverksett(any(), any()) } returns Either.Right(sendtUtbetaling)
+        justRun { oppsett.utbetalingRepo.lagreUtbetalingsrespons(utbetaling.id, sendtUtbetaling, oppsett.tx) }
 
         oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 
-        coVerify(exactly = 0) { oppsett.statistikkService.generer(*anyVararg<Statistikkhendelse>()) }
-        coVerify(exactly = 0) { oppsett.utbetalingsklient.iverksett(any(), any(), any()) }
+        coVerify(exactly = 1) { oppsett.utbetalingsklient.iverksett(utbetaling.toUtbetalingRequestDTO(null), any()) }
+        oppsett.målinger.kontrollberegningFeilet.count() shouldBe 1.0
+    }
+
+    @Test
+    fun `utbetaling sendes selv om kontrollberegningen feiler`() = runTest {
+        val oppsett = Oppsett()
+        val sendtUtbetaling = SendtUtbetaling("req", "res", 202, alleredeMottattTidligere = false)
+        every { oppsett.utbetalingRepo.hentForUtsjekk() } returns listOf(oppsett.utbetaling)
+        every { oppsett.sakRepo.hentForSakId(oppsett.utbetaling.sakId) } returns mockk<Sak>()
+        coEvery { oppsett.utbetalingsklient.iverksett(any(), any()) } returns Either.Right(sendtUtbetaling)
+        justRun { oppsett.utbetalingRepo.lagreUtbetalingsrespons(oppsett.utbetaling.id, sendtUtbetaling, oppsett.tx) }
+
+        oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
+
+        coVerify(exactly = 1) { oppsett.utbetalingsklient.iverksett(oppsett.utbetaling.toUtbetalingRequestDTO(null), any()) }
+        oppsett.målinger.kontrollberegningFeilet.count() shouldBe 2.0
     }
 }

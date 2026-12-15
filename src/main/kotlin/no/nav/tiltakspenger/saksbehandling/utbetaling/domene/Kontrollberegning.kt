@@ -1,7 +1,9 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.domene
 
+import no.nav.tiltakspenger.libs.meldekort.MeldeperiodeKjedeId
 import no.nav.tiltakspenger.saksbehandling.beregning.Beregning
 import no.nav.tiltakspenger.saksbehandling.beregning.BeregningKilde
+import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregning
 import no.nav.tiltakspenger.saksbehandling.beregning.beregnMeldekort
 import no.nav.tiltakspenger.saksbehandling.beregning.beregnRammebehandling
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
@@ -42,6 +44,24 @@ fun Sak.kontrollberegn(utbetaling: VedtattUtbetaling): Beregning? {
             )
         }
     }
+}
+
+/**
+ * Kontrollberegner alle utbetalingene i kjeden fram til og med [utbetaling], og gir den siste kontrollberegningen av hver meldeperiode.
+ * Det er disse meldeperiodene requesten til Hel Ved skal inneholde, også de som kopieres fra tidligere utbetalinger.
+ * Gir `null` hvis en av utbetalingene i kjeden ikke gir noen kontrollberegning.
+ */
+fun Sak.kontrollberegnGjeldendeMeldeperioder(utbetaling: VedtattUtbetaling): List<MeldeperiodeBeregning>? {
+    val indeks = utbetalinger.indexOfFirst { it.id == utbetaling.id }
+    require(indeks >= 0) {
+        "Fant ikke utbetalingen blant utbetalingene på saken. ${utbetaling.enkelLoggKontekst}"
+    }
+    val gjeldende = mutableMapOf<MeldeperiodeKjedeId, MeldeperiodeBeregning>()
+    utbetalinger.take(indeks + 1).forEach { utbetalingIKjeden ->
+        val kontrollberegning = kontrollberegn(utbetalingIKjeden) ?: return null
+        kontrollberegning.beregninger.forEach { gjeldende[it.kjedeId] = it }
+    }
+    return gjeldende.values.sortedBy { it.periode.fraOgMed }
 }
 
 /**
