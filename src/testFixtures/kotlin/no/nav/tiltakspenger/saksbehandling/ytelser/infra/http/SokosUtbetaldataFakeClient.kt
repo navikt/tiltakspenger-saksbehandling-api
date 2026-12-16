@@ -18,8 +18,11 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.domene.YtelserMedMetadata
  * Svarer med tom liste til en test har seedet ytelser for fnr-et med [leggTilYtelser].
  *
  * Faken tar også opp oppslagene den mottar.
- * Perioden vi spør utbetaldata om, regnes ut i [no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.HentSaksopplysingerService], og lagres på saksopplysningen som `oppslagsperiode` — også ved tomt svar, siden `Ytelser.IngenTreff` bærer den.
- * Har vi derimot ikke spurt i det hele tatt, blir saksopplysningen `IkkeBehandlingsgrunnlag` uten oppslagsperiode, og da er opptaket eneste beviset på at faken ikke ble kalt.
+ * [no.nav.tiltakspenger.saksbehandling.behandling.service.behandling.HentSaksopplysingerService] beregner perioden vi spør sokos-utbetaldata om.
+ * Når ung-sak er avslått, lagrer vi denne perioden som `oppslagsperiode` også ved tomt svar (`Ytelser.IngenTreff`).
+ * Når ung-sak er påslått, slås oppslagsperiodene fra kildene som ble spurt sammen, så `oppslagsperiode` settes selv om vi ikke spurte sokos-utbetaldata.
+ * Bruk derfor [oppslag] for å sjekke om vi spurte sokos-utbetaldata og hvilken periode vi ba om.
+ * Først når vi ikke har spurt noen av kildene, får vi `Ytelser.IkkeBehandlingsgrunnlag` uten oppslagsperiode.
  *
  * Merk at faken ikke filtrerer på perioden den blir spurt om.
  * En test som seeder ytelser, må selv velge en periode som rommer dem, ellers pinner den et svar utbetaldata ikke kunne gitt.

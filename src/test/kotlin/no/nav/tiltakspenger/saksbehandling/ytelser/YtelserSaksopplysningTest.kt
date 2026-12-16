@@ -4,6 +4,7 @@ import arrow.core.nonEmptyListOf
 import io.kotest.assertions.json.shouldEqualJson
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.common.fixedClockAt
@@ -25,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndP
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterSaksopplysningerForBehandlingId
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UngSakFakeKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UtbetalingDtoTestEx
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
@@ -37,23 +39,23 @@ import java.time.LocalDate
  * Her er poenget hva som skjer med ytelsene etter mappingen, slik at ingen endring kan flytte verken responsen eller kolonnen uten at testen merker det.
  *
  * Klassen pinner også perioden vi spør utbetaldata om, som svart boks.
- * Den er ikke saksopplysningsperioden: den strekkes bakover til første dag i måneden før, fordi forrige måned ikke nødvendigvis er utbetalt enda, og fram til siste dag i måneden saksopplysningsperioden slutter i.
- * Den strekkes likevel aldri kortere bakover enn 31 dager, som er paddingen for andre ytelser.
- * Utbetaldata godtar ikke datoer frem i tid, så bak-kanten kappes mot dagens dato.
- * Perioden ligger ikke i behandlingsresponsen, så den leses av `oppslagsperiode` i kolonnen.
+ * Den er ikke saksopplysningsperioden: startdatoen strekkes bakover til første dag i måneden før, fordi forrige måned ikke nødvendigvis er utbetalt enda, og sluttdatoen strekkes fram til siste dag i måneden saksopplysningsperioden slutter i.
+ * Startdatoen strekkes likevel aldri kortere bakover enn 31 dager, som er paddingen for andre ytelser.
+ * Utbetaldata godtar ikke datoer frem i tid, så sluttdatoen til utbetaldata kappes mot dagens dato.
+ * Perioden vi spurte hver kilde om leses av opptaket på fakene, mens `oppslagsperiode` i kolonnen dekker alle datoene minst én kilde ble spurt om.
  */
 class YtelserSaksopplysningTest {
 
     /**
      * Ytelsene i [UtbetalingDtoTestEx.riktSvar] ligger i august og september 2025, så deltakelsen og klokka må velges slik at oppslagsvinduet dekker dem.
-     * Et ekte utbetaldata svarer bare innenfor perioden vi spør om, og faken filtrerer ikke — uten dette ville testen lagret et treff tjenesten ikke kunne gitt.
+     * Et ekte utbetaldata svarer bare innenfor perioden vi spør om, og faken filtrerer ikke; uten dette ville testen lagret et treff tjenesten ikke kunne gitt.
      */
     private val deltakelsesperiode = 1.august(2025) til 30.september(2025)
 
-    /** Dagens dato ligger etter deltakelsen, så bak-kanten blir månedsslutt og ikke dagens dato. */
+    /** Dagens dato ligger etter deltakelsen, så sluttdatoen til utbetaldata blir månedsslutt og ikke dagens dato. */
     private val idag = 15.oktober(2025)
 
-    /** Fram-kanten er første dag i måneden før deltakelsen, bak-kanten siste dag i måneden den slutter i. */
+    /** Startdatoen er første dag i måneden før deltakelsen, sluttdatoen siste dag i måneden den slutter i. */
     private val forventetOppslagsperiode = 1.juli(2025) til 30.september(2025)
 
     // language=json
@@ -182,14 +184,14 @@ class YtelserSaksopplysningTest {
     }
 
     /**
-     * Deltakelsen slutter allerede på en månedsslutt, så bare fram-kanten flyttes.
+     * Deltakelsen slutter allerede på en månedsslutt, så bare startdatoen flyttes.
      */
     @Test
-    fun `fram-kanten er første dag i måneden før saksopplysningsperioden`() {
+    fun `oppslagsperioden starter første dag i måneden før saksopplysningsperioden`() {
         pinnPeriodejustering(
             idag = 1.mai(2025),
             tiltaksperiode = 10.februar(2023) til 31.mars(2023),
-        ) { ytelser, _ ->
+        ) { ytelser, _, _ ->
             ytelser.getString("type") shouldBe "IngenTreff"
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
@@ -200,14 +202,14 @@ class YtelserSaksopplysningTest {
 
     /**
      * Februar 2023 har 28 dager, så første dag i måneden før er bare 28 dager før deltakelsen.
-     * Da strekkes fram-kanten til 31 dager før, slik at paddingen for andre ytelser er dekket.
+     * Da strekkes startdatoen til 31 dager før, slik at paddingen for andre ytelser er dekket.
      */
     @Test
-    fun `fram-kanten er aldri mindre enn 31 dager før saksopplysningsperioden`() {
+    fun `oppslagsperioden starter minst 31 dager før saksopplysningsperioden`() {
         pinnPeriodejustering(
             idag = 1.mai(2025),
             tiltaksperiode = 1.mars(2023) til 31.mars(2023),
-        ) { ytelser, _ ->
+        ) { ytelser, _, _ ->
             ytelser.getString("type") shouldBe "IngenTreff"
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
@@ -217,16 +219,19 @@ class YtelserSaksopplysningTest {
     }
 
     /**
-     * Deltakelsen starter allerede på en månedsstart, så bare bak-kanten flyttes.
+     * Deltakelsen starter allerede på en månedsstart, så bare sluttdatoen til utbetaldata flyttes til månedsslutt.
      * Dagens dato ligger langt etter deltakelsen, så kappingen mot dagens dato slår ikke inn.
+     * Ung-sak spør fortsatt bare til deltakelsens sluttdato, mens kolonnen lagrer perioden som dekker begge kildene.
      */
     @Test
-    fun `bak-kanten er månedsslutt når dagens dato har passert den`() {
+    fun `utbetaldata spør til månedsslutt når dagens dato har passert`() {
         pinnPeriodejustering(
             idag = 1.mai(2025),
             tiltaksperiode = 1.februar(2023) til 20.mars(2023),
-        ) { ytelser, _ ->
+        ) { ytelser, utbetaldataOppslag, ungSakOppslag ->
             ytelser.getString("type") shouldBe "IngenTreff"
+            utbetaldataOppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2023) til 31.mars(2023))
+            ungSakOppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2023) til 20.mars(2023))
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
                 { "fraOgMed": "2023-01-01", "tilOgMed": "2023-03-31" }
@@ -237,39 +242,64 @@ class YtelserSaksopplysningTest {
     /**
      * Deltakelsen løper ut april, men dagens dato er 10. mars.
      * Uten kappingen ville klienten kastet, siden utbetaldata ikke godtar datoer frem i tid.
+     * Ung-sak spør likevel frem til sluttdatoen for saksopplysningsperioden, som blir seneste sluttdato i kolonnen.
      */
     @Test
-    fun `bak-kanten kappes mot dagens dato når deltakelsen løper videre`() {
+    fun `utbetaldata kappes mot dagens dato når deltakelsen løper videre`() {
         pinnPeriodejustering(
             idag = 10.mars(2025),
             tiltaksperiode = 1.februar(2025) til 20.april(2025),
-        ) { ytelser, _ ->
+        ) { ytelser, utbetaldataOppslag, ungSakOppslag ->
             ytelser.getString("type") shouldBe "IngenTreff"
+            utbetaldataOppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2025) til 10.mars(2025))
+            ungSakOppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2025) til 20.april(2025))
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
-                { "fraOgMed": "2025-01-01", "tilOgMed": "2025-03-10" }
+                { "fraOgMed": "2025-01-01", "tilOgMed": "2025-04-20" }
             """.trimIndent()
         }
     }
 
     /**
-     * Hele deltakelsen ligger så langt fram at bak-kanten (dagens dato) havner før fram-kanten.
-     * Da har vi ingenting å spørre om, og skal ikke kalle utbetaldata i det hele tatt.
+     * Hele deltakelsen ligger så langt fram at utbetaldatas sluttdato (dagens dato) havner før startdatoen.
+     * Da har vi ingenting å spørre utbetaldata om, så utbetaldata skal ikke kalles i det hele tatt.
+     * Med ung-sak påslått i [no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext] blir resultatet likevel `IngenTreff` over ung-sak-perioden.
      */
     @Test
-    fun `ikke behandlingsgrunnlag når bak-kanten havner før fram-kanten`() {
+    fun `utbetaldata kalles ikke når sluttdatoen havner før startdatoen`() {
         pinnPeriodejustering(
             idag = 15.januar(2025),
             tiltaksperiode = 10.mars(2025) til 20.april(2025),
-        ) { ytelser, oppslag ->
-            ytelser.getString("type") shouldBe "IkkeBehandlingsgrunnlag"
-            ytelser.isNull("oppslagsperiode") shouldBe true
-            oppslag.shouldBeEmpty()
+        ) { ytelser, utbetaldataOppslag, ungSakOppslag ->
+            ytelser.getString("type") shouldBe "IngenTreff"
+            //language=json
+            ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
+                { "fraOgMed": "2025-02-01", "tilOgMed": "2025-04-20" }
+            """.trimIndent()
+            utbetaldataOppslag.shouldBeEmpty()
+            ungSakOppslag.map { it.periode }.distinct() shouldBe listOf(1.februar(2025) til 20.april(2025))
+        }
+    }
+
+    @Test
+    fun `i prod henter vi ytelser fra sokos uten å kalle ung-sak`() {
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(idag)),
+            erProd = true,
+        ) { tac ->
+            opprettSøknadsbehandlingUnderBehandling(
+                tac = tac,
+                tiltaksdeltakelse = tac.tiltaksdeltakelse(periode = deltakelsesperiode),
+                clock = fixedClockAt(idag),
+            )
+
+            tac.ungSakOppslag.shouldBeEmpty()
+            tac.utbetaldataOppslag.shouldNotBeEmpty()
         }
     }
 
     /**
-     * Starter en søknadsbehandling for en deltakelse i [tiltaksperiode] med dagens dato satt til [idag], og gir [sjekk] `ytelser`-objektet fra kolonnen og oppslagene faken mottok.
+     * Starter en søknadsbehandling for en deltakelse i [tiltaksperiode] med dagens dato satt til [idag], og gir [sjekk] `ytelser`-objektet fra kolonnen og oppslagene fakene mottok.
      *
      * Ingen ytelser seedes, så treffene er uinteressante her og varianten blir `IngenTreff` — det er oppslagsperioden som pinnes.
      * Byggeren får samme klokke som konteksten, slik at behandlingens egne tidsstempler ikke havner før dagens dato.
@@ -277,7 +307,11 @@ class YtelserSaksopplysningTest {
     private fun pinnPeriodejustering(
         idag: LocalDate,
         tiltaksperiode: Periode,
-        sjekk: (ytelser: JSONObject, oppslag: List<SokosUtbetaldataFakeClient.Oppslag>) -> Unit,
+        sjekk: (
+            ytelser: JSONObject,
+            utbetaldataOppslag: List<SokosUtbetaldataFakeClient.Oppslag>,
+            ungSakOppslag: List<UngSakFakeKlient.Oppslag>,
+        ) -> Unit,
     ) {
         withTestApplicationContextAndPostgres(clock = TikkendeKlokke(fixedClockAt(idag))) { tac ->
             val (_, _, behandling) = opprettSøknadsbehandlingUnderBehandling(
@@ -289,6 +323,7 @@ class YtelserSaksopplysningTest {
             sjekk(
                 JSONObject(tac.sessionFactory.hentYtelserJson(behandling.id)),
                 tac.utbetaldataOppslag,
+                tac.ungSakOppslag,
             )
         }
     }

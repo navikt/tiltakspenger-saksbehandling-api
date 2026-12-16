@@ -4,7 +4,9 @@ import io.micrometer.core.instrument.MeterRegistry
 
 /**
  * Teller ytelser fra sokos-utbetaldata med en type som verken står i [henteteYtelsestyperSokosUtbetaldata] eller i [utelatteYtelsestyper], per type og uten sak.
- * Slike ytelser blir [no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse.Ukjent] på behandlingen; varselet «Ukjent ytelsestype fra utbetaldata» i tiltakspenger-iac fyrer på telleren.
+ * Både utbetalingsoversikten og saksopplysningene bruker telleren.
+ * Bare ytelser som inngår i saksopplysningene, lagres som [no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse.Ukjent] på behandlingen.
+ * Varselet «Ukjent ytelsestype fra utbetaldata» i `.nais/alerts.yml` fyrer på telleren.
  * Tallet sier bare om typen er sett, ikke hvor mange personer som har den, fordi samme person slås opp flere ganger.
  */
 fun MeterRegistry.sokosTellUkjenteYtelsestyper(ytelsestyper: List<String?>) {

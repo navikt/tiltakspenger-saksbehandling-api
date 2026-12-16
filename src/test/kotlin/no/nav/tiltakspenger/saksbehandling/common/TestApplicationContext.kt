@@ -148,13 +148,14 @@ sealed class TestApplicationContext(
     meterRegistry: PrometheusMeterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT),
     private val oppdragsversjonForNyeSaker: Oppdragsversjon = Oppdragsversjon.V2,
     tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+    erProd: Boolean = false,
 ) : ApplicationContext(
     gitHash = "fake-git-hash",
     clock = clock,
     meterRegistry = meterRegistry,
     utbetalingerFølgesOppFra = null,
     tilbakekrevingshendelsePolicy = TilbakekrevingshendelsePolicy.BeholdAlle,
-    erProd = false,
+    erProd = erProd,
     tillaterIdent = tillaterIdent,
 ) {
     override fun kafkaConfig(autoOffsetReset: String) = KafkaConfig(kafkaBrokers = LOKAL_KAFKA_BROKER)
@@ -434,6 +435,8 @@ sealed class TestApplicationContext(
             tiltaksdeltakelseKlient = tiltaksdeltakelseFakeKlient,
             clock = clock,
             sokosUtbetaldataClient = sokosUtbetaldataFakeClient,
+            ungSakKlient = ungSakFakeKlient,
+            erProd = erProd,
             navkontorService = navkontorService,
             simulerService = utbetalingContext.simulerService,
             økonomisystemÅpningstider = utbetalingContext.økonomisystemÅpningstider,
@@ -518,7 +521,7 @@ sealed class TestApplicationContext(
             statistikkService = statistikkContext.statistikkService,
             meterRegistry = meterRegistry,
             utbetalingerFølgesOppFra = utbetalingerFølgesOppFra,
-            erProd = false,
+            erProd = erProd,
         ) {
             override val utbetalingsklient = utbetalingFakeKlient
             override val v3Simuleringsklient = utbetalingFakeKlient
@@ -701,10 +704,18 @@ sealed class TestApplicationContext(
     /**
      * Oppslagene mot [SokosUtbetaldataFakeClient], i mottatt rekkefølge.
      *
-     * Ble utbetaldata aldri spurt, finnes det ingen oppslagsperiode å lese noe sted — saksopplysningen blir `IkkeBehandlingsgrunnlag`.
-     * Opptaket er da eneste måten å skille «spurte ikke» fra «spurte om feil periode».
+     * Når ung-sak er påslått, er `oppslagsperiode` i saksopplysningen den sammenslåtte perioden fra kildene som ble spurt, og ved framtidige perioder blir utbetaldata aldri spurt.
+     * Opptaket viser derfor både om utbetaldata ble kalt og hvilken periode som ble sendt.
      */
     val utbetaldataOppslag: List<SokosUtbetaldataFakeClient.Oppslag> get() = sokosUtbetaldataFakeClient.oppslag
+
+    /** Registrerer ytelsene [UngSakFakeKlient] skal svare med for [fnr]. */
+    fun leggTilYtelserFraUngSak(fnr: Fnr, ytelser: List<Ytelse>) {
+        ungSakFakeKlient.leggTilYtelser(fnr = fnr, ytelser = ytelser)
+    }
+
+    /** Oppslagene mot [UngSakFakeKlient], i mottatt rekkefølge. */
+    val ungSakOppslag: List<UngSakFakeKlient.Oppslag> get() = ungSakFakeKlient.oppslag
 
     /** Forlengelsesbrevene [GenererFakeVedtaksbrevKlient] har generert, både forhåndsvisninger og journalførte brev. */
     val forlengelsesbrev: List<GenererFakeVedtaksbrevKlient.Forlengelsesbrev> get() = genererFakeVedtaksbrevKlient.forlengelsesbrev

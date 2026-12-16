@@ -370,6 +370,8 @@ class LocalApplicationContext(
             tiltaksdeltakelseKlient = tiltaksdeltakelseFakeKlient,
             clock = clock,
             sokosUtbetaldataClient = sokosUtbetaldataClient,
+            ungSakKlient = ungSakKlient,
+            erProd = erProd,
             navkontorService = navkontorService,
             simulerService = utbetalingContext.simulerService,
             økonomisystemÅpningstider = utbetalingContext.økonomisystemÅpningstider,

@@ -51,6 +51,7 @@ fun withTestApplicationContextAndPostgres(
     readiness: Readiness = Readiness(),
     oppdragsversjonForNyeSaker: Oppdragsversjon = Oppdragsversjon.V2,
     tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+    erProd: Boolean = false,
     testBlock: suspend ApplicationTestBuilder.(TestApplicationContextMedPostgres) -> Unit,
 ) {
     dbManager.withMigratedDb(
@@ -66,6 +67,7 @@ fun withTestApplicationContextAndPostgres(
                 idGenerators = idGenerators,
                 oppdragsversjonForNyeSaker = oppdragsversjonForNyeSaker,
                 tillaterIdent = tillaterIdent,
+                erProd = erProd,
             ),
         ) {
             val tac = this
