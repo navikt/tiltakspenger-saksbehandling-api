@@ -25,6 +25,7 @@ interface BrukersMeldekortRepo {
      * Gir ett meldekort per sak: det nyeste meldekortet i den eldste kjeden som har meldekort som venter på automatisk behandling.
      * Bare det nyeste ubehandlede meldekortet i en kjede er grunnlag for behandlingen, se [no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.harNyereUbehandletMeldekort].
      * Står dette meldekortet og venter på neste forsøk, hentes ingenting fra saken.
+     * Sakene sorteres etter når det valgte meldekortet ble mottatt, eldst først, slik at nye meldekort ikke stadig sniker foran meldekort som har ventet lenger.
      * @param nå meldekort med neste forsøk etter dette tidspunktet hentes ikke.
      */
     fun hentMeldekortSomSkalBehandlesAutomatisk(

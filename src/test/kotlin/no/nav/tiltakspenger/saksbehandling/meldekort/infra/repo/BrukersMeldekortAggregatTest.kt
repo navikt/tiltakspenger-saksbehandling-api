@@ -17,7 +17,9 @@ import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortbehandling.
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.mottaMeldekortRequest
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.tilUtfyltFraBruker
+import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import org.junit.jupiter.api.Test
+import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
@@ -26,8 +28,8 @@ import java.util.UUID
  *
  * Spørringen velger ut på tvers av alle saker, så testen bygger flere saker og asserter hele køen, uten å filtrere på `sakId`.
  *
- * Merk at `order by` her finnes for `distinct on (mk.sak_id)`, ikke for å gi en rekkefølge på tvers av saker.
- * Rekkefølgen *innenfor* en sak er kontrakten — eldste kjede først, og nyeste meldekort i kjeden — mens rekkefølgen mellom saker er et biprodukt, og asserteres derfor ikke.
+ * Den indre `order by` finnes for `distinct on (mk.sak_id)`, og velger det nyeste meldekortet i den eldste kjeden per sak.
+ * Den ytre `order by` gir køen rekkefølge på tvers av saker, etter når det valgte meldekortet ble mottatt, slik at et meldekort som har ventet lenge ikke stadig må vike for nyere.
  */
 class BrukersMeldekortAggregatTest {
 
@@ -117,6 +119,44 @@ class BrukersMeldekortAggregatTest {
             // Det siste meldekortet på første kjede er mottatt etter meldekortet på andre kjede, men den eldste kjeden står fortsatt for tur.
             tac.meldekortContext.brukersMeldekortRepo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(tac.clock), limit = 10)
                 .map { it.id } shouldBe listOf(mottatt.last())
+        }
+    }
+
+    @Test
+    @IsolatedDatabaseTest
+    fun `køen tar sakene i rekkefølgen det valgte meldekortet ble mottatt, uavhengig av når saken ble opprettet`() {
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(2.mai(2025).atTime(12, 0))),
+            runIsolated = true,
+        ) { tac ->
+            val (sakA) = iverksettSøknadsbehandling(tac = tac)
+            val (sakB) = iverksettSøknadsbehandling(tac = tac)
+            val nå = nå(tac.clock)
+
+            suspend fun mottaPåFørsteKjede(sak: Sak, mottatt: LocalDateTime): MeldekortId {
+                val meldeperiode = sak.meldeperiodeKjeder[0].hentSisteMeldeperiode()
+                return mottaMeldekortRequest(
+                    tac = tac,
+                    meldeperiodeId = meldeperiode.id,
+                    sakId = sak.id,
+                    dager = meldeperiode.tilUtfyltFraBruker(kanSendeInnHelgForMeldekort = sak.kanSendeInnHelgForMeldekort),
+                    mottatt = mottatt,
+                    journalpostId = UUID.randomUUID().toString(),
+                ).second!!.id
+            }
+
+            mottaPåFørsteKjede(sakA, nå.minusHours(3))
+            val bMeldekort = mottaPåFørsteKjede(sakB, nå.minusHours(2))
+            val aSiste = mottaPåFørsteKjede(sakA, nå.minusHours(1))
+
+            val repo = tac.meldekortContext.brukersMeldekortRepo
+
+            // Sak A har det eldste meldekortet, men det er det nyeste meldekortet i kjeden som behandles, og det er mottatt etter meldekortet på sak B.
+            repo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(tac.clock), limit = 10).map { it.id } shouldBe
+                listOf(bMeldekort, aSiste)
+
+            repo.hentMeldekortSomSkalBehandlesAutomatisk(nå = nå(tac.clock), limit = 1).map { it.id } shouldBe
+                listOf(bMeldekort)
         }
     }
 

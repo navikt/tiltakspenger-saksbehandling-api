@@ -91,6 +91,7 @@ class BrukersMeldekortPostgresRepo(
             session.run(
                 sqlQuery(
                     // Ventefilteret må ligge utenfor `distinct on`, ellers slipper en senere kjede forbi et meldekort som venter på neste forsøk.
+                    // Den indre `order by` velger meldekortet per sak, mens den ytre gir køen rekkefølge på tvers av saker: eldst mottatt først.
                     """
                     select mk.*
                     from (
@@ -108,6 +109,7 @@ class BrukersMeldekortPostgresRepo(
                     ) mk
                     where mk.behandlet_automatisk_metadata ->> 'forrigeForsøk' is null
                     or (mk.behandlet_automatisk_metadata ->> 'nesteForsøk')::timestamp <= :na
+                    order by mk.mottatt, mk.sak_id
                     limit :limit;
                     """,
                     "na" to nå,
