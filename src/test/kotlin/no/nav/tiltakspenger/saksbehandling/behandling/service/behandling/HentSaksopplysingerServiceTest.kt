@@ -11,6 +11,7 @@ import io.kotest.matchers.equals.shouldBeEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.runBlocking
 import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.SakId
@@ -1071,184 +1072,191 @@ class HentSaksopplysingerServiceTest {
     @Test
     fun `ung-sak kalles ikke når bryteren er avslått`() {
         runBlocking {
-            val fnr = Fnr.random()
-            val periode: Periode = 2.januar(2023) til 30.januar(2023)
-            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
-            val utbetaldata = SokosUtbetaldataFakeClient()
-            val ungSak = UngSakFakeKlient()
-            val service = serviceMedTiltakshistorikk(
-                tiltak = tiltak.first,
-                sokosUtbetaldataClient = utbetaldata,
-                ungSakKlient = ungSak,
-                ungSakErPåslått = false,
-            )
-
+            val periode = 2.januar(2023) til 30.januar(2023)
+            val oppslag = Ytelsesoppslag(periode, ungSakErPåslått = false)
             val sokosYtelse = Ytelse.Kjent(Ytelsetype.UNGDOMSPROGRAMYTELSE, "Ungdomsprogram ytelse", perioder = listOf(periode))
             val ungSakYtelse = Ytelse.Kjent(Ytelsetype.AKTIVITETSPENGER, "AKTIVITETSPENGER", perioder = listOf(periode))
+            oppslag.utbetaldata.leggTilYtelser(oppslag.fnr, listOf(sokosYtelse))
+            oppslag.ungSak.leggTilYtelser(oppslag.fnr, listOf(ungSakYtelse))
 
-            utbetaldata.leggTilYtelser(fnr, ytelser = listOf(sokosYtelse))
-            ungSak.leggTilYtelser(fnr, ytelser = listOf(ungSakYtelse))
+            val ytelser = oppslag.hentYtelser()
 
-            val result = service.hentSaksopplysningerFraRegistre(
-                fnr = fnr,
-                correlationId = CorrelationId.generate(),
-                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
-                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
-                sakId = SakId.random(),
-                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
-            )
-
-            ungSak.oppslag.shouldBeEmpty()
-            result.ytelser.value shouldBe listOf(sokosYtelse)
-            result.ytelser.oppslagsperiode shouldBe (1.desember(2022) til 31.januar(2023))
+            oppslag.ungSak.oppslag.shouldBeEmpty()
+            ytelser.value shouldBe listOf(sokosYtelse)
+            ytelser.oppslagsperiode shouldBe (1.desember(2022) til 31.januar(2023))
         }
     }
 
     @Test
     fun `ikke behandlingsgrunnlag ved framtidig deltakelse når ung-sak-bryteren er avslått`() {
         runBlocking {
-            val fnr = Fnr.random()
-            // Default clock i serviceMedTiltakshistorikk er 1. februar 2023, så april ligger etter dagens dato.
-            val periode: Periode = 10.april(2023) til 30.april(2023)
-            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
-            val utbetaldata = SokosUtbetaldataFakeClient()
-            val ungSak = UngSakFakeKlient()
-            var pdlKall = 0
-            val service = serviceMedTiltakshistorikk(
-                tiltak = tiltak.first,
-                fødselsnumre = {
-                    pdlKall++
-                    Fødselsnumre(it)
-                },
-                sokosUtbetaldataClient = utbetaldata,
-                ungSakKlient = ungSak,
-                ungSakErPåslått = false,
-            )
+            val oppslag = Ytelsesoppslag(10.april(2023) til 30.april(2023), ungSakErPåslått = false)
 
-            val result = service.hentSaksopplysningerFraRegistre(
-                fnr = fnr,
-                correlationId = CorrelationId.generate(),
-                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
-                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
-                sakId = SakId.random(),
-                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
-            )
+            val ytelser = oppslag.hentYtelser()
 
-            pdlKall shouldBe 0
-            utbetaldata.oppslag.shouldBeEmpty()
-            ungSak.oppslag.shouldBeEmpty()
-            result.ytelser shouldBe Ytelser.IkkeBehandlingsgrunnlag
+            oppslag.pdlKall shouldBe 0
+            oppslag.utbetaldata.oppslag.shouldBeEmpty()
+            oppslag.ungSak.oppslag.shouldBeEmpty()
+            ytelser.shouldBeInstanceOf<Ytelser.IkkeBehandlingsgrunnlag>()
         }
     }
 
     @Test
     fun `slår sammen ytelser fra sokos og ung-sak når bryteren er påslått`() {
         runBlocking {
-            val fnr = Fnr.random()
-            val periode: Periode = 2.januar(2023) til 20.januar(2023)
-            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
-            val utbetaldata = SokosUtbetaldataFakeClient()
-            val ungSak = UngSakFakeKlient()
-            val service = serviceMedTiltakshistorikk(
-                tiltak = tiltak.first,
-                sokosUtbetaldataClient = utbetaldata,
-                ungSakKlient = ungSak,
-                ungSakErPåslått = true,
-            )
-
+            val periode = 2.januar(2023) til 20.januar(2023)
+            val oppslag = Ytelsesoppslag(periode, ungSakErPåslått = true)
             val sokosYtelse = Ytelse.Kjent(Ytelsetype.AAP, "Arbeidsavklaringspenger", perioder = listOf(periode))
-            val ungSakYtelse = listOf(
+            val ungSakYtelser = listOf(
                 Ytelse.Kjent(Ytelsetype.AKTIVITETSPENGER, "AKTIVITETSPENGER", perioder = listOf(periode)),
                 Ytelse.Ukjent(kildetekst = "UKJENT_YTELSE", perioder = listOf(periode)),
             )
+            oppslag.utbetaldata.leggTilYtelser(oppslag.fnr, listOf(sokosYtelse))
+            oppslag.ungSak.leggTilYtelser(oppslag.fnr, ungSakYtelser)
 
-            utbetaldata.leggTilYtelser(fnr, ytelser = listOf(sokosYtelse))
-            ungSak.leggTilYtelser(fnr, ytelser = ungSakYtelse)
+            val ytelser = oppslag.hentYtelser()
 
-            val result = service.hentSaksopplysningerFraRegistre(
-                fnr = fnr,
-                correlationId = CorrelationId.generate(),
-                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
-                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
-                sakId = SakId.random(),
-                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            oppslag.ungSak.oppslag shouldBe listOf(
+                UngSakFakeKlient.Oppslag(oppslag.fnr, periode = 1.desember(2022) til 20.januar(2023)),
             )
-
-            result.ytelser.value shouldBe listOf(sokosYtelse) + ungSakYtelse
-            result.ytelser.oppslagsperiode shouldBe (1.desember(2022) til 20.januar(2023))
-            ungSak.oppslag shouldBe listOf(
-                UngSakFakeKlient.Oppslag(fnr, periode = 1.desember(2022) til 20.januar(2023)),
+            oppslag.utbetaldata.oppslag shouldBe listOf(
+                SokosUtbetaldataFakeClient.Oppslag(identer = nonEmptyListOf(oppslag.fnr), periode = 1.desember(2022) til 31.januar(2023)),
             )
+            ytelser.value shouldBe listOf(sokosYtelse) + ungSakYtelser
+            ytelser.oppslagsperiode shouldBe (1.desember(2022) til 31.januar(2023))
         }
     }
 
     @Test
-    fun `kaller bare ung-sak når sokos-perioden ligger utenfor oppslagsområdet`() {
+    fun `oppslagsperioden dekker til ung-sak sin sluttdato når deltakelsen løper forbi dagens dato`() {
         runBlocking {
-            val fnr = Fnr.random()
-            val periode: Periode = 10.april(2023) til 30.april(2023)
-            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
-            val utbetaldata = SokosUtbetaldataFakeClient()
-            val ungSak = UngSakFakeKlient()
-            var pdlKall = 0
-            val service = serviceMedTiltakshistorikk(
-                tiltak = tiltak.first,
-                fødselsnumre = {
-                    pdlKall++
-                    Fødselsnumre(it)
-                },
-                sokosUtbetaldataClient = utbetaldata,
-                ungSakKlient = ungSak,
-                ungSakErPåslått = true,
+            val periode = 2.januar(2023) til 20.februar(2023)
+            val oppslag = Ytelsesoppslag(periode, ungSakErPåslått = true)
+
+            val ytelser = oppslag.hentYtelser()
+
+            oppslag.ungSak.oppslag shouldBe listOf(
+                UngSakFakeKlient.Oppslag(oppslag.fnr, periode = 1.desember(2022) til 20.februar(2023)),
             )
-
-            val ungSakYtelse = listOf(Ytelse.Kjent(Ytelsetype.UNGDOMSPROGRAMYTELSE, "UNGDOMSPROGRAMYTELSE", perioder = listOf(periode)))
-
-            ungSak.leggTilYtelser(fnr, ytelser = ungSakYtelse)
-
-            val result = service.hentSaksopplysningerFraRegistre(
-                fnr = fnr,
-                correlationId = CorrelationId.generate(),
-                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
-                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
-                sakId = SakId.random(),
-                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            oppslag.utbetaldata.oppslag shouldBe listOf(
+                SokosUtbetaldataFakeClient.Oppslag(identer = nonEmptyListOf(oppslag.fnr), periode = 1.desember(2022) til 1.februar(2023)),
             )
-
-            pdlKall shouldBe 0
-            utbetaldata.oppslag.shouldBeEmpty()
-            ungSak.oppslag shouldBe listOf(
-                UngSakFakeKlient.Oppslag(fnr, periode = 1.mars(2023) til 30.april(2023)),
-            )
-            result.ytelser.value shouldBe ungSakYtelse
-            result.ytelser.oppslagsperiode shouldBe (1.mars(2023) til 30.april(2023))
+            ytelser.oppslagsperiode shouldBe (1.desember(2022) til 20.februar(2023))
         }
     }
 
     @Test
-    fun `kaster når ytelser fra ung-sak ikke kan hentes`() {
+    fun `gir IngenTreff med sammenslått oppslagsperiode når begge kildene svarer uten treff`() {
         runBlocking {
-            val fnr = Fnr.random()
-            val periode: Periode = 2.januar(2023) til 30.januar(2023)
-            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
-            val ungSak = UngSakFakeKlient()
+            val periode = 2.januar(2023) til 20.januar(2023)
+            val oppslag = Ytelsesoppslag(periode, ungSakErPåslått = true)
+
+            val ytelser = oppslag.hentYtelser()
+
+            ytelser.shouldBeInstanceOf<Ytelser.IngenTreff>()
+            ytelser.oppslagsperiode shouldBe (1.desember(2022) til 31.januar(2023))
+            ytelser.oppslagstidspunkt shouldBe LocalDateTime.of(2023, 2, 1, 0, 0)
+        }
+    }
+
+    @Test
+    fun `gir IngenTreff med ung-sak sin periode når sokos ikke spørres og ung-sak svarer uten treff`() {
+        runBlocking {
+            val periode = 10.april(2023) til 30.april(2023)
+            val oppslag = Ytelsesoppslag(periode, ungSakErPåslått = true)
+
+            val ytelser = oppslag.hentYtelser()
+
+            oppslag.pdlKall shouldBe 0
+            oppslag.utbetaldata.oppslag.shouldBeEmpty()
+            oppslag.ungSak.oppslag shouldBe listOf(
+                UngSakFakeKlient.Oppslag(oppslag.fnr, periode = 1.mars(2023) til 30.april(2023)),
+            )
+            ytelser.shouldBeInstanceOf<Ytelser.IngenTreff>()
+            ytelser.oppslagsperiode shouldBe (1.mars(2023) til 30.april(2023))
+            ytelser.oppslagstidspunkt shouldBe LocalDateTime.of(2023, 2, 1, 0, 0)
+        }
+    }
+
+    @Test
+    fun `kaster når utbetaldata feiler selv om ung-sak er påslått`() {
+        runBlocking {
+            val periode = 2.januar(2023) til 20.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(
+                søknadFraOgMed = periode.fraOgMed,
+                søknadTilOgMed = periode.tilOgMed,
+            )
             val service = serviceMedTiltakshistorikk(
                 tiltak = tiltak.first,
-                ungSakKlient = ungSak,
+                ytelser = uventetStatus().left(),
                 ungSakErPåslått = true,
             )
-
-            ungSak.leggTilFeil(fnr, feil = uventetStatus())
 
             shouldThrow<IllegalStateException> {
                 service.hentSaksopplysningerFraRegistre(
-                    fnr = fnr,
+                    fnr = Fnr.random(),
                     correlationId = CorrelationId.generate(),
                     tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
                     aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
                     sakId = SakId.random(),
                     inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
                 )
+            }.message shouldStartWith "Kunne ikke hente ytelser fra Utbetaldata."
+        }
+    }
+
+    @Test
+    fun `beholder ungdomsprogramytelsen fra både sokos og ung-sak`() {
+        runBlocking {
+            val periode = 2.januar(2023) til 20.januar(2023)
+            val oppslag = Ytelsesoppslag(periode, ungSakErPåslått = true)
+            val sokosYtelse = Ytelse.Kjent(
+                ytelsetype = Ytelsetype.UNGDOMSPROGRAMYTELSE,
+                kildetekst = "Ungdomsprogram ytelse",
+                perioder = listOf(2.januar(2023) til 10.januar(2023)),
+            )
+            val ungSakYtelse = Ytelse.Kjent(
+                ytelsetype = Ytelsetype.UNGDOMSPROGRAMYTELSE,
+                kildetekst = "UNGDOMSPROGRAMYTELSE",
+                perioder = listOf(11.januar(2023) til 20.januar(2023)),
+            )
+            oppslag.utbetaldata.leggTilYtelser(oppslag.fnr, listOf(sokosYtelse))
+            oppslag.ungSak.leggTilYtelser(oppslag.fnr, listOf(ungSakYtelse))
+
+            val ytelser = oppslag.hentYtelser()
+
+            ytelser.value shouldBe listOf(sokosYtelse, ungSakYtelse)
+        }
+    }
+
+    @Test
+    fun `kaller bare ung-sak når sokos-perioden ligger utenfor oppslagsområdet`() {
+        runBlocking {
+            val periode = 10.april(2023) til 30.april(2023)
+            val oppslag = Ytelsesoppslag(periode, ungSakErPåslått = true)
+            val ungSakYtelse = listOf(Ytelse.Kjent(Ytelsetype.UNGDOMSPROGRAMYTELSE, "UNGDOMSPROGRAMYTELSE", perioder = listOf(periode)))
+            oppslag.ungSak.leggTilYtelser(oppslag.fnr, ungSakYtelse)
+
+            val ytelser = oppslag.hentYtelser()
+
+            oppslag.pdlKall shouldBe 0
+            oppslag.utbetaldata.oppslag.shouldBeEmpty()
+            oppslag.ungSak.oppslag shouldBe listOf(
+                UngSakFakeKlient.Oppslag(oppslag.fnr, periode = 1.mars(2023) til 30.april(2023)),
+            )
+            ytelser.value shouldBe ungSakYtelse
+            ytelser.oppslagsperiode shouldBe (1.mars(2023) til 30.april(2023))
+        }
+    }
+
+    @Test
+    fun `kaster når ytelser fra ung-sak ikke kan hentes`() {
+        runBlocking {
+            val oppslag = Ytelsesoppslag(2.januar(2023) til 30.januar(2023), ungSakErPåslått = true)
+            oppslag.ungSak.leggTilFeil(oppslag.fnr, feil = uventetStatus())
+
+            shouldThrow<IllegalStateException> {
+                oppslag.hentYtelser()
             }.message shouldStartWith "Kunne ikke hente ytelser fra ung-sak."
         }
     }
@@ -1256,31 +1264,51 @@ class HentSaksopplysingerServiceTest {
     @Test
     fun `kun gjeldende fødselsnummer sendes til ung-sak`() {
         runBlocking {
-            val periode: Periode = 2.januar(2023) til 30.januar(2023)
-            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
-            val gjeldende = Fnr.random()
             val tidligere = listOf(Fnr.random(), Fnr.random())
-            val utbetaldata = SokosUtbetaldataFakeClient()
-            val ungSak = UngSakFakeKlient()
+            val oppslag = Ytelsesoppslag(2.januar(2023) til 30.januar(2023), ungSakErPåslått = true, tidligere = tidligere)
+
+            oppslag.hentYtelser()
+
+            oppslag.utbetaldata.oppslag.map { it.identer } shouldBe listOf(nonEmptyListOf(oppslag.fnr) + tidligere)
+            oppslag.ungSak.oppslag.map { it.fnr } shouldBe listOf(oppslag.fnr)
+        }
+    }
+
+    /** [serviceMedTiltakshistorikk] setter dagens dato til 1. februar 2023. */
+    private inner class Ytelsesoppslag(
+        private val periode: Periode,
+        private val ungSakErPåslått: Boolean,
+        private val tidligere: List<Fnr> = emptyList(),
+    ) {
+        val fnr = Fnr.random()
+        val utbetaldata = SokosUtbetaldataFakeClient()
+        val ungSak = UngSakFakeKlient()
+        var pdlKall = 0
+            private set
+
+        suspend fun hentYtelser(): Ytelser {
+            val (tiltak, søknadstiltak) = ObjectMother.tiltakOgSøknadstiltak(
+                søknadFraOgMed = periode.fraOgMed,
+                søknadTilOgMed = periode.tilOgMed,
+            )
             val service = serviceMedTiltakshistorikk(
-                tiltak = tiltak.first,
-                fødselsnumre = { Fødselsnumre(gjeldende = it, tidligere = tidligere) },
+                tiltak = tiltak,
+                fødselsnumre = {
+                    pdlKall++
+                    Fødselsnumre(gjeldende = it, tidligere = tidligere)
+                },
                 sokosUtbetaldataClient = utbetaldata,
                 ungSakKlient = ungSak,
-                ungSakErPåslått = true,
+                ungSakErPåslått = ungSakErPåslått,
             )
-
-            service.hentSaksopplysningerFraRegistre(
-                fnr = gjeldende,
+            return service.hentSaksopplysningerFraRegistre(
+                fnr = fnr,
                 correlationId = CorrelationId.generate(),
-                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
-                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(søknadstiltak, periode.fraOgMed.atStartOfDay()),
+                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.internDeltakelseId),
                 sakId = SakId.random(),
                 inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
-            )
-
-            utbetaldata.oppslag.map { oppslag -> oppslag.identer } shouldBe listOf(nonEmptyListOf(gjeldende) + tidligere)
-            ungSak.oppslag.map { oppslag -> oppslag.fnr } shouldBe listOf(gjeldende)
+            ).ytelser
         }
     }
 

@@ -21,7 +21,10 @@ data class YtelserDbJson(
         BehandletFørFeature,
     }
 
-    /** [ytelsetype] er vår egen kode og er null for en ukjent ytelse; [kildetekst] er teksten fra sokos-utbetaldata. */
+    /**
+     * [ytelsetype] er vår egen kode og er null for en ukjent ytelse.
+     * [kildetekst] er teksten fra sokos-utbetaldata eller koden fra ung-sak.
+     */
     data class YtelseDbJson(
         val ytelsetype: String?,
         val kildetekst: String?,

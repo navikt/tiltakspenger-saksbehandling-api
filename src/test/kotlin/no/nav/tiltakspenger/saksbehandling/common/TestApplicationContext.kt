@@ -148,13 +148,14 @@ sealed class TestApplicationContext(
     meterRegistry: PrometheusMeterRegistry = PrometheusMeterRegistry(PrometheusConfig.DEFAULT),
     private val oppdragsversjonForNyeSaker: Oppdragsversjon = Oppdragsversjon.V2,
     tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+    erProd: Boolean = false,
 ) : ApplicationContext(
     gitHash = "fake-git-hash",
     clock = clock,
     meterRegistry = meterRegistry,
     utbetalingerFølgesOppFra = null,
     tilbakekrevingshendelsePolicy = TilbakekrevingshendelsePolicy.BeholdAlle,
-    erProd = false,
+    erProd = erProd,
     tillaterIdent = tillaterIdent,
 ) {
     override fun kafkaConfig(autoOffsetReset: String) = KafkaConfig(kafkaBrokers = LOKAL_KAFKA_BROKER)
@@ -520,7 +521,7 @@ sealed class TestApplicationContext(
             statistikkService = statistikkContext.statistikkService,
             meterRegistry = meterRegistry,
             utbetalingerFølgesOppFra = utbetalingerFølgesOppFra,
-            erProd = false,
+            erProd = erProd,
         ) {
             override val utbetalingsklient = utbetalingFakeKlient
             override val v3Simuleringsklient = utbetalingFakeKlient
@@ -703,7 +704,7 @@ sealed class TestApplicationContext(
     /**
      * Oppslagene mot [SokosUtbetaldataFakeClient], i mottatt rekkefølge.
      *
-     * Når ung-sak er påslått, følger `oppslagsperiode` i saksopplysningen ung-sak, og ved framtidige perioder blir utbetaldata aldri spurt.
+     * Når ung-sak er påslått, er `oppslagsperiode` i saksopplysningen den sammenslåtte perioden fra kildene som ble spurt, og ved framtidige perioder blir utbetaldata aldri spurt.
      * Opptaket viser derfor både om utbetaldata ble kalt og hvilken periode som ble sendt.
      */
     val utbetaldataOppslag: List<SokosUtbetaldataFakeClient.Oppslag> get() = sokosUtbetaldataFakeClient.oppslag

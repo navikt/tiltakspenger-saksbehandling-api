@@ -13,6 +13,7 @@ import no.nav.tiltakspenger.libs.httpklient.loggFeil
 import no.nav.tiltakspenger.libs.logging.Sikkerlogg
 import no.nav.tiltakspenger.libs.periode.Overlapp
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.libs.periode.leggSammen
 import no.nav.tiltakspenger.libs.periode.ÅpenPeriode
 import no.nav.tiltakspenger.libs.persistering.domene.SessionContext
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
@@ -238,7 +239,7 @@ class HentSaksopplysingerService(
         // Gjør et unntak for sokosperioden, siden måneden ikke nødvendigvis er utbetalt enda, henter vi fra 1. forrige måned.
         // Vi henter likevel aldri kortere tilbake i tid enn paddingen for andre ytelser.
         // Både sokos-utbetaldata og ung-sak starter fra samme oppslagsperiode for å unngå hull.
-        val sokosOgUngSakOppslagsperiodeFraOgMed = min(
+        val fellesOppslagsperiodeFraOgMed = min(
             saksopplysningsperiode.fraOgMed.minusMonths(1).withDayOfMonth(1),
             saksopplysningsperiode.medPaddingForAndreYtelser().fraOgMed,
         )
@@ -248,37 +249,28 @@ class HentSaksopplysingerService(
             fnr,
             correlationId,
             loggkontekst,
-            utbetaldataFraOgMed = sokosOgUngSakOppslagsperiodeFraOgMed,
+            utbetaldataFraOgMed = fellesOppslagsperiodeFraOgMed,
         )
 
         // ung-sak er per (14.12.2026) kun tilgjengelig i dev
-        if (ungSakErPåslått) {
-            val ytelserFraUngSak = hentYtelserFraUngSak(
-                saksopplysningsperiode,
-                fnr,
-                correlationId,
-                loggkontekst,
-                ungSakFraOgMed = sokosOgUngSakOppslagsperiodeFraOgMed,
-            )
-
-            return Ytelser.fromList(
-                ytelser = ytelserFraSokosUtbetaldata.ytelser + ytelserFraUngSak.ytelser,
-                oppslagsperiode = ytelserFraUngSak.oppslagsperiode,
-                oppslagstidspunkt = nå(clock),
-            )
-        } else {
-            return when (ytelserFraSokosUtbetaldata) {
-                is YtelserFraKilde.Hentet ->
-                    Ytelser.fromList(
-                        ytelser = ytelserFraSokosUtbetaldata.ytelser,
-                        oppslagsperiode = ytelserFraSokosUtbetaldata.oppslagsperiode,
-                        oppslagstidspunkt = nå(clock),
-                    )
-
-                YtelserFraKilde.IngenOppslagsperiode ->
-                    Ytelser.IkkeBehandlingsgrunnlag
+        val ytelserFraUngSak =
+            if (ungSakErPåslått) {
+                hentYtelserFraUngSak(
+                    saksopplysningsperiode,
+                    fnr,
+                    correlationId,
+                    loggkontekst,
+                    ungSakFraOgMed = fellesOppslagsperiodeFraOgMed,
+                )
+            } else {
+                YtelserFraKilde.IngenOppslagsperiode
             }
-        }
+
+        val sammenslåingAvYtelser = listOf(ytelserFraSokosUtbetaldata, ytelserFraUngSak)
+
+        return slåSammenYtelserOgPerioder(
+            hentetYtelser = sammenslåingAvYtelser.filterIsInstance<YtelserFraKilde.Hentet>(),
+        )
     }
 
     private suspend fun hentYtelserFraUngSak(
@@ -288,7 +280,7 @@ class HentSaksopplysingerService(
         loggkontekst: String,
         ungSakFraOgMed: LocalDate,
     ): YtelserFraKilde.Hentet {
-        // Perioden bygges fra starten av sokos-utbetaldata til slutten av saksopplysningsperioden for å unngå hull i perioden.
+        // Perioden bygges fra felles startdato til slutten av saksopplysningsperioden for å unngå hull mellom kildene.
         val ungSakPeriode = Periode(
             fraOgMed = ungSakFraOgMed,
             tilOgMed = saksopplysningsperiode.tilOgMed,
@@ -305,16 +297,16 @@ class HentSaksopplysingerService(
             throw IllegalStateException("Kunne ikke hente ytelser fra ung-sak. $loggkontekst")
         }
 
-        val ukjenteYtelserFraUngSak = ytelserFraUngSak.filterIsInstance<Ytelse.Ukjent>()
+        val ukjenteYtelser = ytelserFraUngSak.filterIsInstance<Ytelse.Ukjent>()
 
-        if (ukjenteYtelserFraUngSak.isNotEmpty()) {
-            val ukjenteKoderFraUngSak = ukjenteYtelserFraUngSak.mapNotNull { it.kildetekst }.distinct()
+        if (ukjenteYtelser.isNotEmpty()) {
+            val ukjenteKoder = ukjenteYtelser.mapNotNull { it.kildetekst }.distinct()
 
             logger.warn {
                 "Mottok ukjent ytelsestype fra ung-sak. $loggkontekst. $SE_SIKKERLOGG"
             }
             Sikkerlogg.warn {
-                "Mottok ukjent ytelsestype fra ung-sak: $ukjenteKoderFraUngSak. $loggkontekst"
+                "Mottok ukjent ytelsestype fra ung-sak: $ukjenteKoder. $loggkontekst"
             }
         }
 
@@ -331,9 +323,7 @@ class HentSaksopplysingerService(
         loggkontekst: String,
         utbetaldataFraOgMed: LocalDate,
     ): YtelserFraKilde {
-        // Vi henter også hele inneværende måned (men ikke lenger enn dagens dato, siden det er en begrensing de har).
-        // Klienten fikser det sistnevnte.
-        // Utbetaldata støtter senest dagens dato.
+        // Vi spør ut måneden saksopplysningsperioden slutter i, men sokos-utbetaldata godtar ikke datoer etter i dag.
         val utbetaldataTilOgMed = saksopplysningsperiode.tilOgMed.let {
             min(LocalDate.now(clock), it.withDayOfMonth(it.lengthOfMonth()))
         }
@@ -364,6 +354,25 @@ class HentSaksopplysingerService(
         return YtelserFraKilde.Hentet(
             ytelser = ytelserFraSokosUtbetaldata.ytelser,
             oppslagsperiode = utbetaldataPeriode,
+        )
+    }
+
+    private fun slåSammenYtelserOgPerioder(
+        hentetYtelser: List<YtelserFraKilde.Hentet>,
+    ): Ytelser {
+        if (hentetYtelser.isEmpty()) return Ytelser.IkkeBehandlingsgrunnlag
+
+        val sammenslåtteYtelser = hentetYtelser.flatMap { it.ytelser }
+
+        val sammenslåttePerioder = hentetYtelser.map { it.oppslagsperiode }.leggSammen()
+        require(sammenslåttePerioder.size == 1) {
+            "Forventet én sammenhengende oppslagsperiode uten hull etter sammenslåing, men fikk ${sammenslåttePerioder.size}."
+        }
+
+        return Ytelser.fromList(
+            ytelser = sammenslåtteYtelser,
+            oppslagsperiode = sammenslåttePerioder.single(),
+            oppslagstidspunkt = nå(clock),
         )
     }
 
@@ -400,15 +409,11 @@ class HentSaksopplysingerService(
     }
 
     private sealed interface YtelserFraKilde {
-        val ytelser: List<Ytelse>
-
         data class Hentet(
-            override val ytelser: List<Ytelse>,
+            val ytelser: List<Ytelse>,
             val oppslagsperiode: Periode,
         ) : YtelserFraKilde
 
-        data object IngenOppslagsperiode : YtelserFraKilde {
-            override val ytelser: List<Ytelse> = emptyList()
-        }
+        data object IngenOppslagsperiode : YtelserFraKilde
     }
 }

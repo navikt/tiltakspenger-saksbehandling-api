@@ -26,10 +26,12 @@ open class TestApplicationContextMedPostgres(
     idGenerators: IdGenerators,
     oppdragsversjonForNyeSaker: Oppdragsversjon = Oppdragsversjon.V2,
     tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
+    erProd: Boolean = false,
 ) : TestApplicationContext(
     clock,
     idGenerators,
     tilgangsmaskinFakeClient,
     oppdragsversjonForNyeSaker = oppdragsversjonForNyeSaker,
     tillaterIdent = tillaterIdent,
+    erProd = erProd,
 )

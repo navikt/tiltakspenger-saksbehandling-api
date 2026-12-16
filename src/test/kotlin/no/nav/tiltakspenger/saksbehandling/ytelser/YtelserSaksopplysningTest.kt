@@ -4,6 +4,7 @@ import arrow.core.nonEmptyListOf
 import io.kotest.assertions.json.shouldEqualJson
 import io.kotest.inspectors.forAll
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.common.fixedClockAt
@@ -25,6 +26,7 @@ import no.nav.tiltakspenger.saksbehandling.common.withTestApplicationContextAndP
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterSaksopplysningerForBehandlingId
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.opprettSøknadsbehandlingUnderBehandling
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UngSakFakeKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UtbetalingDtoTestEx
 import org.json.JSONObject
 import org.junit.jupiter.api.Test
@@ -40,7 +42,7 @@ import java.time.LocalDate
  * Den er ikke saksopplysningsperioden: startdatoen strekkes bakover til første dag i måneden før, fordi forrige måned ikke nødvendigvis er utbetalt enda, og sluttdatoen strekkes fram til siste dag i måneden saksopplysningsperioden slutter i.
  * Startdatoen strekkes likevel aldri kortere bakover enn 31 dager, som er paddingen for andre ytelser.
  * Utbetaldata godtar ikke datoer frem i tid, så sluttdatoen til utbetaldata kappes mot dagens dato.
- * Perioden vi spurte utbetaldata om leses av opptaket på faken, mens `oppslagsperiode` i kolonnen følger ung-sak når bryteren er på i [no.nav.tiltakspenger.saksbehandling.common.TestApplicationContext].
+ * Perioden vi spurte hver kilde om leses av opptaket på fakene, mens `oppslagsperiode` i kolonnen dekker alle datoene minst én kilde ble spurt om.
  */
 class YtelserSaksopplysningTest {
 
@@ -189,7 +191,7 @@ class YtelserSaksopplysningTest {
         pinnPeriodejustering(
             idag = 1.mai(2025),
             tiltaksperiode = 10.februar(2023) til 31.mars(2023),
-        ) { ytelser, _ ->
+        ) { ytelser, _, _ ->
             ytelser.getString("type") shouldBe "IngenTreff"
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
@@ -207,7 +209,7 @@ class YtelserSaksopplysningTest {
         pinnPeriodejustering(
             idag = 1.mai(2025),
             tiltaksperiode = 1.mars(2023) til 31.mars(2023),
-        ) { ytelser, _ ->
+        ) { ytelser, _, _ ->
             ytelser.getString("type") shouldBe "IngenTreff"
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
@@ -219,19 +221,20 @@ class YtelserSaksopplysningTest {
     /**
      * Deltakelsen starter allerede på en månedsstart, så bare sluttdatoen til utbetaldata flyttes til månedsslutt.
      * Dagens dato ligger langt etter deltakelsen, så kappingen mot dagens dato slår ikke inn.
-     * Kolonnen lagrer ung-sak-perioden (til saksopplysningsperiodens sluttdato) når ung-sak er påslått.
+     * Ung-sak spør fortsatt bare til deltakelsens sluttdato, mens kolonnen lagrer perioden som dekker begge kildene.
      */
     @Test
     fun `utbetaldata spør til månedsslutt når dagens dato har passert`() {
         pinnPeriodejustering(
             idag = 1.mai(2025),
             tiltaksperiode = 1.februar(2023) til 20.mars(2023),
-        ) { ytelser, oppslag ->
+        ) { ytelser, utbetaldataOppslag, ungSakOppslag ->
             ytelser.getString("type") shouldBe "IngenTreff"
-            oppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2023) til 31.mars(2023))
+            utbetaldataOppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2023) til 31.mars(2023))
+            ungSakOppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2023) til 20.mars(2023))
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
-                { "fraOgMed": "2023-01-01", "tilOgMed": "2023-03-20" }
+                { "fraOgMed": "2023-01-01", "tilOgMed": "2023-03-31" }
             """.trimIndent()
         }
     }
@@ -239,16 +242,17 @@ class YtelserSaksopplysningTest {
     /**
      * Deltakelsen løper ut april, men dagens dato er 10. mars.
      * Uten kappingen ville klienten kastet, siden utbetaldata ikke godtar datoer frem i tid.
-     * Ung-sak spør likevel frem til sluttdatoen for saksopplysningsperioden, som lagres i kolonnen.
+     * Ung-sak spør likevel frem til sluttdatoen for saksopplysningsperioden, som blir seneste sluttdato i kolonnen.
      */
     @Test
     fun `utbetaldata kappes mot dagens dato når deltakelsen løper videre`() {
         pinnPeriodejustering(
             idag = 10.mars(2025),
             tiltaksperiode = 1.februar(2025) til 20.april(2025),
-        ) { ytelser, oppslag ->
+        ) { ytelser, utbetaldataOppslag, ungSakOppslag ->
             ytelser.getString("type") shouldBe "IngenTreff"
-            oppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2025) til 10.mars(2025))
+            utbetaldataOppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2025) til 10.mars(2025))
+            ungSakOppslag.map { it.periode }.distinct() shouldBe listOf(1.januar(2025) til 20.april(2025))
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
                 { "fraOgMed": "2025-01-01", "tilOgMed": "2025-04-20" }
@@ -266,18 +270,36 @@ class YtelserSaksopplysningTest {
         pinnPeriodejustering(
             idag = 15.januar(2025),
             tiltaksperiode = 10.mars(2025) til 20.april(2025),
-        ) { ytelser, oppslag ->
+        ) { ytelser, utbetaldataOppslag, ungSakOppslag ->
             ytelser.getString("type") shouldBe "IngenTreff"
             //language=json
             ytelser.getJSONObject("oppslagsperiode").toString() shouldEqualJson """
                 { "fraOgMed": "2025-02-01", "tilOgMed": "2025-04-20" }
             """.trimIndent()
-            oppslag.shouldBeEmpty()
+            utbetaldataOppslag.shouldBeEmpty()
+            ungSakOppslag.map { it.periode }.distinct() shouldBe listOf(1.februar(2025) til 20.april(2025))
+        }
+    }
+
+    @Test
+    fun `i prod henter vi ytelser fra sokos uten å kalle ung-sak`() {
+        withTestApplicationContextAndPostgres(
+            clock = TikkendeKlokke(fixedClockAt(idag)),
+            erProd = true,
+        ) { tac ->
+            opprettSøknadsbehandlingUnderBehandling(
+                tac = tac,
+                tiltaksdeltakelse = tac.tiltaksdeltakelse(periode = deltakelsesperiode),
+                clock = fixedClockAt(idag),
+            )
+
+            tac.ungSakOppslag.shouldBeEmpty()
+            tac.utbetaldataOppslag.shouldNotBeEmpty()
         }
     }
 
     /**
-     * Starter en søknadsbehandling for en deltakelse i [tiltaksperiode] med dagens dato satt til [idag], og gir [sjekk] `ytelser`-objektet fra kolonnen og oppslagene faken mottok.
+     * Starter en søknadsbehandling for en deltakelse i [tiltaksperiode] med dagens dato satt til [idag], og gir [sjekk] `ytelser`-objektet fra kolonnen og oppslagene fakene mottok.
      *
      * Ingen ytelser seedes, så treffene er uinteressante her og varianten blir `IngenTreff` — det er oppslagsperioden som pinnes.
      * Byggeren får samme klokke som konteksten, slik at behandlingens egne tidsstempler ikke havner før dagens dato.
@@ -285,7 +307,11 @@ class YtelserSaksopplysningTest {
     private fun pinnPeriodejustering(
         idag: LocalDate,
         tiltaksperiode: Periode,
-        sjekk: (ytelser: JSONObject, oppslag: List<SokosUtbetaldataFakeClient.Oppslag>) -> Unit,
+        sjekk: (
+            ytelser: JSONObject,
+            utbetaldataOppslag: List<SokosUtbetaldataFakeClient.Oppslag>,
+            ungSakOppslag: List<UngSakFakeKlient.Oppslag>,
+        ) -> Unit,
     ) {
         withTestApplicationContextAndPostgres(clock = TikkendeKlokke(fixedClockAt(idag))) { tac ->
             val (_, _, behandling) = opprettSøknadsbehandlingUnderBehandling(
@@ -297,6 +323,7 @@ class YtelserSaksopplysningTest {
             sjekk(
                 JSONObject(tac.sessionFactory.hentYtelserJson(behandling.id)),
                 tac.utbetaldataOppslag,
+                tac.ungSakOppslag,
             )
         }
     }

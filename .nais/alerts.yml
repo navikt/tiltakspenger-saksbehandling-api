@@ -70,22 +70,24 @@ spec:
             namespace: tpts
             severity: warning
             send_resolved: "false"
-        # En ytelsestype fra sokos-utbetaldata som verken står i Ytelsetype eller utelatteYtelsestyper i saksbehandling-api, lagres som Ytelse.Ukjent på behandlingen og stopper automatisk behandling.
+        # En ytelsestype fra sokos-utbetaldata er ukjent hvis den verken står i SokosYtelsestyper.kt eller i utelatteYtelsestyper i saksbehandling-api.
+        # Både utbetalingsoversikten og saksopplysningene bruker telleren, men bare saksopplysningene lagrer typen som Ytelse.Ukjent på behandlingen.
         # Telleren nullstilles ved omstart, så varselet står til neste deploy og kommer tilbake hvis typen ses igjen.
         - alert: Ukjent ytelsestype fra utbetaldata
           expr: max by (ytelsestype) (tpts_saksbehandlingapi_utbetaldata_ukjente_ytelser_total{namespace="tpts", app="tiltakspenger-saksbehandling-api"}) > 0
           annotations:
-            consequence: 'Ytelsestypen «\{{ $labels.ytelsestype }}» fra sokos-utbetaldata er ukjent, lagres som «Ukjent ytelse» på behandlingen og stopper automatisk behandling.'
+            consequence: 'Ytelsestypen «\{{ $labels.ytelsestype }}» fra sokos-utbetaldata er ukjent. Hvis den inngår i saksopplysningene, vises den som «Ukjent ytelse» og stopper automatisk behandling ved overlapp med perioden vi vurderer.'
             action: 'Avgjør om typen fratar retten til tiltakspenger (tiltakspengeforskriften § 7), og legg den i Ytelsetype eller utelatteYtelsestyper i tiltakspenger-saksbehandling-api.'
           labels:
             namespace: tpts
             severity: warning
-        # En ytelsestype fra ung-sak som ikke står i UngSakYtelsestyper i saksbehandling-api, lagres som Ytelse.Ukjent på behandlingen og stopper automatisk behandling.
+        # En ytelsestype fra ung-sak er ukjent hvis den ikke står i UngSakYtelsestyper.kt i saksbehandling-api.
+        # Klienten teller koden før den validerer og filtrerer periodene, så varselet kan gå uten at vi lagrer Ytelse.Ukjent på behandlingen.
         # Telleren nullstilles ved omstart, så varselet står til neste deploy og kommer tilbake hvis typen ses igjen.
         - alert: Ukjent ytelsestype fra ung-sak
           expr: max by (ytelsestype) (tpts_saksbehandlingapi_ungsak_ukjente_ytelser_total{namespace="tpts", app="tiltakspenger-saksbehandling-api"}) > 0
           annotations:
-            consequence: 'Ytelsestypen «\{{ $labels.ytelsestype }}» fra ung-sak er ukjent, lagres som «Ukjent ytelse» på behandlingen og stopper automatisk behandling.'
+            consequence: 'Ytelsestypen «\{{ $labels.ytelsestype }}» fra ung-sak er ukjent. Hvis den inngår i saksopplysningene, vises den som «Ukjent ytelse» og stopper automatisk behandling ved overlapp med perioden vi vurderer.'
             action: 'Avgjør om typen fratar retten til tiltakspenger (tiltakspengeforskriften § 7). Legg den i Ytelsetype og UngSakYtelsestyper.kt, eller utelat den i ung-sak-klienten i tiltakspenger-saksbehandling-api.'
           labels:
             namespace: tpts

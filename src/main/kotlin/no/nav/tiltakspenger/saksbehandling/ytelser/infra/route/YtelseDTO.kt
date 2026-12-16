@@ -7,7 +7,8 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
 
 /**
  * Frontenden viser [ytelsetype] som den er, så teksten er skrevet for saksbehandlere.
- * [kildetekst] er teksten fra sokos-utbetaldata, som saksbehandlere kan sammenligne med andre flater som viser utbetalinger.
+ * [kildetekst] er teksten fra sokos-utbetaldata eller koden fra ung-sak.
+ * Saksbehandlere kan sammenligne den med andre flater som viser ytelser og utbetalinger.
  * TODO: Send koden og la frontenden eie visningsteksten.
  */
 data class YtelseDTO(
