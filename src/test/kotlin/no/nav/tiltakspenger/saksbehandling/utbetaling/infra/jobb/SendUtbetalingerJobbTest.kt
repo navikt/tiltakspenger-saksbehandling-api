@@ -11,7 +11,6 @@ import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
-import no.nav.tiltakspenger.libs.common.MeldekortId
 import no.nav.tiltakspenger.libs.common.fixedClock
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.periode.Periode
@@ -20,6 +19,7 @@ import no.nav.tiltakspenger.libs.periodisering.SammenhengendePeriodisering
 import no.nav.tiltakspenger.libs.persistering.test.common.TestSessionFactory
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
+import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregningDag.IkkeRettTilTiltakspenger
 import no.nav.tiltakspenger.saksbehandling.infra.metrikker.Utbetalingsmålinger
 import no.nav.tiltakspenger.saksbehandling.infra.setup.MdcKorrelasjon
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldekortvedtak.Meldekortvedtak
@@ -188,7 +188,11 @@ class SendUtbetalingerJobbTest {
         val oppsett = Oppsett()
         val beregning = oppsett.utbetaling.beregning
         val utbetaling = oppsett.utbetaling.copy(
-            beregning = beregning.copy(beregninger = beregning.beregninger.map { it.copy(meldekortId = MeldekortId.random()) }),
+            beregning = beregning.copy(
+                beregninger = beregning.beregninger.map { meldeperiode ->
+                    meldeperiode.copy(dager = meldeperiode.dager.map { dag -> if (dag.totalBeløp > 0) IkkeRettTilTiltakspenger(dag.dato) else dag })
+                },
+            ),
         )
         val sendtUtbetaling = SendtUtbetaling("req", "res", 202, alleredeMottattTidligere = false)
         every { oppsett.utbetalingRepo.hentForUtsjekk() } returns listOf(utbetaling)
@@ -198,7 +202,8 @@ class SendUtbetalingerJobbTest {
         oppsett.sendUtbetalingerJobb.sendUtbetalingerTilHelved()
 
         coVerify(exactly = 1) { oppsett.utbetalingsklient.iverksett(utbetaling.toUtbetalingRequestDTO(null), any()) }
-        oppsett.målinger.kontrollberegningFeilet.count() shouldBe 1.0
+        // Requesten lages fra den endrede beregningen, så avviket fanges også av kontrollen av utbetalingslinjene.
+        oppsett.målinger.kontrollberegningFeilet.count() shouldBe 2.0
     }
 
     @Test

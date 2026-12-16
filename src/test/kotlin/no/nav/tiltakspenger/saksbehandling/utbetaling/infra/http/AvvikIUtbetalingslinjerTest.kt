@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http
 
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldNotBe
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.dato.desember
 import no.nav.tiltakspenger.libs.dato.juni
@@ -48,6 +49,15 @@ class AvvikIUtbetalingslinjerTest {
         val endretForrigeJson = forrigeJson.replaceRange(beløp.range, """"beløp":${beløp.groupValues[1].toInt() + 1}""")
 
         avvik(andre.toUtbetalingRequestDTO(endretForrigeJson)).map { it.kjedeId } shouldContainExactly listOf(førsteKjede)
+    }
+
+    @Test
+    fun `godtar en annen stønadstype i en linje kopiert fra forrige utbetaling`() {
+        val forrigeJson = første.toUtbetalingRequestDTO(null)
+        val endretForrigeJson = forrigeJson.replace(Regex(""""stønadstype":"[A-Z_]+""""), """"stønadstype":"OPPFØLGING"""")
+        endretForrigeJson shouldNotBe forrigeJson
+
+        avvik(andre.toUtbetalingRequestDTO(endretForrigeJson)).shouldBeEmpty()
     }
 
     @Test

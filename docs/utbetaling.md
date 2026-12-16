@@ -44,8 +44,8 @@ Før sending beregner jobben utbetalingen på nytt fra behandlingen som er bereg
 Formålet er å fange opp utilsiktede eller ondsinnede endringer av den lagrede beregningen i databasen.
 Kontrollberegningen bruker sakens vedtak slik de var før vedtaket for utbetalingen ble opprettet.
 For meldekort beregnes dagene i meldekortbehandlingen, og for rammebehandlinger beregnes resultatet av behandlingen.
-Hver meldeperiode, dag og beløp sammenlignes, ikke bare totalbeløpet, så også endringer som går i null fanges.
-Id-en til meldeperiodeberegningene og beregningstidspunktet sammenlignes ikke.
+Det ordinære beløpet og barnetillegget sammenlignes for hver dag i hver meldeperiode, ikke bare totalbeløpet, så også endringer som går i null fanges.
+Kontrollen gjelder bare beløpene, så tiltakstype, dagstatus, id-er og beregningstidspunkt sammenlignes ikke.
 En beregningsdag med negativt beløp eller barnetillegg kan heller ikke leses fra databasen.
 Endres satsene eller beregningsreglene mens en utbetaling venter på sending, kan kontrollen slå ut uten at noe er galt.
 Kontrollen dekker ikke endringer i grunnlaget for beregningen, som meldekortdagene eller innvilgelsesperiodene.
@@ -62,7 +62,8 @@ En utbetalingsperiode som ligger utenfor meldeperioden sin, gir også treff.
 
 Requesten til Hel Ved inneholder også linjene for meldeperiodene som ikke er beregnet på nytt, kopiert fra den lagrede requesten til forrige utbetaling.
 For å fange endringer i de lagrede requestene kontrollberegner jobben alle utbetalingene i kjeden på saken fram til og med utbetalingen som sendes.
-Den siste kontrollberegningen av hver meldeperiode gjøres om til utbetalingslinjer, og disse sammenlignes med alle linjene i requesten per ukedag, barnetillegg og stønadstype.
+Den siste kontrollberegningen av hver meldeperiode gjøres om til utbetalingslinjer, og beløpene i disse sammenlignes med alle linjene i requesten per ukedag og barnetillegg.
+Stønadstypen sammenlignes ikke.
 For versjon 3 er det den lagrede requesten som kontrolleres.
 Eldre utbetalinger kontrollberegnes med dagens satser og regler, så kontrollen kan slå ut uten at noe er galt.
 Avvik og feil i denne kontrollen logges også bare som feil, og utbetalingen sendes likevel.

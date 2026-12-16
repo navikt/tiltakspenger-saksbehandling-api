@@ -1,14 +1,17 @@
 package no.nav.tiltakspenger.saksbehandling.utbetaling.domene
 
 import arrow.core.nonEmptyListOf
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.libs.common.TikkendeKlokke
 import no.nav.tiltakspenger.libs.dato.desember
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.juni
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.libs.tiltaksdeltakelse.TiltakstypeSomGirRett
 import no.nav.tiltakspenger.saksbehandling.barnetillegg.AntallBarn
 import no.nav.tiltakspenger.saksbehandling.beregning.BeregningId
+import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregningDag.IkkeRettTilTiltakspenger
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.barnetillegg
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.leggTilMeldekortBehandletAutomatisk
@@ -74,5 +77,25 @@ class KontrollberegningTest {
         beregning.stemmerMed(beregning.copy(beregninger = nonEmptyListOf(beregning.single(), annenMeldeperiode))) shouldBe false
         beregning.stemmerMed(beregning.copy(beregninger = nonEmptyListOf(annenMeldeperiode))) shouldBe false
         beregning.stemmerMed(beregning.copy(beregninger = beregning.beregninger.map { it.copy(id = BeregningId.random()) })) shouldBe true
+    }
+
+    @Test
+    fun `beregningen stemmer med en kontrollberegning med andre tiltakstyper, men ikke med et endret beløp på en dag`() {
+        val beregning = ObjectMother.lagBeregning(startDato = 5.januar(2026), tiltakstype = TiltakstypeSomGirRett.GRUPPE_AMO)
+        val medAnnenTiltakstype = ObjectMother.lagBeregning(
+            startDato = 5.januar(2026),
+            tiltakstype = TiltakstypeSomGirRett.ENKELTPLASS_AMO,
+            beregningKilde = beregning.beregningKilde,
+        )
+        val meldeperiode = beregning.single()
+        val utenBeløpFørsteDag = beregning.copy(
+            beregninger = nonEmptyListOf(
+                meldeperiode.copy(dager = meldeperiode.dager.mapIndexed { i, dag -> if (i == 0) IkkeRettTilTiltakspenger(dag.dato) else dag }),
+            ),
+        )
+        meldeperiode.dager.first().totalBeløp shouldBeGreaterThan 0
+
+        beregning.stemmerMed(medAnnenTiltakstype) shouldBe true
+        beregning.stemmerMed(utenBeløpFørsteDag) shouldBe false
     }
 }

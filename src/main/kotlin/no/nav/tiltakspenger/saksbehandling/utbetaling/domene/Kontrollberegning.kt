@@ -7,6 +7,7 @@ import no.nav.tiltakspenger.saksbehandling.beregning.MeldeperiodeBeregning
 import no.nav.tiltakspenger.saksbehandling.beregning.beregnMeldekort
 import no.nav.tiltakspenger.saksbehandling.beregning.beregnRammebehandling
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
+import java.time.LocalDate
 
 /**
  * Beregner utbetalingen på nytt ut fra behandlingen den kommer fra, med vedtakene på saken slik de var rett før vedtaket ble opprettet.
@@ -65,10 +66,20 @@ fun Sak.kontrollberegnGjeldendeMeldeperioder(utbetaling: VedtattUtbetaling): Lis
 }
 
 /**
- * Om [kontrollberegning] har de samme meldeperiodene, dagene og beløpene som beregningen.
- * Id-en til en meldeperiodeberegning lages på nytt ved hver beregning, og beregningstidspunktet kan avvike, så de sammenlignes ikke.
+ * Om [kontrollberegning] har de samme meldeperiodene, med samme ordinære beløp og barnetillegg hver dag, som beregningen.
+ * Kontrollen gjelder bare beløpene, så tiltakstype, dagstatus, id-er og beregningstidspunkt sammenlignes ikke.
  */
 fun Beregning.stemmerMed(kontrollberegning: Beregning?): Boolean =
-    kontrollberegning != null &&
-        beregninger.size == kontrollberegning.beregninger.size &&
-        beregninger.zip(kontrollberegning.beregninger).all { (lagret, kontroll) -> lagret.copy(id = kontroll.id) == kontroll }
+    kontrollberegning != null && beløpPerDag() == kontrollberegning.beløpPerDag()
+
+private data class BeløpForDag(
+    val kjedeId: MeldeperiodeKjedeId,
+    val dato: LocalDate,
+    val beløp: Int,
+    val beløpBarnetillegg: Int,
+)
+
+private fun Beregning.beløpPerDag(): List<BeløpForDag> =
+    beregninger.flatMap { meldeperiode ->
+        meldeperiode.dager.map { BeløpForDag(meldeperiode.kjedeId, it.dato, it.beløp, it.beløpBarnetillegg) }
+    }
