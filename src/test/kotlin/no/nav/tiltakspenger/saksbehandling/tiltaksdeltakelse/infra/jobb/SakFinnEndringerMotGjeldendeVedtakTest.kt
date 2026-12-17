@@ -765,6 +765,21 @@ class SakFinnEndringerMotGjeldendeVedtakTest {
     }
 
     @Test
+    fun `forlengelse inn i stansen av en annen deltakelse gir forlengelse`() {
+        val stansFraOgMed = iDag.minusMonths(1)
+        val annenDeltakelse = ObjectMother.tiltaksdeltakelse(fom = iDag.minusWeeks(3), tom = iDag.minusWeeks(1))
+        val sak = sakMedInnvilgelse()
+            .medStans(stansFraOgMed = stansFraOgMed)
+            .medInnvilgelse(innvilgelsesperiode = annenDeltakelse.lukketPeriode!!, innvilgetDeltakelse = annenDeltakelse)
+        val vedtakForAnnenDeltakelse = sak.rammevedtaksliste.verdi.last()
+        val nySluttdato = iDag.plusMonths(2)
+
+        sak.finnEndringerForDeltakelse(annenDeltakelse.internDeltakelseId, annenDeltakelse.medPeriode(tilOgMed = nySluttdato).tilLibsDeltakelse(), clock)
+            .shouldBeInstanceOf<Endret>() shouldBeEksakt
+            Endret(Forlengelse(nySluttdato), AutomatiskRevurderingAvEndring.Forlengelse(vedtakForAnnenDeltakelse.id))
+    }
+
+    @Test
     fun `åpen manuell behandling som allerede kjenner nå-tilstanden gir ingen endringer`() {
         val nåtilstand = deltakelse.medPeriode(tilOgMed = deltakelse.periode.tilOgMed!!.plusMonths(1))
         val sak = sakMedInnvilgelse()

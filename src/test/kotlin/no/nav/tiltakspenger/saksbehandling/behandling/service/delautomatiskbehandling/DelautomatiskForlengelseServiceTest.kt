@@ -13,6 +13,7 @@ import no.nav.tiltakspenger.libs.common.getOrFail
 import no.nav.tiltakspenger.libs.common.nå
 import no.nav.tiltakspenger.libs.dato.april
 import no.nav.tiltakspenger.libs.dato.august
+import no.nav.tiltakspenger.libs.dato.februar
 import no.nav.tiltakspenger.libs.dato.januar
 import no.nav.tiltakspenger.libs.dato.juli
 import no.nav.tiltakspenger.libs.dato.juni
@@ -1065,6 +1066,54 @@ class DelautomatiskForlengelseServiceTest {
             tac.behandleForlengelseAutomatisk(revurdering)
 
             tac.hentRevurdering(sak, revurdering).skalVæreOverlattTilSaksbehandler(ManueltBehandlesGrunn.FORLENGELSE_VEDTAKET_ER_STANSET_ELLER_OPPHORT)
+        }
+    }
+
+    /**
+     * Tiltak A er innvilget og stanset fra 1. mars, etter at deltakelsen ble avbrutt.
+     * Tiltak B er innvilget i april, inne i stansperioden, og forlenges over resten av stansen.
+     */
+    @Test
+    fun `stans av et annet tiltak hindrer ikke automatisk forlengelse - fylles ut og iverksettes`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val deltakelseA = tac.tiltaksdeltakelse(5.januar(2025) til 30.juni(2025))
+            val (sak) = iverksettSøknadsbehandling(
+                tac = tac,
+                tiltaksdeltakelse = deltakelseA,
+                innvilgelsesperioder = innvilgelsesperioder(deltakelseA.lukketPeriode!!, deltakelseA),
+            )
+            val (_, stans) = iverksettRevurderingStans(tac = tac, sakId = sak.id, stansFraOgMed = 1.mars(2025))
+            tac.oppdaterTiltaksdeltakelse(
+                sak.fnr,
+                deltakelseA.medPeriode(tilOgMed = 28.februar(2025)).copy(deltakelseStatus = TiltakDeltakerstatus.Avbrutt),
+            )
+            val deltakelseB = tac.tiltaksdeltakelse(1.april(2025) til 30.april(2025))
+            val (_, _, vedtakB) = iverksettSøknadsbehandling(
+                tac = tac,
+                sakId = sak.id,
+                fnr = sak.fnr,
+                tiltaksdeltakelse = deltakelseB,
+                innvilgelsesperioder = innvilgelsesperioder(deltakelseB.lukketPeriode!!, deltakelseB),
+            )
+            val revurdering = tac.opprettAutomatiskForlengelse(
+                sak = sak,
+                tiltaksdeltakelse = deltakelseB,
+                nåtilstand = deltakelseB.medPeriode(tilOgMed = 30.juni(2025)),
+            )
+
+            tac.behandleForlengelseAutomatisk(revurdering)
+
+            tac.hentRevurdering(sak, revurdering).also {
+                it.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
+                it.manueltBehandlesGrunner.shouldBeEmpty()
+                it.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>().also { forlengelse ->
+                    forlengelse.forlenger shouldBe ForlengerRammevedtak(rammevedtakId = vedtakB.id, forlengesFraOgMed = 1.mai(2025))
+                    forlengelse.omgjørRammevedtak.rammevedtakIDer shouldBe listOf(stans.id)
+                }
+                it.innvilgelsesperioder.shouldNotBeNull().totalPeriode shouldBe (1.mai(2025) til 30.juni(2025))
+            }
+            taRammebehandlinger(tac, listOf(sak.id to revurdering.id), saksbehandler = ObjectMother.beslutter()).shouldNotBeNull()
+            iverksettForBehandlingId(tac, sak.id, revurdering.id).shouldNotBeNull()
         }
     }
 

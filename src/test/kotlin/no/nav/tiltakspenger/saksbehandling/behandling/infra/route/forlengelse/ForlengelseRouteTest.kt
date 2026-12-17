@@ -53,6 +53,7 @@ import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother.innvilgels
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.forhåndsvisVedtaksbrevForBehandlingId
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettForBehandlingId
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettRevurderingInnvilgelse
+import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettRevurderingStans
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.iverksettSøknadsbehandling
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.oppdaterForlengelse
 import no.nav.tiltakspenger.saksbehandling.routes.RouteBehandlingBuilder.sendRevurderingTilBeslutningForBehandlingId
@@ -1180,6 +1181,78 @@ class ForlengelseRouteTest {
                 forventet = feil(409),
                 medJsonBody = { it.skalHaFeilkode("forlengelsesgrunnlaget_er_endret") },
             ).shouldBeNull()
+        }
+    }
+
+    /**
+     * Tiltak A er innvilget hele deltakelsen og stanset fra 1. mars.
+     * Tiltak B er innvilget i april, inne i stansperioden, og forlenges over resten av stansen.
+     */
+    @Test
+    fun `stans av ett tiltak hindrer ikke forlengelse av et annet tiltak`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val deltakelseA = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+            val (sak) = iverksettSøknadsbehandling(
+                tac = tac,
+                tiltaksdeltakelse = deltakelseA,
+                innvilgelsesperioder = innvilgelsesperioder(deltakelseA.lukketPeriode!!, deltakelseA),
+            )
+            val (_, stans) = iverksettRevurderingStans(tac, sak.id, stansFraOgMed = 1.mars(2025))
+            val deltakelseB = tac.tiltaksdeltakelse(1.april(2025) til 31.juli(2025))
+            val (sakMedB, _, vedtakB) = iverksettSøknadsbehandling(
+                tac = tac,
+                sakId = sak.id,
+                fnr = sak.fnr,
+                tiltaksdeltakelse = deltakelseB,
+                innvilgelsesperioder = innvilgelsesperioder(1.april(2025) til 30.april(2025), deltakelseB),
+            )
+
+            sakMedB.rammevedtaksliste.forlengelseAv(vedtakB.id) shouldBe ForlengerRammevedtak(vedtakB.id, 1.mai(2025))
+
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtakB.id)!!
+            oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                tilOgMed = 31.juli(2025),
+                begrunnelseVilkårsvurdering = "Tiltaket er forlenget",
+                fritekstTilVedtaksbrev = "Vedtaket ditt er forlenget",
+            ).second.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
+                .omgjørRammevedtak.rammevedtakIDer shouldBe listOf(stans.id)
+            sendTilBeslutningOgTa(tac, sak.id, forlengelse)
+            iverksettForBehandlingId(tac, sak.id, forlengelse.id).shouldNotBeNull()
+
+            tac.sakContext.sakRepo.hentForSakId(sak.id)!!.rammevedtaksliste.innvilgetTidslinje.perioderMedVerdi.toList()
+                .map { it.periode to it.verdi.rammebehandling.id } shouldBe listOf(
+                (1.januar(2025) til 28.februar(2025)) to sak.rammevedtaksliste.first().rammebehandling.id,
+                (1.april(2025) til 30.april(2025)) to vedtakB.rammebehandling.id,
+                (1.mai(2025) til 31.juli(2025)) to forlengelse.id,
+            )
+        }
+    }
+
+    /**
+     * Tiltaket er innvilget hele deltakelsen, stanset fra 1. april og innvilget på nytt 1. til 15. april.
+     * Stansen fra 16. april gjelder også tiltaket i vedtaket fra april, så det kan ikke forlenges over stansen.
+     */
+    @Test
+    fun `stans av samme tiltak hindrer fortsatt forlengelse`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val deltakelse = tac.tiltaksdeltakelse(1.januar(2025) til 30.juni(2025))
+            val (sak) = iverksettSøknadsbehandling(
+                tac = tac,
+                tiltaksdeltakelse = deltakelse,
+                innvilgelsesperioder = innvilgelsesperioder(deltakelse.lukketPeriode!!, deltakelse),
+            )
+            iverksettRevurderingStans(tac, sak.id, stansFraOgMed = 1.april(2025))
+            val (sakMedNyInnvilgelse, nyInnvilgelse) = iverksettRevurderingInnvilgelse(
+                tac = tac,
+                sakId = sak.id,
+                innvilgelsesperioder = innvilgelsesperioder(1.april(2025) til 15.april(2025), deltakelse),
+            )
+
+            sakMedNyInnvilgelse.rammevedtaksliste.forlengelseAv(nyInnvilgelse.id).shouldBeNull()
+            startForlengelse(tac, sak.id, nyInnvilgelse.id, forventet = feil(400)).shouldBeNull()
         }
     }
 }

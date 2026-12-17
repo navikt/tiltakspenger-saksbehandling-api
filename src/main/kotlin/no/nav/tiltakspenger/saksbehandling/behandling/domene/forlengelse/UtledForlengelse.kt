@@ -23,12 +23,13 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.oppdater.KanIkkeFor
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.resultat.Revurderingsresultat
 import no.nav.tiltakspenger.saksbehandling.omgjøring.OmgjørRammevedtak
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
+import no.nav.tiltakspenger.saksbehandling.vedtak.forlengelsenKanDekke
 
 /**
  * Verdiene en forlengelse lagres og beregnes med, utledet fra periodene saksbehandler har valgt og vedtaket som forlenges.
  *
- * @param omgjørRammevedtak Delen av vedtaket som forlenges, som forlengelsen overlapper.
- * Er tom når forlengelsen starter dagen etter vedtaket.
+ * @param omgjørRammevedtak Delen av vedtaket som forlenges, og stans eller opphør av andre tiltaksdeltakelser, som forlengelsen overlapper.
+ * Er tom når forlengelsen starter dagen etter vedtaket og ikke overlapper andre vedtak.
  */
 data class UtledetForlengelse(
     val innvilgelsesperioder: IkkeTomPeriodisering<InnvilgelsesperiodeKommando>,
@@ -51,7 +52,7 @@ data class UtledetForlengelse(
  * Dagene i hullene innvilges ikke, som ved en innvilgelse.
  * Starter den inne i vedtaket, omgjør den slutten av vedtaket, og tiltaksdeltakelsene som er innvilget der, må videreføres.
  * Hver tiltaksdeltakelse i saksopplysningene må dekke periodene den innvilges for i forlengelsen.
- * Forlengelsen kan ikke overlappe andre vedtak, og kan ikke ha reversert opphør.
+ * Forlengelsen kan ikke ha reversert opphør, og kan bare overlappe andre vedtak der de stanser eller opphører andre tiltaksdeltakelser, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelsenKanDekke].
  *
  * @param barnetillegg Barnetillegget saksbehandler har valgt.
  * Overlapper forlengelsen vedtaket, må det være likt vedtaket i overlappen, mens antall dager per meldeperiode kan endres der.
@@ -117,13 +118,13 @@ fun Sak.utledForlengelse(
     }
 
     val omgjørRammevedtak = rammevedtaksliste.finnVedtakSomOmgjøres(forlengelsesperiode)
-    if (omgjørRammevedtak.rammevedtakIDer.any { it != forlenger.rammevedtakId }) {
+    if (!rammevedtaksliste.forlengelsenKanDekke(rammevedtaksliste.hentRammevedtakForId(forlenger.rammevedtakId), forlengelsesperiode)) {
         return KanIkkeForlenge.OverlapperAndreVedtak(forlengelsesperiode).left()
     }
 
     val videreførtPeriode = when {
-        omgjørRammevedtak.isEmpty() -> null
-        else -> Periode(forlengelsesperiode.fraOgMed, forlenger.sisteInnvilgedeDag)
+        forlengelsesperiode.fraOgMed < forlenger.forlengesFraOgMed -> Periode(forlengelsesperiode.fraOgMed, forlenger.sisteInnvilgedeDag)
+        else -> null
     }
     if (videreførtPeriode != null) {
         tiltaksdeltakelserIVedtaket.forEach { tiltaksdeltakelse ->

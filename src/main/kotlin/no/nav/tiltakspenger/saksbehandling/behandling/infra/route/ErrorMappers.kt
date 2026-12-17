@@ -113,7 +113,7 @@ fun KanIkkeOppdatereBehandling.tilStatusOgErrorJson(): Pair<HttpStatusCode, Erro
     )
 
     is KanIkkeForlenge.OverlapperAndreVedtak -> HttpStatusCode.BadRequest to ErrorJson(
-        "Forlengelsen ${this.forlengelsesperiode} overlapper andre vedtak",
+        "Forlengelsen ${this.forlengelsesperiode} overlapper et annet vedtak som innvilger, eller en stans eller et opphør av tiltaksdeltakelsene som forlenges",
         "forlengelse_overlapper_andre_vedtak",
     )
 

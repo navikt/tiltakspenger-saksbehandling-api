@@ -108,15 +108,16 @@ sealed interface Revurderingsresultat : Rammebehandlingsresultat {
      *
      * Vedtaksperioden og innvilgelsesperioden vil være 1-1.
      * Hver tiltaksdeltakelse kan forlenges fra dagen etter at den sist var innvilget i vedtaket, så forlengelsen kan starte før [ForlengerRammevedtak.forlengesFraOgMed].
-     * Da omgjør den slutten av vedtaket som forlenges, og ingen andre vedtak.
+     * Da omgjør den slutten av vedtaket som forlenges.
+     * Forlengelsen kan også omgjøre stans eller opphør av andre tiltaksdeltakelser, men ikke andre innvilgelser, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelsenKanDekke].
      * Når man oppretter forlengelsen, har man ikke tatt stilling til periodene ennå, og [innvilgelsesperioder] og [barnetillegg] er null.
      *
      * @param harEndretBarnetillegg Om saksbehandler har valgt barnetillegget selv.
      * Er det false, er barnetillegget utledet fra vedtaket som forlenges, og utledes på nytt ved neste oppdatering.
      * @param kanIkkeUtledeBarnetillegg Om barnetillegget ikke kunne utledes fra vedtaket som forlenges ved siste oppdatering.
      * Da er antall barn i vedtaket videreført uendret, og saksbehandler må vurdere barnetillegget selv, så [harEndretBarnetillegg] er alltid true.
-     * @param omgjørRammevedtak Delen av vedtaket som forlenges, som forlengelsen overlapper.
-     * Er tom når forlengelsen starter dagen etter vedtaket.
+     * @param omgjørRammevedtak Delen av vedtaket som forlenges, og stans eller opphør av andre tiltaksdeltakelser, som forlengelsen overlapper.
+     * Er tom når forlengelsen starter dagen etter vedtaket og ikke overlapper andre vedtak.
      */
     data class Forlengelse(
         val forlenger: ForlengerRammevedtak,
@@ -139,9 +140,6 @@ sealed interface Revurderingsresultat : Rammebehandlingsresultat {
                 }
             } else {
                 require(omgjørRammevedtak.isEmpty()) { "Forlengelsen kan ikke omgjøre vedtak før den har innvilgelsesperioder" }
-            }
-            require(omgjørRammevedtak.rammevedtakIDer.all { it == forlenger.rammevedtakId }) {
-                "Forlengelsen kan bare omgjøre vedtaket den forlenger, ${forlenger.rammevedtakId}, men omgjør ${omgjørRammevedtak.rammevedtakIDer}"
             }
             if (harEndretBarnetillegg) {
                 require(barnetillegg != null) { "Forlengelsen har valgt barnetillegg, men mangler barnetillegg" }

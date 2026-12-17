@@ -85,6 +85,10 @@ enum class ManueltBehandlesGrunn {
      */
     FORLENGELSE_KAN_IKKE_UTLEDE_BARNETILLEGG,
 
+    /**
+     * Forlengelsen overlapper et annet vedtak som innvilger, eller en stans eller et opphør som også gjelder tiltaksdeltakelsen som forlenges.
+     * En stans eller et opphør av andre tiltaksdeltakelser gir ikke denne grunnen.
+     */
     FORLENGELSE_OVERLAPPER_ANDRE_VEDTAK,
     FORLENGELSE_OVERLAPPENDE_TILTAK,
 

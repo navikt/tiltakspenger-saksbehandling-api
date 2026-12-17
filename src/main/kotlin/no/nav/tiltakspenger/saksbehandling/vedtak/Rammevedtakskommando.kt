@@ -33,7 +33,7 @@ sealed interface Rammevedtakskommando {
     ) : Rammevedtakskommando
 
     /**
-     * Vedtaket er innvilget helt frem til slutten av vedtaksperioden, og dagen etter dekkes ikke av et annet vedtak.
+     * Vedtaket er innvilget helt frem til slutten av vedtaksperioden, og forlengelsen kan dekke dagen etter, se [forlengelsenKanDekke].
      * Saksbehandler kan kun velge ny til og med-dato.
      * Se [forlengelseAv].
      */

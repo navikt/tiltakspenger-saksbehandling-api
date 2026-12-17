@@ -24,6 +24,7 @@ import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltaksdeltakerId
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.harSammeDeltakelsesmengde
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.jobb.tilDeltakelsestilstand
+import no.nav.tiltakspenger.saksbehandling.vedtak.forlengelsenKanDekke
 import java.time.LocalDate
 
 /**
@@ -153,7 +154,8 @@ fun Sak.utledAutomatiskForlengelse(
         null
     }
 
-    if (innvilgelsesperiode != null && rammevedtaksliste.tidslinje.overlapper(innvilgelsesperiode)) {
+    // En stans eller et opphør av andre tiltaksdeltakelser hindrer ikke forlengelsen.
+    if (innvilgelsesperiode != null && !rammevedtaksliste.forlengelsenKanDekke(gjeldende!!.verdi, innvilgelsesperiode)) {
         grunner.add(ManueltBehandlesGrunn.FORLENGELSE_OVERLAPPER_ANDRE_VEDTAK)
     }
 
