@@ -221,7 +221,7 @@ data class Rammevedtaksliste(
     /**
      * Sann når [forlengelse] fortsatt kan sendes til beslutning eller iverksettes.
      * I tillegg til [kanFortsattForlenges] kan et annet vedtak ha blitt iverksatt for en senere del av forlengelsen etter at den ble lagret.
-     * Forlengelsen kan bare omgjøre slutten av vedtaket den forlenger, så den må fortsatt omgjøre det samme som da den ble lagret.
+     * Forlengelsen må fortsatt omgjøre det samme som da den ble lagret, det vil si slutten av vedtaket den forlenger og eventuelle stans eller opphør av andre tiltaksdeltakelser.
      */
     fun kanFortsattForlenges(forlengelse: Revurderingsresultat.Forlengelse): Boolean {
         return kanFortsattForlenges(forlengelse.forlenger) &&

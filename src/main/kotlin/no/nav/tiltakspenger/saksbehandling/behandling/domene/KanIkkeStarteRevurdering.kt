@@ -23,7 +23,7 @@ sealed interface KanIkkeStarteRevurdering : Loggbar {
     }
 
     /**
-     * Vedtaket er ikke innvilget helt frem til slutten av vedtaksperioden, eller dagen etter dekkes av et annet vedtak.
+     * Vedtaket er ikke innvilget helt frem til slutten av vedtaksperioden, eller dagen etter dekkes av et annet vedtak som innvilger, eller av en stans eller et opphør av tiltaket.
      * Tilsvarer at [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv] er null.
      */
     data class VedtaketKanIkkeForlenges(

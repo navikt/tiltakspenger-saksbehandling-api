@@ -45,6 +45,10 @@ sealed interface KanIkkeForlenge : KanIkkeOppdatereBehandling {
     /** Bare tiltaksdeltakelser med gyldig deltakelse kan forlenges. */
     data object KanIkkeHaReversertOpphør : KanIkkeForlenge
 
+    /**
+     * Forlengelsen overlapper et annet vedtak som innvilger, eller en stans eller et opphør som også gjelder tiltaksdeltakelsene som forlenges.
+     * Se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelsenKanDekke].
+     */
     data class OverlapperAndreVedtak(val forlengelsesperiode: Periode) : KanIkkeForlenge
 
     /** Tiltaksdeltakelsen var ikke innvilget i vedtaket som forlenges, eller varer ikke lenger enn vedtaket. */

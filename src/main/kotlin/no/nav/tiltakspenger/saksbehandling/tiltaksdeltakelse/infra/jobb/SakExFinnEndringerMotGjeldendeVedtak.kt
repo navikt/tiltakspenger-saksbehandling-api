@@ -364,6 +364,7 @@ private fun andreEndringer(
  * Innvilgelsen må også ha gått helt frem til deltakelsens tidligere sluttdato, se [GjeldendeInnvilgelse.erInnvilgetTilDeltakelsensSluttdato].
  * Ellers gir den en ubestemt revurdering, også når deltakelsesmengden er endret samtidig.
  * Vedtaket kan for eksempel ikke forlenges når det er stanset eller opphørt, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelseAv].
+ * En stans eller et opphør av andre deltakelser hindrer ikke forlengelsen, se [no.nav.tiltakspenger.saksbehandling.vedtak.forlengelsenKanDekke].
  * Forlengelsen behandles automatisk etter at den er opprettet, se [no.nav.tiltakspenger.saksbehandling.behandling.domene.automatiskForlengelse.utledAutomatiskForlengelse].
  * - Endret startdato, sluttdato eller deltakelsesmengde gir omgjøring.
  * Det gjelder også et avbrudd med endret startdato eller deltakelsesmengde, og da berøres også vedtakene som innvilger dagene fra avbruddet.

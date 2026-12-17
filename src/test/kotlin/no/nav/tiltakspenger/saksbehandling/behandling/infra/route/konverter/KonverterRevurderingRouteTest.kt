@@ -112,7 +112,7 @@ class KonverterRevurderingRouteTest {
                 revurderingType = "FORLENGELSE",
                 rammevedtakIdSomForlenges = ukjentVedtakId,
                 forventet = feil(
-                    "Vedtaket kan ikke forlenges fordi det ikke er innvilget helt frem til slutten av vedtaksperioden, eller fordi dagen etter dekkes av et annet vedtak.",
+                    "Vedtaket kan ikke forlenges fordi det ikke er innvilget helt frem til slutten av vedtaksperioden, eller fordi dagen etter dekkes av et annet vedtak som innvilger, eller av en stans eller et opphør av tiltaket.",
                     "vedtak_kan_ikke_forlenges",
                 ),
             ).shouldBeNull()
