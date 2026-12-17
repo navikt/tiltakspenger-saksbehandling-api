@@ -53,13 +53,20 @@ fun Rammevedtaksliste.forlengelseAv(vedtakId: VedtakId): ForlengerRammevedtak? {
  * Forlengelsen kan omgjøre slutten av [forlenget], og en stans eller et opphør av andre tiltaksdeltakelser enn dem [forlenget] innvilger.
  * Den kan ikke dekke dager et annet vedtak innvilger.
  * Den kan heller ikke dekke dager der en av tiltaksdeltakelsene i [forlenget] har vært innvilget i et vedtak, siden stansen eller opphøret da også gjelder dem.
+ * Den kan heller ikke dekke dager [forlenget] selv opphører etter siste innvilgede dag.
  */
 fun Rammevedtaksliste.forlengelsenKanDekke(forlenget: Rammevedtak, periode: Periode): Boolean {
+    val innvilgelsesperioder = forlenget.innvilgelsesperioder!!
+    val sisteInnvilgedeDag = innvilgelsesperioder.tilOgMed
+    if (forlenget.periode.tilOgMed > sisteInnvilgedeDag && periode.overlapperMed(sisteInnvilgedeDag.plusDays(1) til forlenget.periode.tilOgMed)) {
+        return false
+    }
+
     val andreVedtak = tidslinje.krymp(periode).perioderMedVerdi.filter { it.verdi.id != forlenget.id }
     if (andreVedtak.isEmpty()) return true
     if (andreVedtak.any { innvilgetTidslinje.overlapper(it.periode) }) return false
 
-    val tiltaksdeltakelser = forlenget.innvilgelsesperioder!!.valgteTiltaksdeltagelser.verdier
+    val tiltaksdeltakelser = innvilgelsesperioder.valgteTiltaksdeltagelser.verdier
         .flatMap { deltakelser -> deltakelser.map { it.internDeltakelseId } }
         .toSet()
     return vedtakUtenAvslag.none { vedtak ->

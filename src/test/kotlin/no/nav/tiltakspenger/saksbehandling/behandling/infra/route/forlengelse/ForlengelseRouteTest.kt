@@ -1232,6 +1232,45 @@ class ForlengelseRouteTest {
     }
 
     /**
+     * Tiltak B sluttet i februar, så forlengelsen starter inne i vedtaket og viderefører resten av det.
+     * Tiltak C er innvilget fra april og stanset, og forlengelsen omgjør både slutten av vedtaket og stansen.
+     */
+    @Test
+    fun `forlengelse som viderefører vedtaket, kan også omgjøre stans av et annet tiltak`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak, vedtak, deltakelser) = iverksettVedtakDerBSlutterIFebruar(tac)
+            val a = deltakelser.first.internDeltakelseId
+            val b = deltakelser.second.internDeltakelseId
+            val deltakelseC = tac.tiltaksdeltakelse(1.april(2025) til 30.juni(2025))
+            iverksettSøknadsbehandling(
+                tac = tac,
+                sakId = sak.id,
+                fnr = sak.fnr,
+                tiltaksdeltakelse = deltakelseC,
+                innvilgelsesperioder = innvilgelsesperioder(deltakelseC.lukketPeriode!!, deltakelseC),
+            )
+            val (_, stans) = iverksettRevurderingStans(tac, sak.id, stansFraOgMed = 1.april(2025))
+            val (_, forlengelse) = startForlengelse(tac, sak.id, vedtak.id)!!
+
+            val (_, oppdatert) = oppdaterForlengelse(
+                tac = tac,
+                sakId = sak.id,
+                behandlingId = forlengelse.id,
+                innvilgelsesperioder = forlengelsesperioder(
+                    tiltak = listOf(a to listOf(1.mars(2025) til 31.mai(2025)), b to listOf(1.mars(2025) til 31.mai(2025))),
+                    antallDager = listOf((1.mars(2025) til 31.mai(2025)) to 10),
+                ),
+            )
+            oppdatert.resultat.shouldBeInstanceOf<Revurderingsresultat.Forlengelse>()
+                .omgjørRammevedtak.rammevedtakIDer shouldBe listOf(vedtak.id, stans.id)
+
+            sendTilBeslutningOgTa(tac, sak.id, oppdatert)
+            val (_, forlengelsesvedtak) = iverksettForBehandlingId(tac, sak.id, forlengelse.id)!!
+            forlengelsesvedtak.omgjørRammevedtak.perioder shouldBe listOf(1.mars(2025) til 31.mars(2025), 1.april(2025) til 31.mai(2025))
+        }
+    }
+
+    /**
      * Tiltaket er innvilget hele deltakelsen, stanset fra 1. april og innvilget på nytt 1. til 15. april.
      * Stansen fra 16. april gjelder også tiltaket i vedtaket fra april, så det kan ikke forlenges over stansen.
      */

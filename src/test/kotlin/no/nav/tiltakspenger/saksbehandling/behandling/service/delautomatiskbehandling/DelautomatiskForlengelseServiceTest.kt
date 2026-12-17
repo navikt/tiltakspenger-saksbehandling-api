@@ -380,6 +380,24 @@ class DelautomatiskForlengelseServiceTest {
         }
     }
 
+    /**
+     * Omgjøringen innvilger til den forkortede sluttdatoen og opphører resten av vedtaksperioden.
+     * Forlengelsen ville reversert opphøret av samme tiltak.
+     */
+    @Test
+    fun `innvilgelsen er omgjort til forkortet deltakelse og resten opphørt før forlengelsen behandles - overlates til saksbehandler`() {
+        withTestApplicationContextAndPostgres { tac ->
+            forlengOgBehandleAutomatisk(
+                tac,
+                førBehandling = { sak ->
+                    val deltakelse = sak.rammevedtaksliste.single().rammebehandling.saksopplysninger.tiltaksdeltakelser.single()
+                    tac.oppdaterTiltaksdeltakelse(sak.fnr, deltakelse.medPeriode(tilOgMed = 30.april(2025)))
+                    omgjørInnvilgelsenTilOgMed(tac, sak, 30.april(2025))
+                },
+            ).skalVæreOverlattTilSaksbehandler(ManueltBehandlesGrunn.FORLENGELSE_OVERLAPPER_ANDRE_VEDTAK)
+        }
+    }
+
     /** Omgjør søknadsbehandlingens vedtak slik at deltakelsen bare er innvilget til og med [tilOgMed], og resten av vedtaksperioden opphøres. */
     private suspend fun ApplicationTestBuilder.omgjørInnvilgelsenTilOgMed(tac: TestApplicationContextMedPostgres, sak: Sak, tilOgMed: LocalDate) {
         val vedtak = sak.rammevedtaksliste.single()
