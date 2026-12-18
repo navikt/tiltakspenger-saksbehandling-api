@@ -1,5 +1,6 @@
 package no.nav.tiltakspenger.saksbehandling.person.infra.http
 
+import arrow.core.right
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.containing
 import com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath
@@ -67,6 +68,120 @@ class PersonHttpklientTest {
                     .withRequestBody(containing("FOLKEREGISTERIDENT"))
                     .withRequestBody(matchingJsonPath("$.variables.ident", WireMock.equalTo(fnr.verdi))),
             )
+        }
+    }
+
+    @Test
+    fun `gir gjeldende fnr fra PDL ut fra et historisk`() {
+        val historiskFnr = Fnr.random()
+        withWireMockServer { wiremock ->
+            wiremock.post {
+                url equalTo "/graphql"
+            } returns {
+                statusCode = 200
+                header = "Content-Type" to "application/json"
+                body = """
+                    {
+                      "data": {
+                        "hentIdenter": {
+                          "identer": [
+                            { "ident": "${fnr.verdi}", "historisk": false, "gruppe": "FOLKEREGISTERIDENT" }
+                          ]
+                        }
+                      }
+                    }
+                """.trimIndent()
+            }
+
+            runTest {
+                klient(wiremock.baseUrl()).hentGjeldendeFnr(historiskFnr).getOrNull() shouldBe fnr
+            }
+            wiremock.verify(
+                postRequestedFor(urlEqualTo("/graphql"))
+                    .withRequestBody(containing("historikk: false"))
+                    .withRequestBody(containing("grupper: [FOLKEREGISTERIDENT]"))
+                    .withRequestBody(matchingJsonPath("$.variables.ident", WireMock.equalTo(historiskFnr.verdi))),
+            )
+        }
+    }
+
+    @Test
+    fun `gir ikke noe gjeldende fnr når PDL ikke finner personen`() {
+        withWireMockServer { wiremock ->
+            wiremock.post {
+                url equalTo "/graphql"
+            } returns {
+                statusCode = 200
+                header = "Content-Type" to "application/json"
+                body = """
+                    {
+                      "errors": [
+                        {
+                          "message": "Fant ikke person",
+                          "locations": [ { "line": 2, "column": 5 } ],
+                          "path": [ "hentIdenter" ],
+                          "extensions": { "code": "not_found", "classification": "ExecutionAborted" }
+                        }
+                      ],
+                      "data": { "hentIdenter": null }
+                    }
+                """.trimIndent()
+            }
+
+            runTest {
+                klient(wiremock.baseUrl()).hentGjeldendeFnr(fnr) shouldBe null.right()
+            }
+        }
+    }
+
+    @Test
+    fun `gjeldende fnr gir feil med identene bare i sikkerloggkonteksten når PDL svarer med feil`() {
+        withWireMockServer { wiremock ->
+            wiremock.post {
+                url equalTo "/graphql"
+            } returns {
+                statusCode = 500
+            }
+
+            runTest {
+                val feil = klient(wiremock.baseUrl()).hentGjeldendeFnr(fnr).leftOrNull()!!
+
+                feil.loggkontekst.melding shouldContain "Uventet HTTP-status 500"
+                feil.loggkontekst.melding shouldNotContain fnr.verdi
+                feil.sikkerloggkontekst!!.melding shouldContain fnr.verdi
+            }
+        }
+    }
+
+    @Test
+    fun `flere gjeldende fnr fra PDL gir feil med svaret bare i sikkerloggkonteksten`() {
+        withWireMockServer { wiremock ->
+            wiremock.post {
+                url equalTo "/graphql"
+            } returns {
+                statusCode = 200
+                header = "Content-Type" to "application/json"
+                body = """
+                    {
+                      "data": {
+                        "hentIdenter": {
+                          "identer": [
+                            { "ident": "${fnr.verdi}", "historisk": false, "gruppe": "FOLKEREGISTERIDENT" },
+                            { "ident": "${Fnr.random().verdi}", "historisk": false, "gruppe": "FOLKEREGISTERIDENT" }
+                          ]
+                        }
+                      }
+                    }
+                """.trimIndent()
+            }
+
+            runTest {
+                val feil = klient(wiremock.baseUrl()).hentGjeldendeFnr(fnr).leftOrNull()!!
+
+                feil.loggkontekst.melding shouldContain "Kunne ikke lese svaret"
+                feil.loggkontekst.melding shouldNotContain fnr.verdi
+                feil.sikkerloggkontekst!!.melding shouldContain fnr.verdi
+            }
         }
     }
 

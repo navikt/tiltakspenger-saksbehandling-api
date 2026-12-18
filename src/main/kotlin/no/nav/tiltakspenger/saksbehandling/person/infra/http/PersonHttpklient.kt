@@ -3,6 +3,8 @@ package no.nav.tiltakspenger.saksbehandling.person.infra.http
 import arrow.core.Either
 import arrow.core.flatMap
 import arrow.core.getOrElse
+import arrow.core.left
+import arrow.core.right
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import no.nav.tiltakspenger.libs.common.AccessToken
@@ -87,6 +89,25 @@ class PersonHttpklient(
         }
     }
 
+    override suspend fun hentGjeldendeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fnr?> {
+        return spør(HENT_GJELDENDE_FNR, fnr).fold(
+            ifLeft = {
+                when (it) {
+                    is FellesPersonklientError.FantIkkePerson -> null.right()
+                    else -> it.tilPdlfeil(operasjon = OPERASJON_GJELDENDE_FNR, omfang = "", lagFeil = ::KunneIkkeHenteFødselsnumre).left()
+                }
+            },
+            ifRight = { respons ->
+                Either.catch { respons.toGjeldendeFnr() }.mapLeft {
+                    KunneIkkeHenteFødselsnumre(
+                        loggkontekst = Loggkontekst("Feil ved $OPERASJON_GJELDENDE_FNR. Kunne ikke lese svaret"),
+                        sikkerloggkontekst = Loggkontekst("Feil ved $OPERASJON_GJELDENDE_FNR. Respons: $respons", it),
+                    )
+                }
+            },
+        )
+    }
+
     private suspend fun spør(query: String, fnr: Fnr): Either<FellesPersonklientError, String> = spør(query, fnr.verdi)
 
     private suspend fun spør(query: String, ident: String): Either<FellesPersonklientError, String> = post(objectMapper.writeValueAsString(GraphqlQuery(query = query, variables = mapOf("ident" to ident))))
@@ -112,6 +133,8 @@ class PersonHttpklient(
 private const val OPERASJON_ADRESSEBESKYTTELSE = "PDL-oppslag av adressebeskyttelse"
 
 private const val OPERASJON_FØDSELSNUMRE = "PDL-oppslag av nåværende og historiske fødselsnumre"
+
+private const val OPERASJON_GJELDENDE_FNR = "PDL-oppslag av gjeldende fødselsnummer"
 
 /**
  * Kallfeil bærer HTTP-konteksten fra klienten.

@@ -65,7 +65,19 @@ class PersonFakeKlient(private val clock: Clock) : PersonKlient {
         return emptyList()
     }
 
-    override suspend fun hentNåværendeOgHistoriskeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fødselsnumre> = Fødselsnumre(fnr).right()
+    /** Historisk fnr mot gjeldende fnr. Alle andre fnr regnes som gjeldende. */
+    private val gjeldendeForHistorisk = ConcurrentHashMap<Fnr, Fnr>()
+
+    /** Gjør [historisk] til et tidligere fnr for personen med [gjeldende]. */
+    fun leggTilHistoriskFnr(historisk: Fnr, gjeldende: Fnr) {
+        gjeldendeForHistorisk[historisk] = gjeldende
+    }
+
+    override suspend fun hentNåværendeOgHistoriskeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fødselsnumre> =
+        Fødselsnumre(fnr, gjeldendeForHistorisk.filterValues { it == fnr }.keys.toList()).right()
+
+    override suspend fun hentGjeldendeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fnr?> =
+        (gjeldendeForHistorisk[fnr] ?: fnr).right()
 
     /**
      * Denne bør kalles av testoppsettet før vi lager en søknad.

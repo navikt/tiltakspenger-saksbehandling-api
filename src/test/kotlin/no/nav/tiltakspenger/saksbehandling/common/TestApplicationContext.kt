@@ -610,6 +610,9 @@ sealed class TestApplicationContext(
     /** Søkers barn i folkeregisteret, se [PersonFakeKlient.barnAv]. */
     fun barnAv(fnr: Fnr): List<Fnr> = personFakeKlient.barnAv(fnr)
 
+    /** Se [PersonFakeKlient.leggTilHistoriskFnr]. */
+    fun leggTilHistoriskFnr(historisk: Fnr, gjeldende: Fnr) = personFakeKlient.leggTilHistoriskFnr(historisk, gjeldende)
+
     /** Overskriver personopplysningene i [PersonFakeKlient], f.eks. for å gi et barn kjent navn og fødselsdato. */
     fun leggTilPersonopplysning(person: EnkelPerson) {
         personFakeKlient.leggTilPersonopplysning(fnr = person.fnr, personopplysninger = person)

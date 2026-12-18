@@ -123,6 +123,19 @@ query(${'$'}ident: ID!) {
 }
 """
 
+/**
+ * Gir bare personens gjeldende fødselsnummer eller d-nummer.
+ * PDL godtar også et historisk fødselsnummer som ident.
+ */
+@Language("GraphQL")
+const val HENT_GJELDENDE_FNR = """
+query(${'$'}ident: ID!) {
+    hentIdenter(ident: ${'$'}ident, grupper: [FOLKEREGISTERIDENT], historikk: false) {
+        identer { ident historisk gruppe }
+    }
+}
+"""
+
 /** Gir både nåværende og historiske fødselsnumre og d-numre. */
 @Language("GraphQL")
 const val HENT_IDENTER_MED_HISTORIKK = """

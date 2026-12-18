@@ -194,6 +194,8 @@ class AdressebeskyttelseOgSkjermingServiceTest {
         override suspend fun hentIdenter(aktorId: String): List<Personident> = throw NotImplementedError()
 
         override suspend fun hentNåværendeOgHistoriskeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fødselsnumre> = throw NotImplementedError()
+
+        override suspend fun hentGjeldendeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fnr?> = throw NotImplementedError()
     }
 
     private inner class TellendeSkjermingsklient(

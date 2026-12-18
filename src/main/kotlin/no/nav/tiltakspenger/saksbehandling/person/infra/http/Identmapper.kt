@@ -51,3 +51,10 @@ fun String.toFødselsnumre(gjeldende: Fnr): Fødselsnumre {
     val identer = objectMapper.readValue<PdlHentIdenterResponse>(this).hentIdenter.identer
     return Fødselsnumre(gjeldende = gjeldende, tidligere = identer.map { Fnr.fromString(it.ident) }.distinct() - gjeldende)
 }
+
+/** Gir null når personen ikke har et gjeldende fødselsnummer eller d-nummer. */
+fun String.toGjeldendeFnr(): Fnr? {
+    val gjeldende = objectMapper.readValue<PdlHentIdenterResponse>(this).hentIdenter.identer.filterNot { it.historisk }
+    require(gjeldende.size <= 1) { "PDL ga ${gjeldende.size} gjeldende fødselsnumre" }
+    return gjeldende.singleOrNull()?.let { Fnr.fromString(it.ident) }
+}

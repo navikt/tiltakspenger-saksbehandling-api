@@ -3,6 +3,8 @@ package no.nav.tiltakspenger.saksbehandling.sak.infra.routes
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
+import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.AvvistMetadata
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.Tilgangsvurdering
@@ -34,6 +36,33 @@ class HentSakRouteTest {
             )
             sakJson shouldNotBe null
             sakJson!!.getString("saksnummer") shouldBe sak.saksnummer.verdi
+        }
+    }
+
+    @Test
+    fun `søk på et historisk fnr gir saken på personens gjeldende fnr`() {
+        withTestApplicationContextAndPostgres { tac ->
+            val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = tac)
+            val historiskFnr = Fnr.random()
+            tac.leggTilHistoriskFnr(historisk = historiskFnr, gjeldende = sak.fnr)
+
+            val sakJson = søkFnrSaksnummerOgSakIdRoute(
+                tac = tac,
+                id = historiskFnr.verdi,
+            ).shouldNotBeNull()
+
+            sakJson.getString("saksnummer") shouldBe sak.saksnummer.verdi
+        }
+    }
+
+    @Test
+    fun `søk på et fnr uten sak gir 404`() {
+        withTestApplicationContextAndPostgres { tac ->
+            søkFnrSaksnummerOgSakIdRoute(
+                tac = tac,
+                id = Fnr.random().verdi,
+                forventet = ForventetRespons(404, contentType = "application/json; charset=UTF-8"),
+            ) shouldBe null
         }
     }
 

@@ -25,6 +25,7 @@ import no.nav.tiltakspenger.saksbehandling.infra.setup.krevTillattIdent
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.meldeperiode.hentMeldeperiodeKjederMedKunRettIHelg
 import no.nav.tiltakspenger.saksbehandling.person.BarnMedSkjerming
 import no.nav.tiltakspenger.saksbehandling.person.EnkelPersonMedSkjerming
+import no.nav.tiltakspenger.saksbehandling.person.KunneIkkeHenteFødselsnumre
 import no.nav.tiltakspenger.saksbehandling.sak.NySak
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Oppdragsversjon
@@ -73,6 +74,21 @@ class SakService(
         fnr: Fnr,
     ): Sak? {
         return sakRepo.hentForFnr(fnr)
+    }
+
+    /**
+     * Henter saken til personen med [fnr], også når [fnr] er et historisk fødselsnummer eller d-nummer.
+     * Finnes det ingen sak på [fnr], slås personens gjeldende fødselsnummer opp i PDL, og saken hentes på det.
+     * Gir null når verken [fnr] eller det gjeldende fødselsnummeret har en sak.
+     * Gjør ingen tilgangskontroll.
+     */
+    suspend fun hentForFnrInkludertHistoriske(
+        fnr: Fnr,
+    ): Either<KunneIkkeHenteFødselsnumre, Sak?> {
+        sakRepo.hentForFnr(fnr)?.let { return it.right() }
+        return personService.hentGjeldendeFnr(fnr).map { gjeldendeFnr ->
+            gjeldendeFnr?.takeIf { it != fnr }?.let { sakRepo.hentForFnr(it) }
+        }
     }
 
     /** Gjør ingen tilgangskontroll */

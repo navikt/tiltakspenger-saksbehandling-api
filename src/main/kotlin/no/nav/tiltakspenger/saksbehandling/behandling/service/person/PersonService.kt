@@ -90,4 +90,6 @@ class PersonService(
     suspend fun hentPersonopplysninger(fnr: Fnr): EnkelPerson = personClient.hentEnkelPerson(fnr)
 
     suspend fun hentNåværendeOgHistoriskeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fødselsnumre> = personClient.hentNåværendeOgHistoriskeFnr(fnr)
+
+    suspend fun hentGjeldendeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fnr?> = personClient.hentGjeldendeFnr(fnr)
 }

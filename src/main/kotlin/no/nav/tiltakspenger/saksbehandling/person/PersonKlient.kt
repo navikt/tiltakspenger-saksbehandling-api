@@ -26,4 +26,10 @@ interface PersonKlient {
      * Henter alle fødselsnumre og d-numre personen har eller har hatt, med [fnr] først.
      */
     suspend fun hentNåværendeOgHistoriskeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fødselsnumre>
+
+    /**
+     * Henter personens gjeldende fødselsnummer eller d-nummer ut fra et gjeldende eller historisk [fnr].
+     * Gir null når PDL ikke kjenner personen, eller personen ikke har et gjeldende fødselsnummer eller d-nummer.
+     */
+    suspend fun hentGjeldendeFnr(fnr: Fnr): Either<KunneIkkeHenteFødselsnumre, Fnr?>
 }
