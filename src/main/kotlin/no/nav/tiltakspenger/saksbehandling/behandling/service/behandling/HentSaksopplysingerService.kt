@@ -55,7 +55,6 @@ class HentSaksopplysingerService(
     private val ungSakKlient: UngSakKlient,
     private val ungSakErPåslått: Boolean,
     private val dagpengerKlient: DagpengerKlient,
-    // Er avslått i prod, slik at vi ikke gjør oppslag mot dp-datadeling der før dagpengene skal vises til saksbehandler.
     private val dagpengerErPåslått: Boolean,
     private val clock: Clock,
     private val tiltaksdeltakerRepo: TiltaksdeltakerRepo,
