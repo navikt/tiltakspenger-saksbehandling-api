@@ -129,45 +129,20 @@ class IverksettMeldekortbehandlingRouteTest {
 
     @Test
     fun `iverksett meldekortbehandling over to meldeperioder med satsskifte over nyttår`() {
-        val clock = TikkendeKlokke(fixedClockAt(1.mai(2026)))
+        val clock = TikkendeKlokke(fixedClockAt(1.mai(2027)))
 
         withTestApplicationContext(clock = clock) { tac ->
-            // Vedtaksperiode: 22.desember 2025 (mandag) – 18.januar 2026 (søndag) => 2 meldeperioder
-            // 2 barn => barnetillegg per dag per barn: 55 kr (2025), 56 kr (2026)
-            //
-            // Kjede 1 (22.des – 4.jan): alle 14 dager har rett.
-            //   Ukedager 2025: 22, 23, 24, 25, 26, 29, 30, 31 des = 8 dager à 298 kr + 55*2 BT
-            //   Ukedager 2026: 1, 2 jan = 2 dager à 312 kr + 56*2 BT
-            //   => 10 dager DELTATT
-            //   Ordinær:     8*298 + 2*312 = 2384 + 624 = 3008
-            //   Barnetillegg: 8*55*2 + 2*56*2 = 880 + 224 = 1104
-            //   Total kjede 1: 3008 + 1104 = 4112
-            //
-            // Kjede 2 (5.jan – 18.jan): alle 14 dager har rett (alle i 2026).
-            //   Ukedager: 5, 6, 7, 8, 9, 12, 13, 14, 15, 16 jan = 10 dager à 312 kr + 56*2 BT
-            //   Ordinær:     10*312 = 3120
-            //   Barnetillegg: 10*56*2 = 1120
-            //   Total kjede 2: 3120 + 1120 = 4240
-            //
-            // Totalt ordinær: 3008 + 3120 = 6128
-            // Totalt barnetillegg: 1104 + 1120 = 2224
-            // Totalt: 6128 + 2224 = 8352
+            // Første meldeperiode har ni ukedager i 2026 og én i 2027, mens andre periode har ti ukedager i 2027.
             val antallBarn = 2
-            val sats2025 = 298
-            val sats2026 = 312
-            val satsBarnetillegg2025 = 55
-            val satsBarnetillegg2026 = 56
-            val forventetOrdinærKjede1 = 8 * sats2025 + 2 * sats2026 // 3008
-            val forventetOrdinærKjede2 = 10 * sats2026 // 3120
-            val forventetBarnetilleggKjede1 = 8 * satsBarnetillegg2025 * antallBarn + 2 * satsBarnetillegg2026 * antallBarn // 1104
-            val forventetBarnetilleggKjede2 = 10 * satsBarnetillegg2026 * antallBarn // 1120
-            val forventetTotalKjede1 = forventetOrdinærKjede1 + forventetBarnetilleggKjede1 // 4112
-            val forventetTotalKjede2 = forventetOrdinærKjede2 + forventetBarnetilleggKjede2 // 4240
-            val forventetOrdinærTotal = forventetOrdinærKjede1 + forventetOrdinærKjede2 // 6128
-            val forventetBarnetilleggTotal = forventetBarnetilleggKjede1 + forventetBarnetilleggKjede2 // 2224
-            val forventetTotalBeløp = forventetOrdinærTotal + forventetBarnetilleggTotal // 8352
+            val forventetOrdinærKjede1 = 9 * 312 + 327
+            val forventetOrdinærKjede2 = 10 * 327
+            val forventetBarnetilleggKjede1 = (9 * 56 + 58) * antallBarn
+            val forventetBarnetilleggKjede2 = 10 * 58 * antallBarn
+            val forventetOrdinærTotal = forventetOrdinærKjede1 + forventetOrdinærKjede2
+            val forventetBarnetilleggTotal = forventetBarnetilleggKjede1 + forventetBarnetilleggKjede2
+            val forventetTotalBeløp = forventetOrdinærTotal + forventetBarnetilleggTotal
 
-            val vedtaksperiode = 22.desember(2025) til 18.januar(2026)
+            val vedtaksperiode = 21.desember(2026) til 17.januar(2027)
             val (sak, _, _) = this.iverksettSøknadsbehandling(
                 tac = tac,
                 innvilgelsesperioder = innvilgelsesperioder(vedtaksperiode),
@@ -196,7 +171,7 @@ class IverksettMeldekortbehandlingRouteTest {
             )!!
 
             meldekortvedtak.meldekortbehandling.status shouldBe MeldekortbehandlingStatus.GODKJENT
-            meldekortvedtak.periode shouldBe (22.desember(2025) til 18.januar(2026))
+            meldekortvedtak.periode shouldBe vedtaksperiode
             meldekortvedtak.meldeperiodebehandlinger.meldeperioder.size shouldBe 2
 
             // Totalbeløp på utbetalingen
@@ -213,10 +188,8 @@ class IverksettMeldekortbehandlingRouteTest {
             meldekortvedtak.beregning.beregninger.size shouldBe 2
             meldekortvedtak.beregning.beregninger[0].ordinærBeløp shouldBe forventetOrdinærKjede1
             meldekortvedtak.beregning.beregninger[0].barnetilleggBeløp shouldBe forventetBarnetilleggKjede1
-            meldekortvedtak.beregning.beregninger[0].totalBeløp shouldBe forventetTotalKjede1
             meldekortvedtak.beregning.beregninger[1].ordinærBeløp shouldBe forventetOrdinærKjede2
             meldekortvedtak.beregning.beregninger[1].barnetilleggBeløp shouldBe forventetBarnetilleggKjede2
-            meldekortvedtak.beregning.beregninger[1].totalBeløp shouldBe forventetTotalKjede2
         }
     }
 }

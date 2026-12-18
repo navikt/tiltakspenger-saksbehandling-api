@@ -67,7 +67,7 @@ class BrevSøknadInnvilgetDTOTest {
                   "antallDagerPerMeldeperiode": 10,
                   "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                  },
-                 "sisteKjenteSatsår": 2026,
+                 "sisteKjenteSatsår": 2027,
                  "perioder": [
                    {
                      "periode": {"fraOgMed": "2025-06-01", "tilOgMed": "2025-08-31"},
@@ -121,7 +121,7 @@ class BrevSøknadInnvilgetDTOTest {
                   "antallDagerPerMeldeperiode": 10,
                   "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                  },
-                 "sisteKjenteSatsår": 2026,
+                 "sisteKjenteSatsår": 2027,
                  "perioder": [
                    {
                      "periode": {"fraOgMed": "2024-12-01", "tilOgMed": "2025-01-31"},
@@ -182,7 +182,7 @@ class BrevSøknadInnvilgetDTOTest {
                   "antallDagerPerMeldeperiode": 10,
                   "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                  },
-                 "sisteKjenteSatsår": 2026,
+                 "sisteKjenteSatsår": 2027,
                  "perioder": [
                    {
                      "periode": {"fraOgMed": "2025-06-01", "tilOgMed": "2025-08-31"},
@@ -242,7 +242,7 @@ class BrevSøknadInnvilgetDTOTest {
                   "antallDagerPerMeldeperiode": 10,
                   "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                  },
-                 "sisteKjenteSatsår": 2026,
+                 "sisteKjenteSatsår": 2027,
                  "perioder": [
                    {
                      "periode": {"fraOgMed": "2024-12-01", "tilOgMed": "2025-01-31"},
@@ -310,7 +310,7 @@ class BrevSøknadInnvilgetDTOTest {
                     "antallDagerPerMeldeperiode": 10,
                     "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                   },
-                  "sisteKjenteSatsår": 2026,
+                  "sisteKjenteSatsår": 2027,
                   "perioder": [
                     {
                       "periode": {"fraOgMed": "2024-11-01", "tilOgMed": "2025-01-31"},
@@ -389,7 +389,7 @@ class BrevSøknadInnvilgetDTOTest {
                       "antallDagerPerMeldeperiode": 10,
                       "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                   },
-                  "sisteKjenteSatsår": 2026,
+                  "sisteKjenteSatsår": 2027,
                   "perioder": [
                     {
                       "periode": {"fraOgMed": "2024-11-01", "tilOgMed": "2025-02-28"},
@@ -481,7 +481,7 @@ class BrevSøknadInnvilgetDTOTest {
                     "antallDagerPerMeldeperiode": 10,
                     "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                   },
-                  "sisteKjenteSatsår": 2026,
+                  "sisteKjenteSatsår": 2027,
                   "perioder": [
                     {
                       "periode": {"fraOgMed": "2024-11-01", "tilOgMed": "2025-02-28"},
@@ -654,31 +654,31 @@ class BrevSøknadInnvilgetDTOTest {
                 saksbehandlerNavIdent = "Z123456",
                 beslutterNavIdent = "Z654321",
                 saksnummer = Saksnummer("202501301001"),
-                innvilgelsesperioder = innvilgelsesperioder(Periode(1.november(2024), 28.februar(2025))),
-                barnetillegg = SammenhengendePeriodisering(AntallBarn(1), 1.november(2024) til 28.februar(2025)),
+                innvilgelsesperioder = innvilgelsesperioder(Periode(1.november(2026), 28.februar(2027))),
+                barnetillegg = SammenhengendePeriodisering(AntallBarn(1), 1.november(2026) til 28.februar(2027)),
                 forhåndsvisning = true,
-                vedtaksdato = 31.januar(2025),
+                vedtaksdato = 31.oktober(2026),
             )
 
             JSONObject(actual).getJSONArray("perioder").toString() shouldEqualJson
                 """
                 [
                   {
-                    "periode": {"fraOgMed": "2024-11-01", "tilOgMed": "2025-02-28"},
+                    "periode": {"fraOgMed": "2026-11-01", "tilOgMed": "2027-02-28"},
                     "beløp": [
                       {
-                        "periode": {"fraOgMed": "2024-11-01", "tilOgMed": "2024-12-31"},
+                        "periode": {"fraOgMed": "2026-11-01", "tilOgMed": "2026-12-31"},
                         "antallBarn": 1,
-                        "tiltakspenger": 285,
-                        "barnetilleggBeløp": 53,
-                        "total": 338
+                        "tiltakspenger": 312,
+                        "barnetilleggBeløp": 56,
+                        "total": 368
                       },
                       {
-                        "periode": {"fraOgMed": "2025-01-01", "tilOgMed": "2025-02-28"},
+                        "periode": {"fraOgMed": "2027-01-01", "tilOgMed": "2027-02-28"},
                         "antallBarn": 1,
-                        "tiltakspenger": 298,
-                        "barnetilleggBeløp": 55,
-                        "total": 353
+                        "tiltakspenger": 327,
+                        "barnetilleggBeløp": 58,
+                        "total": 385
                       }
                     ]
                   }
@@ -940,13 +940,13 @@ class BrevSøknadInnvilgetDTOTest {
                 saksbehandlerNavIdent = "Z123456",
                 beslutterNavIdent = "Z654321",
                 saksnummer = Saksnummer("202501301001"),
-                innvilgelsesperioder = innvilgelsesperioder(Periode(1.november(2026), 31.januar(2027))),
+                innvilgelsesperioder = innvilgelsesperioder(Periode(1.november(2027), 31.januar(2028))),
                 barnetillegg = null,
                 forhåndsvisning = true,
-                vedtaksdato = 31.oktober(2026),
+                vedtaksdato = 31.oktober(2027),
             )
 
-            JSONObject(actual).getInt("sisteKjenteSatsår") shouldBe 2026
+            JSONObject(actual).getInt("sisteKjenteSatsår") shouldBe 2027
         }
     }
 }

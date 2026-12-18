@@ -66,7 +66,7 @@ class BrevRevurderingInnvilgetDTOTest {
                   "antallDagerPerMeldeperiode": 10,
                   "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                  },
-                 "sisteKjenteSatsår": 2026,
+                 "sisteKjenteSatsår": 2027,
                  "perioder": [
                    {
                      "periode": {"fraOgMed": "2025-06-01", "tilOgMed": "2025-08-31"},
@@ -120,7 +120,7 @@ class BrevRevurderingInnvilgetDTOTest {
                   "antallDagerPerMeldeperiode": 10,
                   "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                  },
-                 "sisteKjenteSatsår": 2026,
+                 "sisteKjenteSatsår": 2027,
                  "perioder": [
                    {
                      "periode": {"fraOgMed": "2024-12-01", "tilOgMed": "2025-01-31"},
@@ -181,7 +181,7 @@ class BrevRevurderingInnvilgetDTOTest {
                   "antallDagerPerMeldeperiode": 10,
                   "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                  },
-                 "sisteKjenteSatsår": 2026,
+                 "sisteKjenteSatsår": 2027,
                  "perioder": [
                    {
                      "periode": {"fraOgMed": "2025-06-01", "tilOgMed": "2025-08-31"},
@@ -241,7 +241,7 @@ class BrevRevurderingInnvilgetDTOTest {
                   "antallDagerPerMeldeperiode": 10,
                   "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                  },
-                 "sisteKjenteSatsår": 2026,
+                 "sisteKjenteSatsår": 2027,
                  "perioder": [
                    {
                      "periode": {"fraOgMed": "2024-12-01", "tilOgMed": "2025-01-31"},
@@ -309,7 +309,7 @@ class BrevRevurderingInnvilgetDTOTest {
                     "antallDagerPerMeldeperiode": 10,
                     "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                   },
-                  "sisteKjenteSatsår": 2026,
+                  "sisteKjenteSatsår": 2027,
                   "perioder": [
                     {
                       "periode": {"fraOgMed": "2024-11-01", "tilOgMed": "2025-01-31"},
@@ -388,7 +388,7 @@ class BrevRevurderingInnvilgetDTOTest {
                       "antallDagerPerMeldeperiode": 10,
                       "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                   },
-                  "sisteKjenteSatsår": 2026,
+                  "sisteKjenteSatsår": 2027,
                   "perioder": [
                     {
                       "periode": {"fraOgMed": "2024-11-01", "tilOgMed": "2025-02-28"},
@@ -480,7 +480,7 @@ class BrevRevurderingInnvilgetDTOTest {
                     "antallDagerPerMeldeperiode": 10,
                     "tiltak": ["Arbeidsmarkedsoppfølging gruppe"]
                   },
-                  "sisteKjenteSatsår": 2026,
+                  "sisteKjenteSatsår": 2027,
                   "perioder": [
                     {
                       "periode": {"fraOgMed": "2024-11-01", "tilOgMed": "2025-02-28"},

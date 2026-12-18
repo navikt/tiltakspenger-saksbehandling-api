@@ -29,39 +29,39 @@ class BrevForlengelseDTOTest {
                 saksbehandlerNavIdent = "Z123456",
                 beslutterNavIdent = "Z654321",
                 saksnummer = Saksnummer("202501301001"),
-                vedtaksdato = 31.januar(2025),
+                vedtaksdato = 31.januar(2027),
                 forhåndsvisning = true,
-                innvilgelsesperioder = innvilgelsesperioder(Periode(1.desember(2024), 31.januar(2025))),
+                innvilgelsesperioder = innvilgelsesperioder(Periode(1.desember(2026), 31.januar(2027))),
                 barnetillegg = SammenhengendePeriodisering(
-                    PeriodeMedVerdi(AntallBarn(2), Periode(1.desember(2024), 31.desember(2024))),
-                    PeriodeMedVerdi(AntallBarn(3), Periode(1.januar(2025), 31.januar(2025))),
+                    PeriodeMedVerdi(AntallBarn(2), Periode(1.desember(2026), 31.desember(2026))),
+                    PeriodeMedVerdi(AntallBarn(3), Periode(1.januar(2027), 31.januar(2027))),
                 ),
                 tilleggstekst = null,
                 barnSomFyller16 = null,
             )
 
-            JSONObject(actual).getInt("sisteKjenteSatsår") shouldBe 2026
+            JSONObject(actual).getInt("sisteKjenteSatsår") shouldBe 2027
             JSONObject(actual).getBoolean("harBarnetillegg") shouldBe true
 
             //language=json
             JSONObject(actual).getJSONArray("perioder").toString() shouldEqualJson """
                 [
                   {
-                    "periode": {"fraOgMed": "2024-12-01", "tilOgMed": "2025-01-31"},
+                    "periode": {"fraOgMed": "2026-12-01", "tilOgMed": "2027-01-31"},
                     "beløp": [
                       {
-                        "periode": {"fraOgMed": "2024-12-01", "tilOgMed": "2024-12-31"},
+                        "periode": {"fraOgMed": "2026-12-01", "tilOgMed": "2026-12-31"},
                         "antallBarn": 2,
-                        "tiltakspenger": 285,
-                        "barnetilleggBeløp": 106,
-                        "total": 391
+                        "tiltakspenger": 312,
+                        "barnetilleggBeløp": 112,
+                        "total": 424
                       },
                       {
-                        "periode": {"fraOgMed": "2025-01-01", "tilOgMed": "2025-01-31"},
+                        "periode": {"fraOgMed": "2027-01-01", "tilOgMed": "2027-01-31"},
                         "antallBarn": 3,
-                        "tiltakspenger": 298,
-                        "barnetilleggBeløp": 165,
-                        "total": 463
+                        "tiltakspenger": 327,
+                        "barnetilleggBeløp": 174,
+                        "total": 501
                       }
                     ]
                   }

@@ -20,8 +20,8 @@ class MaksbeløpForMeldeperiodeTest {
 
     @Test
     fun `maksbeløpet bruker satsen for hver dag når meldeperioden krysser et årsskifte`() {
-        // 3 * (298 + 20 * 55) + 11 * (312 + 20 * 56)
-        kjedeId(29.desember(2025)).maksbeløp() shouldBe 19946
+        // 11 * (312 + 20 * 56) + 3 * (327 + 20 * 58)
+        kjedeId(21.desember(2026)).maksbeløp() shouldBe 20213
     }
 
     @Test
