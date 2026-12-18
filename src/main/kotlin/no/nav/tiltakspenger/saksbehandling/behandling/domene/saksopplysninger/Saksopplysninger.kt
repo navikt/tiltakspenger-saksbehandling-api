@@ -91,9 +91,10 @@ data class Saksopplysninger(
 
     /**
      * Siden denne kun brukes av den del-automatiske behandlingen ønsker vi å behandle løpende dagpengeperioder som om de kan overlappe.
+     * Pauser uten rett til dagpenger regnes ikke med.
      */
     fun harDagpengerSomOverlapper(periode: Periode): Boolean {
-        return dagpenger.any { it.overlapperMed(periode) != Overlapp.Nei }
+        return dagpenger.any { it.harRett && it.overlapperMed(periode) != Overlapp.Nei }
     }
 }
 

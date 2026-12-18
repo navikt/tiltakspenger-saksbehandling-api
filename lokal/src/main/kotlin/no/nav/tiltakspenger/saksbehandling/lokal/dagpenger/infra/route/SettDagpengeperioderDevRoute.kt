@@ -27,19 +27,22 @@ private data class DagpengeperiodeBody(
     val tilOgMed: LocalDate?,
     val ytelsetype: Dagpengeperiode.Ytelsetype?,
     val kilde: Dagpengeperiode.Kilde?,
+    val harRett: Boolean?,
 ) {
     fun toDomain() = Dagpengeperiode(
         fraOgMed = fraOgMed,
         tilOgMed = tilOgMed,
-        ytelsetype = ytelsetype ?: Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER,
-        kilde = kilde ?: Dagpengeperiode.Kilde.ARENA,
+        ytelsetype = ytelsetype,
+        kilde = kilde ?: Dagpengeperiode.Kilde.DP_SAK,
+        harRett = harRett ?: true,
     )
 }
 
 /**
  * Setter dagpengeperiodene dp-datadeling svarer med lokalt for personen på saken, og erstatter de som var satt fra før.
  * En tom liste fjerner dem.
- * `tilOgMed` kan utelates for en løpende periode, `ytelsetype` er som standard `ORDINÆRE_DAGPENGER` og `kilde` `ARENA`.
+ * `tilOgMed` kan utelates for en løpende periode.
+ * `ytelsetype` kan utelates, slik sakene fra dp-datadeling gjør, `kilde` er som standard `DP_SAK` og `harRett` som standard `true`.
  * Periodene lagres i `lokal.dagpengeperioder` og overlever omstart.
  * De blir først synlige i en behandling når saksopplysningene hentes på nytt.
  */

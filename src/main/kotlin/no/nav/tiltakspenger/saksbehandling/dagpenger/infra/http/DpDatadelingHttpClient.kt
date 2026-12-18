@@ -17,7 +17,9 @@ import no.nav.tiltakspenger.libs.httpklient.infra.transport.HttpTransport
 import no.nav.tiltakspenger.libs.httpklient.infra.transport.JavaHttpTransport
 import no.nav.tiltakspenger.libs.httpklient.tryMap
 import no.nav.tiltakspenger.libs.json.serialize
+import no.nav.tiltakspenger.libs.periode.Overlapp
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeopplysninger
 import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
 import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
 import java.net.URI
@@ -29,8 +31,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Klient mot dp-datadeling for å hente periodene bruker har rett til dagpenger, både fra Arena og ny dagpengeløsning.
- * Henter også søknadene om dagpenger fra sakene i ny dagpengeløsning.
+ * Klient mot dp-datadeling for å hente rettighetsperiodene og søknadene om dagpenger fra sakene i ny dagpengeløsning.
+ * Vi har foreløpig bare tilgang til sakene, og ikke til `/perioder`, som også har periodene fra Arena og ytelsetypen.
  *
  * Kildekode: https://github.com/navikt/dp-datadeling
  * Dokumentasjon: README-en i kildekode-repoet
@@ -57,40 +59,20 @@ class DpDatadelingHttpClient(
         transport = transport,
     )
 
-    private val perioderUri = URI.create("$baseUrl/dagpenger/datadeling/v1/perioder")
-
     // Søknadene er bare med når de bes om, og ø-en i include-verdien må prosentkodes.
     private val sakerMedSøknaderUri = URI.create("$baseUrl/dagpenger/datadeling/v1/saker?include=s%C3%B8knader")
 
-    override suspend fun hentDagpengeperioder(
+    /**
+     * Sakene avgrenses ikke på dato, så vi filtrerer rettighetsperiodene på [periode] selv.
+     */
+    override suspend fun hentDagpenger(
         fnr: Fnr,
         periode: Periode,
         correlationId: CorrelationId,
-    ): Either<HttpKlientError, List<Dagpengeperiode>> {
-        val jsonPayload = serialize(
-            DagpengeperioderRequest(
-                personIdent = fnr.verdi,
-                fraOgMedDato = periode.fraOgMed,
-                tilOgMedDato = periode.tilOgMed,
-            ),
-        )
-        return httpKlient.postJson<DagpengeperioderResponse>(
-            uri = perioderUri,
-            body = SerialisertJson(jsonPayload),
-            headere = listOf(NavHeadere.navCallId(correlationId.value)),
-            godta = Statusregel.Eksakt(200),
-        )
-            // En ukjent ytelsetype eller kilde blir en typet feil i stedet for en ukontrollert exception, slik at behandlingen ikke går videre uten at dagpenger er sjekket.
-            .flatMap { response -> response.tryMap { body -> body.perioder.map { it.toDomain() } } }
-    }
-
-    override suspend fun hentDagpengesøknader(
-        fnr: Fnr,
-        correlationId: CorrelationId,
-    ): Either<HttpKlientError, List<Dagpengesøknad>> {
+    ): Either<HttpKlientError, Dagpengeopplysninger> {
         val jsonPayload = serialize(
             // dp-datadeling krever fraOgMedDato, men ser bort fra datoene når den henter saker.
-            SakerRequest(personIdent = fnr.verdi, fraOgMedDato = LocalDate.EPOCH),
+            SakerRequest(personIdent = fnr.verdi, fraOgMedDato = periode.fraOgMed),
         )
         return httpKlient.postJson<List<SakDto>>(
             uri = sakerMedSøknaderUri,
@@ -99,7 +81,7 @@ class DpDatadelingHttpClient(
             godta = Statusregel.Eksakt(200),
         )
             // En ukjent tilstand blir en typet feil i stedet for en ukontrollert exception.
-            .flatMap { response -> response.tryMap { saker -> saker.flatMap { it.søknader.orEmpty() }.map { it.toDomain() } } }
+            .flatMap { response -> response.tryMap { saker -> saker.toDomain(periode) } }
     }
 }
 
@@ -110,13 +92,40 @@ private data class SakerRequest(
     override fun toString(): String = "SakerRequest(personIdent=***, fraOgMedDato=$fraOgMedDato)"
 }
 
+private fun List<SakDto>.toDomain(periode: Periode): Dagpengeopplysninger = Dagpengeopplysninger(
+    perioder = flatMap { it.rettighetsperioder.orEmpty() }
+        .map { it.toDomain() }
+        .filter { it.overlapperMed(periode) != Overlapp.Nei },
+    søknader = flatMap { it.søknader.orEmpty() }.map { it.toDomain() },
+)
+
 /**
- * Vi bruker bare søknadene, og ser bort fra resten av saken.
+ * Vi bruker bare rettighetsperiodene og søknadene, og ser bort fra resten av saken.
+ * En sak som er til behandling har ingen rettighetsperioder.
  * Kun ment brukt av testene utenfor denne fila.
  */
 data class SakDto(
+    val rettighetsperioder: List<RettighetsperiodeDto>?,
     val søknader: List<DagpengesøknadDto>?,
 )
+
+/**
+ * Sakene oppgir ikke ytelsetypen.
+ * Kun ment brukt av testene utenfor denne fila.
+ */
+data class RettighetsperiodeDto(
+    val fraOgMed: LocalDate,
+    val tilOgMed: LocalDate?,
+    val harRett: Boolean,
+) {
+    fun toDomain(): Dagpengeperiode = Dagpengeperiode(
+        fraOgMed = fraOgMed,
+        tilOgMed = tilOgMed,
+        ytelsetype = null,
+        kilde = Dagpengeperiode.Kilde.DP_SAK,
+        harRett = harRett,
+    )
+}
 
 /** Kun ment brukt av testene utenfor denne fila. */
 data class DagpengesøknadDto(
@@ -136,45 +145,5 @@ data class DagpengesøknadDto(
             else -> throw IllegalArgumentException("Ukjent tilstand for dagpengesøknad fra dp-datadeling: $tilstand")
         },
         utfall = utfall,
-    )
-}
-
-private data class DagpengeperioderRequest(
-    val personIdent: String,
-    val fraOgMedDato: LocalDate,
-    val tilOgMedDato: LocalDate,
-) {
-    override fun toString(): String = "DagpengeperioderRequest(personIdent=***, fraOgMedDato=$fraOgMedDato, tilOgMedDato=$tilOgMedDato)"
-}
-
-/** Kun ment brukt av testene utenfor denne fila. */
-data class DagpengeperioderResponse(
-    val personIdent: String,
-    val perioder: List<DagpengeperiodeDto>,
-) {
-    override fun toString(): String = "DagpengeperioderResponse(personIdent=***, perioder=$perioder)"
-}
-
-/** Kun ment brukt av testene utenfor denne fila. */
-data class DagpengeperiodeDto(
-    val fraOgMedDato: LocalDate,
-    val tilOgMedDato: LocalDate?,
-    val ytelseType: String,
-    val kilde: String,
-) {
-    fun toDomain(): Dagpengeperiode = Dagpengeperiode(
-        fraOgMed = fraOgMedDato,
-        tilOgMed = tilOgMedDato,
-        ytelsetype = when (ytelseType) {
-            "DAGPENGER_ARBEIDSSOKER_ORDINAER" -> Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER
-            "DAGPENGER_PERMITTERING_ORDINAER" -> Dagpengeperiode.Ytelsetype.PERMITTERING
-            "DAGPENGER_PERMITTERING_FISKEINDUSTRI" -> Dagpengeperiode.Ytelsetype.PERMITTERING_FISKEINDUSTRI
-            else -> throw IllegalArgumentException("Ukjent ytelseType fra dp-datadeling: $ytelseType")
-        },
-        kilde = when (kilde) {
-            "ARENA" -> Dagpengeperiode.Kilde.ARENA
-            "DP_SAK" -> Dagpengeperiode.Kilde.DP_SAK
-            else -> throw IllegalArgumentException("Ukjent kilde fra dp-datadeling: $kilde")
-        },
     )
 }

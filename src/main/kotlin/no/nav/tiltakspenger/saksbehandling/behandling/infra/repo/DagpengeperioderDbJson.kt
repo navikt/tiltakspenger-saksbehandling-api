@@ -21,27 +21,35 @@ data class DagpengeperioderDbJson(
         BehandletFørFeature,
     }
 
+    /**
+     * @param ytelsetype null når kilden ikke oppga ytelsetypen.
+     * @param harRett null for perioder lagret før vi fikk med pauser, og de hadde alltid rett.
+     */
     data class DagpengeperiodeDbJson(
         val fraOgMed: LocalDate,
         val tilOgMed: LocalDate?,
-        val ytelsetype: String,
+        val ytelsetype: String?,
         val kilde: String,
+        val harRett: Boolean?,
     ) {
         fun toDomain(): Dagpengeperiode {
             return Dagpengeperiode(
                 fraOgMed = fraOgMed,
                 tilOgMed = tilOgMed,
-                ytelsetype = when (ytelsetype) {
-                    "ORDINÆRE_DAGPENGER" -> Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER
-                    "PERMITTERING" -> Dagpengeperiode.Ytelsetype.PERMITTERING
-                    "PERMITTERING_FISKEINDUSTRI" -> Dagpengeperiode.Ytelsetype.PERMITTERING_FISKEINDUSTRI
-                    else -> throw IllegalStateException("Ukjent ytelsetype for dagpenger i databasen: $ytelsetype")
+                ytelsetype = ytelsetype?.let {
+                    when (it) {
+                        "ORDINÆRE_DAGPENGER" -> Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER
+                        "PERMITTERING" -> Dagpengeperiode.Ytelsetype.PERMITTERING
+                        "PERMITTERING_FISKEINDUSTRI" -> Dagpengeperiode.Ytelsetype.PERMITTERING_FISKEINDUSTRI
+                        else -> throw IllegalStateException("Ukjent ytelsetype for dagpenger i databasen: $it")
+                    }
                 },
                 kilde = when (kilde) {
                     "ARENA" -> Dagpengeperiode.Kilde.ARENA
                     "DP_SAK" -> Dagpengeperiode.Kilde.DP_SAK
                     else -> throw IllegalStateException("Ukjent kilde for dagpenger i databasen: $kilde")
                 },
+                harRett = harRett ?: true,
             )
         }
     }
@@ -84,14 +92,17 @@ fun Dagpengeperiode.toDbJson(): DagpengeperioderDbJson.DagpengeperiodeDbJson {
     return DagpengeperioderDbJson.DagpengeperiodeDbJson(
         fraOgMed = fraOgMed,
         tilOgMed = tilOgMed,
-        ytelsetype = when (ytelsetype) {
-            Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER -> "ORDINÆRE_DAGPENGER"
-            Dagpengeperiode.Ytelsetype.PERMITTERING -> "PERMITTERING"
-            Dagpengeperiode.Ytelsetype.PERMITTERING_FISKEINDUSTRI -> "PERMITTERING_FISKEINDUSTRI"
+        ytelsetype = ytelsetype?.let {
+            when (it) {
+                Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER -> "ORDINÆRE_DAGPENGER"
+                Dagpengeperiode.Ytelsetype.PERMITTERING -> "PERMITTERING"
+                Dagpengeperiode.Ytelsetype.PERMITTERING_FISKEINDUSTRI -> "PERMITTERING_FISKEINDUSTRI"
+            }
         },
         kilde = when (kilde) {
             Dagpengeperiode.Kilde.ARENA -> "ARENA"
             Dagpengeperiode.Kilde.DP_SAK -> "DP_SAK"
         },
+        harRett = harRett,
     )
 }

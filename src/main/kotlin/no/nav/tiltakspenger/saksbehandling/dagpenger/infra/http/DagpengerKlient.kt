@@ -5,23 +5,16 @@ import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.periode.Periode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeopplysninger
 
 interface DagpengerKlient {
-    /** Gir periodene bruker har rett til dagpenger som overlapper [periode]. */
-    suspend fun hentDagpengeperioder(
+    /**
+     * Gir rettighetsperiodene som overlapper [periode], inkludert pauser uten rett, og alle søknadene uansett periode.
+     * Foreløpig kommer begge deler bare fra ny dagpengeløsning, ikke fra Arena.
+     */
+    suspend fun hentDagpenger(
         fnr: Fnr,
         periode: Periode,
         correlationId: CorrelationId,
-    ): Either<HttpKlientError, List<Dagpengeperiode>>
-
-    /**
-     * Gir alle søknadene bruker har om dagpenger i ny dagpengeløsning, uansett periode.
-     * Søknader i Arena er ikke med.
-     */
-    suspend fun hentDagpengesøknader(
-        fnr: Fnr,
-        correlationId: CorrelationId,
-    ): Either<HttpKlientError, List<Dagpengesøknad>>
+    ): Either<HttpKlientError, Dagpengeopplysninger>
 }

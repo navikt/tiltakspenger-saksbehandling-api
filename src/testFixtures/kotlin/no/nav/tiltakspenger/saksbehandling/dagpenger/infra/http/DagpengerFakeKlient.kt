@@ -6,6 +6,7 @@ import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.periode.Periode
+import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeopplysninger
 import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
 import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
 
@@ -18,24 +19,22 @@ class DagpengerFakeKlient : DagpengerKlient {
     private val perioderPerFnr = Atomic(mutableMapOf<Fnr, List<Dagpengeperiode>>())
     private val søknaderPerFnr = Atomic(mutableMapOf<Fnr, List<Dagpengesøknad>>())
 
-    override suspend fun hentDagpengeperioder(
+    override suspend fun hentDagpenger(
         fnr: Fnr,
         periode: Periode,
         correlationId: CorrelationId,
-    ): Either<HttpKlientError, List<Dagpengeperiode>> {
-        return Either.Right(perioderPerFnr.get()[fnr] ?: emptyList())
+    ): Either<HttpKlientError, Dagpengeopplysninger> {
+        return Either.Right(
+            Dagpengeopplysninger(
+                perioder = perioderPerFnr.get()[fnr] ?: emptyList(),
+                søknader = søknaderPerFnr.get()[fnr] ?: emptyList(),
+            ),
+        )
     }
 
     /** Registrerer dagpengeperiodene faken skal svare med for [fnr]. */
     fun leggTilDagpengeperioder(fnr: Fnr, perioder: List<Dagpengeperiode>) {
         perioderPerFnr.get()[fnr] = perioder
-    }
-
-    override suspend fun hentDagpengesøknader(
-        fnr: Fnr,
-        correlationId: CorrelationId,
-    ): Either<HttpKlientError, List<Dagpengesøknad>> {
-        return Either.Right(søknaderPerFnr.get()[fnr] ?: emptyList())
     }
 
     /** Registrerer dagpengesøknadene faken skal svare med for [fnr]. */

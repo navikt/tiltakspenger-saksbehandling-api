@@ -675,6 +675,25 @@ class DelautomatiskBehandlingServiceTest {
     }
 
     @Test
+    fun `behandleAutomatisk - har bare pause i dagpengene i søknadsperioden - sendes til beslutning`() {
+        withTestApplicationContext { tac ->
+            val fnr = Fnr.random()
+            tac.leggTilDagpengeperioder(
+                fnr = fnr,
+                perioder = listOf(dagpengeperiode(fraOgMed = 1.november(2022), tilOgMed = null, harRett = false)),
+            )
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(tac, fnr = fnr)
+
+            tac.behandlingContext.delautomatiskBehandlingService.behandleAutomatisk(behandling, CorrelationId.generate())
+
+            val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandling.id) as Søknadsbehandling
+            oppdatertBehandling.saksopplysninger.dagpenger.shouldNotBeEmpty()
+            oppdatertBehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
+            oppdatertBehandling.manueltBehandlesGrunner shouldBe emptyList()
+        }
+    }
+
+    @Test
     fun `behandleAutomatisk - har andre ytelser, vedtak i Arena og dagpenger mer enn 31 dager før søknadsperioden - sendes til beslutning`() {
         withTestApplicationContext { tac ->
             val fnr = Fnr.random()
@@ -771,10 +790,11 @@ class DelautomatiskBehandlingServiceTest {
         vedtakId = 1,
     )
 
-    private fun dagpengeperiode(fraOgMed: LocalDate, tilOgMed: LocalDate?) = Dagpengeperiode(
+    private fun dagpengeperiode(fraOgMed: LocalDate, tilOgMed: LocalDate?, harRett: Boolean = true) = Dagpengeperiode(
         fraOgMed = fraOgMed,
         tilOgMed = tilOgMed,
         ytelsetype = Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER,
         kilde = Dagpengeperiode.Kilde.ARENA,
+        harRett = harRett,
     )
 }

@@ -519,6 +519,7 @@ class DelautomatiskForlengelseServiceTest {
                                 tilOgMed = null,
                                 ytelsetype = Dagpengeperiode.Ytelsetype.PERMITTERING,
                                 kilde = Dagpengeperiode.Kilde.DP_SAK,
+                                harRett = true,
                             ),
                         ),
                     )
@@ -563,6 +564,7 @@ class DelautomatiskForlengelseServiceTest {
                     tilOgMed = tilOgMed,
                     ytelsetype = Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER,
                     kilde = Dagpengeperiode.Kilde.ARENA,
+                    harRett = true,
                 ),
             ),
         )

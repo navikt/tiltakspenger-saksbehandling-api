@@ -109,6 +109,16 @@ class HentSaksopplysingerService(
         //  Dette er mest aktuelt ved revurdering av to eller flere tiltaksdeltakelser som ikke overlapper.
         //  TODO 2 jah + Bente: Vi bør nok også krympe perioden basert på kravtidspunktet, slik at vi ikke henter for langt tilbake i tid.
         val saksopplysningsperiode = aktuelleTiltaksdeltakelser.totalPeriode
+        val dagpenger = saksopplysningsperiode?.let {
+            hentDagpenger(
+                saksopplysningsperiode = it,
+                fnr = fnr,
+                correlationId = correlationId,
+                sakId = sakId,
+                saksnummer = saksnummer,
+                behandlingId = behandlingId,
+            )
+        }
 
         return Saksopplysninger(
             fødselsdato = hentPersonopplysninger(fnr).fødselsdato,
@@ -145,29 +155,8 @@ class HentSaksopplysingerService(
                     )
                 }
                 ?: TiltakspengevedtakFraArena.IkkeBehandlingsgrunnlag,
-            dagpenger = saksopplysningsperiode
-                ?.let {
-                    hentDagpenger(
-                        saksopplysningsperiode = it,
-                        fnr = fnr,
-                        correlationId = correlationId,
-                        sakId = sakId,
-                        saksnummer = saksnummer,
-                        behandlingId = behandlingId,
-                    )
-                }
-                ?: Dagpengeperioder.IkkeBehandlingsgrunnlag,
-            dagpengesøknader = saksopplysningsperiode
-                ?.let {
-                    hentDagpengesøknader(
-                        fnr = fnr,
-                        correlationId = correlationId,
-                        sakId = sakId,
-                        saksnummer = saksnummer,
-                        behandlingId = behandlingId,
-                    )
-                }
-                ?: Dagpengesøknader.IkkeBehandlingsgrunnlag,
+            dagpenger = dagpenger?.perioder ?: Dagpengeperioder.IkkeBehandlingsgrunnlag,
+            dagpengesøknader = dagpenger?.søknader ?: Dagpengesøknader.IkkeBehandlingsgrunnlag,
             oppslagstidspunkt = oppslagstidspunkt,
         )
     }
@@ -435,7 +424,10 @@ class HentSaksopplysingerService(
         )
     }
 
-    /** Henter for samme periode som tiltakspengevedtakene fra Arena, siden vi har det samme juridiske grunnlaget for oppslaget. */
+    /**
+     * Henter rettighetsperiodene for samme periode som tiltakspengevedtakene fra Arena, siden vi har det samme juridiske grunnlaget for oppslaget.
+     * Søknadene vises kun til saksbehandler, men hentes i samme kall og avgrenses ikke på periode.
+     */
     private suspend fun hentDagpenger(
         saksopplysningsperiode: Periode,
         fnr: Fnr,
@@ -443,9 +435,9 @@ class HentSaksopplysingerService(
         sakId: SakId? = null,
         saksnummer: Saksnummer? = null,
         behandlingId: RammebehandlingId? = null,
-    ): Dagpengeperioder {
+    ): DagpengerFraDatadeling {
         val oppslagsperiode = saksopplysningsperiode.medPaddingForAndreYtelser()
-        val dagpengeperioder = dagpengerKlient.hentDagpengeperioder(
+        val dagpenger = dagpengerKlient.hentDagpenger(
             fnr,
             oppslagsperiode,
             correlationId,
@@ -460,42 +452,24 @@ class HentSaksopplysingerService(
             error.loggFeil(logger, "henting av dagpenger fra dp-datadeling", loggkontekst)
             throw IllegalStateException("Kunne ikke hente dagpenger fra dp-datadeling. $loggkontekst")
         }
-        return Dagpengeperioder.fromList(
-            dagpengeperioder = dagpengeperioder,
-            oppslagsperiode = oppslagsperiode,
-            oppslagstidspunkt = nå(clock),
+        val oppslagstidspunkt = nå(clock)
+        return DagpengerFraDatadeling(
+            perioder = Dagpengeperioder.fromList(
+                dagpengeperioder = dagpenger.perioder,
+                oppslagsperiode = oppslagsperiode,
+                oppslagstidspunkt = oppslagstidspunkt,
+            ),
+            søknader = Dagpengesøknader.fromList(
+                dagpengesøknader = dagpenger.søknader,
+                oppslagstidspunkt = oppslagstidspunkt,
+            ),
         )
     }
 
-    /**
-     * Søknadene vises kun til saksbehandler, men vi feiler likevel heller enn å lagre et tomt svar som IngenTreff.
-     * Ellers ville saksbehandler fått inntrykk av at bruker ikke har søkt dagpenger.
-     */
-    private suspend fun hentDagpengesøknader(
-        fnr: Fnr,
-        correlationId: CorrelationId,
-        sakId: SakId? = null,
-        saksnummer: Saksnummer? = null,
-        behandlingId: RammebehandlingId? = null,
-    ): Dagpengesøknader {
-        val dagpengesøknader = dagpengerKlient.hentDagpengesøknader(
-            fnr,
-            correlationId,
-        ).getOrElse { error ->
-            val loggkontekst = lagLoggcontext(
-                correlationId = correlationId,
-                sakId = sakId,
-                saksnummer = saksnummer,
-                behandlingId = behandlingId,
-            )
-            error.loggFeil(logger, "henting av dagpengesøknader fra dp-datadeling", loggkontekst)
-            throw IllegalStateException("Kunne ikke hente dagpengesøknader fra dp-datadeling. $loggkontekst")
-        }
-        return Dagpengesøknader.fromList(
-            dagpengesøknader = dagpengesøknader,
-            oppslagstidspunkt = nå(clock),
-        )
-    }
+    private data class DagpengerFraDatadeling(
+        val perioder: Dagpengeperioder,
+        val søknader: Dagpengesøknader,
+    )
 
     private sealed interface YtelserFraKilde {
         data class Hentet(

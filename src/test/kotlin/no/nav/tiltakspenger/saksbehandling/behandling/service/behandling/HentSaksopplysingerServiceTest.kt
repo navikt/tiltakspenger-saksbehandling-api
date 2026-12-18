@@ -41,6 +41,7 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Ti
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelserDetErSøktTiltakspengerFor
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltakspengevedtakFraArena
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Ytelser
+import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeopplysninger
 import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
 import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
 import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerFakeKlient
@@ -1303,24 +1304,20 @@ class HentSaksopplysingerServiceTest {
             val dagpengeperiode = Dagpengeperiode(
                 fraOgMed = 1.desember(2022),
                 tilOgMed = null,
-                ytelsetype = Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER,
+                ytelsetype = null,
                 kilde = Dagpengeperiode.Kilde.DP_SAK,
+                harRett = true,
             )
             val forespurtePerioder = mutableListOf<Periode>()
             val dagpengerKlient = object : DagpengerKlient {
-                override suspend fun hentDagpengeperioder(
+                override suspend fun hentDagpenger(
                     fnr: Fnr,
                     periode: Periode,
                     correlationId: CorrelationId,
-                ): Either<HttpKlientError, List<Dagpengeperiode>> {
+                ): Either<HttpKlientError, Dagpengeopplysninger> {
                     forespurtePerioder.add(periode)
-                    return listOf(dagpengeperiode).right()
+                    return Dagpengeopplysninger(perioder = listOf(dagpengeperiode), søknader = emptyList()).right()
                 }
-
-                override suspend fun hentDagpengesøknader(
-                    fnr: Fnr,
-                    correlationId: CorrelationId,
-                ): Either<HttpKlientError, List<Dagpengesøknad>> = emptyList<Dagpengesøknad>().right()
             }
             val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
 
@@ -1348,16 +1345,11 @@ class HentSaksopplysingerServiceTest {
             val periode: Periode = 2.januar(2023) til 30.januar(2023)
             val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
             val dagpengerKlient = object : DagpengerKlient {
-                override suspend fun hentDagpengeperioder(
+                override suspend fun hentDagpenger(
                     fnr: Fnr,
                     periode: Periode,
                     correlationId: CorrelationId,
-                ): Either<HttpKlientError, List<Dagpengeperiode>> = uventetStatus().left()
-
-                override suspend fun hentDagpengesøknader(
-                    fnr: Fnr,
-                    correlationId: CorrelationId,
-                ): Either<HttpKlientError, List<Dagpengesøknad>> = emptyList<Dagpengesøknad>().right()
+                ): Either<HttpKlientError, Dagpengeopplysninger> = uventetStatus().left()
             }
             val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
 
@@ -1408,38 +1400,6 @@ class HentSaksopplysingerServiceTest {
                 value = nonEmptyListOf(nyere, eldre),
                 oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
             )
-        }
-    }
-
-    @Test
-    fun `kaster når dagpengesøknader ikke kan hentes`() {
-        runBlocking {
-            val periode: Periode = 2.januar(2023) til 30.januar(2023)
-            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
-            val dagpengerKlient = object : DagpengerKlient {
-                override suspend fun hentDagpengeperioder(
-                    fnr: Fnr,
-                    periode: Periode,
-                    correlationId: CorrelationId,
-                ): Either<HttpKlientError, List<Dagpengeperiode>> = emptyList<Dagpengeperiode>().right()
-
-                override suspend fun hentDagpengesøknader(
-                    fnr: Fnr,
-                    correlationId: CorrelationId,
-                ): Either<HttpKlientError, List<Dagpengesøknad>> = uventetStatus().left()
-            }
-            val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
-
-            shouldThrow<IllegalStateException> {
-                service.hentSaksopplysningerFraRegistre(
-                    fnr = Fnr.random(),
-                    correlationId = CorrelationId.generate(),
-                    tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
-                    aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
-                    sakId = SakId.random(),
-                    inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
-                )
-            }.message shouldStartWith "Kunne ikke hente dagpengesøknader fra dp-datadeling."
         }
     }
 

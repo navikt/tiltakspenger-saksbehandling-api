@@ -26,9 +26,10 @@ class DagpengeperioderDbJsonTest {
     private val oppslagsperiode = 1.januar(2025) til 31.mars(2025)
 
     private fun treff(
-        ytelsetype: Dagpengeperiode.Ytelsetype = Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER,
+        ytelsetype: Dagpengeperiode.Ytelsetype? = Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER,
         kilde: Dagpengeperiode.Kilde = Dagpengeperiode.Kilde.ARENA,
         tilOgMed: LocalDate? = 31.mars(2025),
+        harRett: Boolean = true,
     ) = Dagpengeperioder.Treff(
         value = nonEmptyListOf(
             Dagpengeperiode(
@@ -36,18 +37,20 @@ class DagpengeperioderDbJsonTest {
                 tilOgMed = tilOgMed,
                 ytelsetype = ytelsetype,
                 kilde = kilde,
+                harRett = harRett,
             ),
         ),
         oppslagsperiode = oppslagsperiode,
         oppslagstidspunkt = oppslagstidspunkt,
     )
 
-    private fun lagretPeriode(ytelsetype: String = "ORDINÆRE_DAGPENGER", kilde: String = "ARENA") =
+    private fun lagretPeriode(ytelsetype: String? = "ORDINÆRE_DAGPENGER", kilde: String = "ARENA", harRett: Boolean? = true) =
         DagpengeperioderDbJson.DagpengeperiodeDbJson(
             fraOgMed = 1.januar(2025),
             tilOgMed = null,
             ytelsetype = ytelsetype,
             kilde = kilde,
+            harRett = harRett,
         )
 
     @Test
@@ -60,12 +63,13 @@ class DagpengeperioderDbJsonTest {
 
     @Test
     fun `ytelsetypene lagres med sitt avtalte navn`() {
-        Dagpengeperiode.Ytelsetype.entries.associateWith {
+        (Dagpengeperiode.Ytelsetype.entries + null).associateWith {
             treff(ytelsetype = it).toDbJson().perioder.single().ytelsetype
         } shouldBe mapOf(
             Dagpengeperiode.Ytelsetype.ORDINÆRE_DAGPENGER to "ORDINÆRE_DAGPENGER",
             Dagpengeperiode.Ytelsetype.PERMITTERING to "PERMITTERING",
             Dagpengeperiode.Ytelsetype.PERMITTERING_FISKEINDUSTRI to "PERMITTERING_FISKEINDUSTRI",
+            null to null,
         )
     }
 
@@ -94,12 +98,25 @@ class DagpengeperioderDbJsonTest {
 
     @Test
     fun `ytelsetypene og kildene leses tilbake fra lagret verdi`() {
-        Dagpengeperiode.Ytelsetype.entries.forEach { ytelsetype ->
+        (Dagpengeperiode.Ytelsetype.entries + null).forEach { ytelsetype ->
             treff(ytelsetype = ytelsetype).toDbJson().toDomain().single().ytelsetype shouldBe ytelsetype
         }
         Dagpengeperiode.Kilde.entries.forEach { kilde ->
             treff(kilde = kilde).toDbJson().toDomain().single().kilde shouldBe kilde
         }
+    }
+
+    @Test
+    fun `harRett lagres og leses tilbake`() {
+        listOf(true, false).forEach { harRett ->
+            treff(harRett = harRett).toDbJson().perioder.single().harRett shouldBe harRett
+            treff(harRett = harRett).toDbJson().toDomain().single().harRett shouldBe harRett
+        }
+    }
+
+    @Test
+    fun `periode lagret før vi fikk med pauser leses som at bruker har rett`() {
+        lagretPeriode(harRett = null).toDomain().harRett shouldBe true
     }
 
     @Test

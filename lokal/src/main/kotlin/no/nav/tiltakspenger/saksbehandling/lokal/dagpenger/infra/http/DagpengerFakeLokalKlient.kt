@@ -8,8 +8,8 @@ import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
+import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeopplysninger
 import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
 import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerKlient
 import no.nav.tiltakspenger.saksbehandling.lokal.dagpenger.infra.repo.LokalDagpengerPostgresRepo
 import java.time.Clock
@@ -30,19 +30,17 @@ class DagpengerFakeLokalKlient(
     /**
      * Session-telleren skrus av fordi klienten kan kalles med en åpen sesjon.
      */
-    override suspend fun hentDagpengeperioder(
+    override suspend fun hentDagpenger(
         fnr: Fnr,
         periode: Periode,
         correlationId: CorrelationId,
-    ): Either<HttpKlientError, List<Dagpengeperiode>> =
-        sessionFactory.withSession(disableSessionCounter = true) { session ->
-            LokalDagpengerPostgresRepo.hentForFnr(fnr, session)
-        }.right()
-
-    override suspend fun hentDagpengesøknader(
-        fnr: Fnr,
-        correlationId: CorrelationId,
-    ): Either<HttpKlientError, List<Dagpengesøknad>> = emptyList<Dagpengesøknad>().right()
+    ): Either<HttpKlientError, Dagpengeopplysninger> =
+        Dagpengeopplysninger(
+            perioder = sessionFactory.withSession(disableSessionCounter = true) { session ->
+                LokalDagpengerPostgresRepo.hentForFnr(fnr, session)
+            },
+            søknader = emptyList(),
+        ).right()
 
     /** Erstatter dagpengeperiodene som er satt for [fnr]. */
     fun settDagpengeperioder(fnr: Fnr, perioder: List<Dagpengeperiode>) {

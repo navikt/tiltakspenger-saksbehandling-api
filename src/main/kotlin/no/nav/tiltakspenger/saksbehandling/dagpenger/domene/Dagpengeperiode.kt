@@ -6,15 +6,19 @@ import no.nav.tiltakspenger.libs.periode.ÅpenPeriode
 import java.time.LocalDate
 
 /**
- * En periode bruker har rett til dagpenger, slik dp-datadeling rapporterer den.
+ * En rettighetsperiode for dagpenger, slik dp-datadeling rapporterer den.
  *
  * @param tilOgMed null betyr at rettigheten fortsatt er løpende.
+ * @param ytelsetype null når kilden ikke oppgir ytelsetypen, slik sakene fra dp-datadeling ikke gjør.
+ * @param harRett false betyr at perioden er en pause uten rett til dagpenger.
+ * Perioder lagret før vi fikk med pauser, har alltid rett.
  */
 data class Dagpengeperiode(
     val fraOgMed: LocalDate,
     val tilOgMed: LocalDate?,
-    val ytelsetype: Ytelsetype,
+    val ytelsetype: Ytelsetype?,
     val kilde: Kilde,
+    val harRett: Boolean,
 ) {
     /**
      * En periode uten sluttdato kan overlappe med alt etter at den startet, og gir [Overlapp.Kanskje].

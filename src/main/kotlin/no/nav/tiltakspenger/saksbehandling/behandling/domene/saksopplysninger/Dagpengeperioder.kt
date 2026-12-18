@@ -7,7 +7,7 @@ import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
 import java.time.LocalDateTime
 
 /**
- * Periodene bruker har rett til dagpenger, hentet fra dp-datadeling for samme periode som tiltakspengevedtakene fra Arena.
+ * Rettighetsperiodene for dagpenger, inkludert pauser uten rett, hentet fra dp-datadeling for samme periode som tiltakspengevedtakene fra Arena.
  */
 sealed interface Dagpengeperioder : List<Dagpengeperiode> {
     val oppslagsperiode: Periode?
