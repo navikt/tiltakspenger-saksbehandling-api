@@ -34,6 +34,8 @@ import no.nav.tiltakspenger.saksbehandling.arenavedtak.domene.ArenaStatistikkFor
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.domene.ArenaTPVedtak
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.domene.ArenaUtbetalingerForMåned
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.infra.TiltakspengerArenaClient
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengeperioder
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengesøknader
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelseDetErSøktTiltakspengerFor
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Tiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelserDetErSøktTiltakspengerFor
@@ -60,6 +62,11 @@ import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.YtelserMedMetadata
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeopplysninger
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.DagpengerKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.DagpengerFakeKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UngSakFakeKlient
 import org.junit.jupiter.api.Test
@@ -67,6 +74,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.UUID
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse as LibsTiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelser as LibsTiltaksdeltakelser
 
@@ -202,6 +210,8 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
+                dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
                 tiltaksdeltakerRepo = tiltaksdeltakerRepo,
@@ -225,6 +235,13 @@ class HentSaksopplysingerServiceTest {
             )
             result.tiltakspengevedtakFraArena shouldBeEqual TiltakspengevedtakFraArena.IngenTreff(
                 oppslagsperiode = 2.desember(2022) til 30.januar(2023),
+                oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
+            )
+            result.dagpenger shouldBeEqual Dagpengeperioder.IngenTreff(
+                oppslagsperiode = 2.desember(2022) til 30.januar(2023),
+                oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
+            )
+            result.dagpengesøknader shouldBeEqual Dagpengesøknader.IngenTreff(
                 oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
             )
         }
@@ -362,6 +379,8 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
+                dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
                 tiltaksdeltakerRepo = tiltaksdeltakerRepo,
@@ -379,6 +398,8 @@ class HentSaksopplysingerServiceTest {
             result.periode.shouldBeNull()
             result.ytelser shouldBeEqual Ytelser.IkkeBehandlingsgrunnlag
             result.tiltakspengevedtakFraArena shouldBeEqual TiltakspengevedtakFraArena.IkkeBehandlingsgrunnlag
+            result.dagpenger shouldBeEqual Dagpengeperioder.IkkeBehandlingsgrunnlag
+            result.dagpengesøknader shouldBeEqual Dagpengesøknader.IkkeBehandlingsgrunnlag
         }
     }
 
@@ -522,6 +543,8 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
+                dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
                 tiltaksdeltakerRepo = tiltaksdeltakerRepo,
@@ -721,6 +744,8 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
+                dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
                 tiltaksdeltakerRepo = tiltaksdeltakerRepo,
@@ -914,6 +939,8 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
+                dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
                 tiltaksdeltakerRepo = tiltaksdeltakerRepo,
@@ -1274,6 +1301,141 @@ class HentSaksopplysingerServiceTest {
         }
     }
 
+    @Test
+    fun `dagpenger hentes for saksopplysningsperioden utvidet 31 dager bakover`() {
+        runBlocking {
+            val periode: Periode = 2.januar(2023) til 30.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
+            val dagpengeperiode = Dagpengeperiode(
+                fraOgMed = 1.desember(2022),
+                tilOgMed = null,
+                ytelsetype = null,
+                kilde = Dagpengeperiode.Kilde.DP_SAK,
+                harRett = true,
+            )
+            val forespurtePerioder = mutableListOf<Periode>()
+            val dagpengerKlient = object : DagpengerKlient {
+                override suspend fun hentDagpenger(
+                    fnr: Fnr,
+                    periode: Periode,
+                    correlationId: CorrelationId,
+                ): Either<HttpKlientError, Dagpengeopplysninger> {
+                    forespurtePerioder.add(periode)
+                    return Dagpengeopplysninger(perioder = listOf(dagpengeperiode), søknader = emptyList()).right()
+                }
+            }
+            val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
+
+            val result = service.hentSaksopplysningerFraRegistre(
+                fnr = Fnr.random(),
+                correlationId = CorrelationId.generate(),
+                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
+                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                sakId = SakId.random(),
+                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            )
+
+            forespurtePerioder shouldBe listOf(2.desember(2022) til 30.januar(2023))
+            result.dagpenger shouldBeEqual Dagpengeperioder.Treff(
+                value = nonEmptyListOf(dagpengeperiode),
+                oppslagsperiode = 2.desember(2022) til 30.januar(2023),
+                oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
+            )
+        }
+    }
+
+    @Test
+    fun `kaster når dagpenger ikke kan hentes`() {
+        runBlocking {
+            val periode: Periode = 2.januar(2023) til 30.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
+            val dagpengerKlient = object : DagpengerKlient {
+                override suspend fun hentDagpenger(
+                    fnr: Fnr,
+                    periode: Periode,
+                    correlationId: CorrelationId,
+                ): Either<HttpKlientError, Dagpengeopplysninger> = uventetStatus().left()
+            }
+            val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
+
+            shouldThrow<IllegalStateException> {
+                service.hentSaksopplysningerFraRegistre(
+                    fnr = Fnr.random(),
+                    correlationId = CorrelationId.generate(),
+                    tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
+                    aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                    sakId = SakId.random(),
+                    inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+                )
+            }.message shouldStartWith "Kunne ikke hente dagpenger fra dp-datadeling."
+        }
+    }
+
+    @Test
+    fun `dagpenger hentes ikke når oppslaget er avslått`() {
+        runBlocking {
+            val periode: Periode = 2.januar(2023) til 30.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
+            val dagpengerKlient = object : DagpengerKlient {
+                override suspend fun hentDagpenger(
+                    fnr: Fnr,
+                    periode: Periode,
+                    correlationId: CorrelationId,
+                ): Either<HttpKlientError, Dagpengeopplysninger> = throw IllegalStateException("Skal ikke kalle dp-datadeling når oppslaget er avslått")
+            }
+            val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient, dagpengerErPåslått = false)
+
+            val result = service.hentSaksopplysningerFraRegistre(
+                fnr = Fnr.random(),
+                correlationId = CorrelationId.generate(),
+                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
+                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                sakId = SakId.random(),
+                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            )
+
+            result.dagpenger shouldBe Dagpengeperioder.BehandletFørFeature
+            result.dagpengesøknader shouldBe Dagpengesøknader.BehandletFørFeature
+        }
+    }
+
+    @Test
+    fun `dagpengesøknader hentes og sorteres med nyeste først`() {
+        runBlocking {
+            val fnr = Fnr.random()
+            val periode: Periode = 2.januar(2023) til 30.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
+            val eldre = Dagpengesøknad(
+                søknadId = UUID.randomUUID(),
+                innsendt = LocalDateTime.of(2022, 6, 1, 9, 0),
+                tilstand = Dagpengesøknad.Tilstand.FERDIG,
+                utfall = "Innvilgelse",
+            )
+            val nyere = Dagpengesøknad(
+                søknadId = UUID.randomUUID(),
+                innsendt = LocalDateTime.of(2023, 1, 10, 9, 0),
+                tilstand = Dagpengesøknad.Tilstand.UNDER_BEHANDLING,
+                utfall = null,
+            )
+            val dagpengerKlient = DagpengerFakeKlient().apply { leggTilDagpengesøknader(fnr, listOf(eldre, nyere)) }
+            val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient)
+
+            val result = service.hentSaksopplysningerFraRegistre(
+                fnr = fnr,
+                correlationId = CorrelationId.generate(),
+                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
+                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                sakId = SakId.random(),
+                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            )
+
+            result.dagpengesøknader shouldBeEqual Dagpengesøknader.Treff(
+                value = nonEmptyListOf(nyere, eldre),
+                oppslagstidspunkt = LocalDateTime.of(2023, 2, 1, 0, 0),
+            )
+        }
+    }
+
     /** [serviceMedTiltakshistorikk] setter dagens dato til 1. februar 2023. */
     private inner class Ytelsesoppslag(
         private val periode: Periode,
@@ -1334,6 +1496,8 @@ class HentSaksopplysingerServiceTest {
         },
         ungSakKlient: UngSakKlient = UngSakFakeKlient(),
         ungSakErPåslått: Boolean = false,
+        dagpengerKlient: DagpengerKlient = DagpengerFakeKlient(),
+        dagpengerErPåslått: Boolean = true,
         clock: Clock = Clock.fixed(1.februar(2023).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
     ): HentSaksopplysingerService {
         val tiltaksdeltakerRepo = TiltaksdeltakerFakeRepo().apply {
@@ -1387,6 +1551,8 @@ class HentSaksopplysingerServiceTest {
             },
             ungSakKlient = ungSakKlient,
             ungSakErPåslått = ungSakErPåslått,
+            dagpengerKlient = dagpengerKlient,
+            dagpengerErPåslått = dagpengerErPåslått,
             clock = clock,
             tiltaksdeltakerRepo = tiltaksdeltakerRepo,
         )

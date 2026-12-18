@@ -45,6 +45,7 @@ import no.nav.tiltakspenger.saksbehandling.søknad.domene.Søknad
 import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.TiltakDeltakerstatus
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
@@ -669,6 +670,33 @@ class DelautomatiskBehandlingServiceTest {
             val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandling.id) as Søknadsbehandling
             oppdatertBehandling.saksopplysninger.ytelser.shouldNotBeEmpty()
             oppdatertBehandling.saksopplysninger.tiltakspengevedtakFraArena.shouldNotBeEmpty()
+            oppdatertBehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
+            oppdatertBehandling.manueltBehandlesGrunner shouldBe emptyList()
+        }
+    }
+
+    @Test
+    fun `behandleAutomatisk - har løpende dagpenger i søknadsperioden - dagpengene vises bare og behandlingen sendes til beslutning`() {
+        withTestApplicationContext { tac ->
+            val fnr = Fnr.random()
+            tac.leggTilDagpengeperioder(
+                fnr = fnr,
+                perioder = listOf(
+                    Dagpengeperiode(
+                        fraOgMed = 1.november(2022),
+                        tilOgMed = null,
+                        ytelsetype = null,
+                        kilde = Dagpengeperiode.Kilde.DP_SAK,
+                        harRett = true,
+                    ),
+                ),
+            )
+            val (_, _, behandling) = opprettSøknadsbehandlingUnderAutomatiskBehandling(tac, fnr = fnr)
+
+            tac.behandlingContext.delautomatiskBehandlingService.behandleAutomatisk(behandling, CorrelationId.generate())
+
+            val oppdatertBehandling = tac.behandlingContext.rammebehandlingRepo.hent(behandling.id) as Søknadsbehandling
+            oppdatertBehandling.saksopplysninger.dagpenger.shouldNotBeEmpty()
             oppdatertBehandling.status shouldBe Rammebehandlingsstatus.KLAR_TIL_BESLUTNING
             oppdatertBehandling.manueltBehandlesGrunner shouldBe emptyList()
         }

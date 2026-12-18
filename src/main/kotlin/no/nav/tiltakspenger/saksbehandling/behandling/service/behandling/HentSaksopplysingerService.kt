@@ -19,6 +19,8 @@ import no.nav.tiltakspenger.libs.persistering.domene.SessionContext
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.Tiltaksdeltakelse
 import no.nav.tiltakspenger.libs.tiltaksdeltakelse.overlapper
 import no.nav.tiltakspenger.saksbehandling.arenavedtak.infra.TiltakspengerArenaClient
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengeperioder
+import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengesøknader
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Saksopplysninger
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Tiltaksdeltakelser
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.TiltaksdeltakelserDetErSøktTiltakspengerFor
@@ -40,6 +42,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.infra.http.tilTilta
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.DagpengerKlient
 import java.time.Clock
 import java.time.LocalDate
 
@@ -51,6 +54,8 @@ class HentSaksopplysingerService(
     private val tiltakspengerArenaClient: TiltakspengerArenaClient,
     private val ungSakKlient: UngSakKlient,
     private val ungSakErPåslått: Boolean,
+    private val dagpengerKlient: DagpengerKlient,
+    private val dagpengerErPåslått: Boolean,
     private val clock: Clock,
     private val tiltaksdeltakerRepo: TiltaksdeltakerRepo,
 ) {
@@ -69,7 +74,7 @@ class HentSaksopplysingerService(
      * Husk og sett [inkluderOverlappendeTiltaksdeltakelserDetErSøktOm] til true dersom vi skal hente saksopplysninger for tiltaksdeltakelser som overlapper denne.
      * @param inkluderOverlappendeTiltaksdeltakelserDetErSøktOm Typisk bare brukt ved søknadsbehandling når det er søkt om mer enn 1 tiltaksdeltakelse.
      *
-     * Kaster når tiltakshistorikken, PDL, Utbetaldata, ung-sak eller Arena ikke svarer, slik at automatiske behandlinger prøves på nytt og saksbehandler får en feil i stedet for ufullstendige saksopplysninger.
+     * Kaster når tiltakshistorikken, PDL, Utbetaldata, ung-sak, Arena eller dp-datadeling ikke svarer, slik at automatiske behandlinger prøves på nytt og saksbehandler får en feil i stedet for ufullstendige saksopplysninger.
      * TODO: Returner Either i stedet for å kaste.
      *  Det krever at typealiasen HentSaksopplysninger og kallerne, både servicene og domenefunksjonene den sendes inn i, får en egen feilvariant med statuskode i rutene.
      */
@@ -105,6 +110,26 @@ class HentSaksopplysingerService(
         //  Dette er mest aktuelt ved revurdering av to eller flere tiltaksdeltakelser som ikke overlapper.
         //  TODO 2 jah + Bente: Vi bør nok også krympe perioden basert på kravtidspunktet, slik at vi ikke henter for langt tilbake i tid.
         val saksopplysningsperiode = aktuelleTiltaksdeltakelser.totalPeriode
+        val dagpenger = when {
+            !dagpengerErPåslått -> DagpengerFraDatadeling(
+                perioder = Dagpengeperioder.BehandletFørFeature,
+                søknader = Dagpengesøknader.BehandletFørFeature,
+            )
+
+            saksopplysningsperiode == null -> DagpengerFraDatadeling(
+                perioder = Dagpengeperioder.IkkeBehandlingsgrunnlag,
+                søknader = Dagpengesøknader.IkkeBehandlingsgrunnlag,
+            )
+
+            else -> hentDagpenger(
+                saksopplysningsperiode = saksopplysningsperiode,
+                fnr = fnr,
+                correlationId = correlationId,
+                sakId = sakId,
+                saksnummer = saksnummer,
+                behandlingId = behandlingId,
+            )
+        }
 
         return Saksopplysninger(
             fødselsdato = hentPersonopplysninger(fnr).fødselsdato,
@@ -141,6 +166,8 @@ class HentSaksopplysingerService(
                     )
                 }
                 ?: TiltakspengevedtakFraArena.IkkeBehandlingsgrunnlag,
+            dagpenger = dagpenger.perioder,
+            dagpengesøknader = dagpenger.søknader,
             oppslagstidspunkt = oppslagstidspunkt,
         )
     }
@@ -407,6 +434,53 @@ class HentSaksopplysingerService(
             oppslagstidspunkt = nå(clock),
         )
     }
+
+    /**
+     * Henter rettighetsperiodene for samme periode som tiltakspengevedtakene fra Arena, siden vi har det samme juridiske grunnlaget for oppslaget.
+     * Søknadene vises kun til saksbehandler, men hentes i samme kall og avgrenses ikke på periode.
+     */
+    private suspend fun hentDagpenger(
+        saksopplysningsperiode: Periode,
+        fnr: Fnr,
+        correlationId: CorrelationId,
+        sakId: SakId? = null,
+        saksnummer: Saksnummer? = null,
+        behandlingId: RammebehandlingId? = null,
+    ): DagpengerFraDatadeling {
+        val oppslagsperiode = saksopplysningsperiode.medPaddingForAndreYtelser()
+        val dagpenger = dagpengerKlient.hentDagpenger(
+            fnr,
+            oppslagsperiode,
+            correlationId,
+        ).getOrElse { error ->
+            // Et tomt svar ville blitt lagret som IngenTreff, og da ville saksbehandler ikke sett at oppslaget feilet.
+            val loggkontekst = lagLoggcontext(
+                correlationId = correlationId,
+                sakId = sakId,
+                saksnummer = saksnummer,
+                behandlingId = behandlingId,
+            )
+            error.loggFeil(logger, "henting av dagpenger fra dp-datadeling", loggkontekst)
+            throw IllegalStateException("Kunne ikke hente dagpenger fra dp-datadeling. $loggkontekst")
+        }
+        val oppslagstidspunkt = nå(clock)
+        return DagpengerFraDatadeling(
+            perioder = Dagpengeperioder.fromList(
+                dagpengeperioder = dagpenger.perioder,
+                oppslagsperiode = oppslagsperiode,
+                oppslagstidspunkt = oppslagstidspunkt,
+            ),
+            søknader = Dagpengesøknader.fromList(
+                dagpengesøknader = dagpenger.søknader,
+                oppslagstidspunkt = oppslagstidspunkt,
+            ),
+        )
+    }
+
+    private data class DagpengerFraDatadeling(
+        val perioder: Dagpengeperioder,
+        val søknader: Dagpengesøknader,
+    )
 
     private sealed interface YtelserFraKilde {
         data class Hentet(

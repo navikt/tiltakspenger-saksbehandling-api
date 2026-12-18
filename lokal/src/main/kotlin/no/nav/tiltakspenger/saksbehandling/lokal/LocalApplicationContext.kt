@@ -54,6 +54,7 @@ import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.repo.LokalSøknad
 import no.nav.tiltakspenger.saksbehandling.lokal.søknad.service.LokalSøknadService
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.LokalTiltaksdeltakelseService
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.http.TiltaksdeltakelseFakeLokalKlient
+import no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.http.DagpengerFakeLokalKlient
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.GenererVedtaksbrevForMeldekortKlient
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortApiKlient
 import no.nav.tiltakspenger.saksbehandling.meldekort.infra.http.MeldekortApiFakeKlient
@@ -273,6 +274,10 @@ class LocalApplicationContext(
         TiltakspengerArenaFakeClient()
     }
 
+    override val dagpengerKlient: DagpengerFakeLokalKlient by lazy {
+        DagpengerFakeLokalKlient(sessionFactory as PostgresSessionFactory, clock)
+    }
+
     override val sakContext by lazy {
         object : SakContext(
             sessionFactory = sessionFactory,
@@ -377,6 +382,7 @@ class LocalApplicationContext(
             økonomisystemÅpningstider = utbetalingContext.økonomisystemÅpningstider,
             oppgaveKlient = oppgaveKlient,
             tiltakspengerArenaClient = tiltakspengerArenaClient,
+            dagpengerKlient = dagpengerKlient,
             tiltaksdeltakerRepo = tiltakContext.tiltaksdeltakerRepo,
             tiltakshistorikkRepo = tiltakContext.tiltakshistorikkRepo,
             sakRepo = sakContext.sakRepo,

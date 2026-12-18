@@ -2,6 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.behandling.service.delautomatiskbeha
 
 import arrow.core.nonEmptyListOf
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -79,6 +80,7 @@ import no.nav.tiltakspenger.saksbehandling.tiltaksdeltakelse.medPeriode
 import no.nav.tiltakspenger.saksbehandling.utbetaling.domene.Simulering
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelsetype
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
@@ -457,6 +459,32 @@ class DelautomatiskForlengelseServiceTest {
                     )
                 },
             ).skalVæreSendtTilBeslutningMed(antallDagerPerMeldeperiode = 10)
+        }
+    }
+
+    @Test
+    fun `bruker har løpende dagpenger i forlengelsen - dagpengene vises bare og forlengelsen sendes til beslutning`() {
+        withTestApplicationContextAndPostgres { tac ->
+            forlengOgBehandleAutomatisk(
+                tac,
+                etterInnvilgelse = { sak ->
+                    tac.leggTilDagpengeperioder(
+                        fnr = sak.fnr,
+                        perioder = listOf(
+                            Dagpengeperiode(
+                                fraOgMed = 1.april(2025),
+                                tilOgMed = null,
+                                ytelsetype = null,
+                                kilde = Dagpengeperiode.Kilde.DP_SAK,
+                                harRett = true,
+                            ),
+                        ),
+                    )
+                },
+            ).also {
+                it.saksopplysninger.dagpenger.shouldNotBeEmpty()
+                it.skalVæreSendtTilBeslutningMed(antallDagerPerMeldeperiode = 10)
+            }
         }
     }
 

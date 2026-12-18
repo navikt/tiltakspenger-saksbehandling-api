@@ -61,6 +61,7 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.service.SimulerService
 import no.nav.tiltakspenger.saksbehandling.vedtak.infra.repo.RammevedtakPostgresRepo
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.DagpengerKlient
 import java.time.Clock
 
 open class BehandlingOgVedtakContext(
@@ -88,6 +89,7 @@ open class BehandlingOgVedtakContext(
     økonomisystemÅpningstider: ØkonomisystemÅpningstider,
     oppgaveKlient: OppgaveKlient,
     tiltakspengerArenaClient: TiltakspengerArenaClient,
+    dagpengerKlient: DagpengerKlient,
     tiltaksdeltakerRepo: TiltaksdeltakerRepo,
     tiltakshistorikkRepo: TiltakshistorikkRepo,
     sakRepo: SakRepo,
@@ -182,6 +184,8 @@ open class BehandlingOgVedtakContext(
             ungSakErPåslått = !erProd,
             clock = clock,
             tiltakspengerArenaClient = tiltakspengerArenaClient,
+            dagpengerKlient = dagpengerKlient,
+            dagpengerErPåslått = !erProd,
             tiltaksdeltakerRepo = tiltaksdeltakerRepo,
         )
     }

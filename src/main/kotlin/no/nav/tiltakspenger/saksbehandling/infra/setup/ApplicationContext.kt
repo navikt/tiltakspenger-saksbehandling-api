@@ -63,6 +63,8 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.HelvedStatusCo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingContext
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.DagpengerKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.dpDatadeling.DpDatadelingHttpClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.SokosUtbetaldataHttpClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.UngSakHttpKlient
 import java.time.Clock
@@ -203,6 +205,17 @@ open class ApplicationContext(
             authTokenProvider = TexasSystemTokenProvider(
                 texasClient = texasClient,
                 audienceTarget = Configuration.tiltakspengerArenaScope,
+            ),
+            clock = clock,
+        )
+    }
+
+    open val dagpengerKlient: DagpengerKlient by lazy {
+        DpDatadelingHttpClient(
+            baseUrl = Configuration.dpDatadelingUrl,
+            authTokenProvider = TexasSystemTokenProvider(
+                texasClient = texasClient,
+                audienceTarget = Configuration.dpDatadelingScope,
             ),
             clock = clock,
         )
@@ -413,6 +426,7 @@ open class ApplicationContext(
             økonomisystemÅpningstider = utbetalingContext.økonomisystemÅpningstider,
             oppgaveKlient = oppgaveKlient,
             tiltakspengerArenaClient = tiltakspengerArenaClient,
+            dagpengerKlient = dagpengerKlient,
             tiltaksdeltakerRepo = tiltakContext.tiltaksdeltakerRepo,
             tiltakshistorikkRepo = tiltakContext.tiltakshistorikkRepo,
             sakRepo = sakContext.sakRepo,

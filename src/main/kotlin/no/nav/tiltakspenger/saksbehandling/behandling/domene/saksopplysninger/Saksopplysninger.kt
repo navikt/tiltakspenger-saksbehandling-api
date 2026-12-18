@@ -25,6 +25,10 @@ import java.time.LocalDateTime
  * @param tiltaksdeltakelserSomFratarRett tiltaksdeltakelser som fratar rett til tiltakspenger, og som vises til saksbehandler (i første omgang lønnstilskudd).
  * Inneholder de som overlapper med [periode], inkludert tvilstilfellene der manglende datoer gjør at vi ikke kan si sikkert.
  * Brukes aldri som grunnlag for beregning, men sender behandlingen til manuell behandling i den del-automatiske behandlingen.
+ * @param dagpenger brukers rettighetsperioder for dagpenger i ny dagpengeløsning, inkludert pauser.
+ * Vises kun til saksbehandler, og påvirker ikke den del-automatiske behandlingen.
+ * @param dagpengesøknader brukers søknader om dagpenger i ny dagpengeløsning.
+ * Vises kun til saksbehandler, og påvirker ikke den del-automatiske behandlingen.
  */
 data class Saksopplysninger(
     val fødselsdato: LocalDate,
@@ -32,6 +36,8 @@ data class Saksopplysninger(
     val tiltaksdeltakelserSomFratarRett: List<TiltaksdeltakelseSomFratarRett>,
     val ytelser: Ytelser,
     val tiltakspengevedtakFraArena: TiltakspengevedtakFraArena,
+    val dagpenger: Dagpengeperioder,
+    val dagpengesøknader: Dagpengesøknader,
     val oppslagstidspunkt: LocalDateTime,
 ) {
     val periode: Periode? = tiltaksdeltakelser.totalPeriode
@@ -89,8 +95,9 @@ data class Saksopplysninger(
 private const val ANTALL_DAGER_PADDING_FOR_ANDRE_YTELSER = 31L
 
 /**
- * Perioden utvidet med 31 dager tilbake i tid, for andre ytelser og tiltakspengevedtak fra Arena.
- * Brukes både når de hentes inn, og når den del-automatiske behandlingen sjekker om de overlapper perioden den innvilger.
+ * Perioden utvidet med 31 dager tilbake i tid, for andre ytelser, tiltakspengevedtak fra Arena og dagpenger.
+ * Brukes når de hentes inn.
+ * Den del-automatiske behandlingen bruker den også når den sjekker om andre ytelser og tiltakspengevedtak fra Arena overlapper perioden den innvilger.
  */
 fun Periode.medPaddingForAndreYtelser(): Periode = Periode(fraOgMed.minusDays(ANTALL_DAGER_PADDING_FOR_ANDRE_YTELSER), tilOgMed)
 

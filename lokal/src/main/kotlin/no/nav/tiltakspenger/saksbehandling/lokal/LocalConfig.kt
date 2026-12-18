@@ -102,6 +102,9 @@ data object LocalConfig : EnvironmentConfig {
     override val tiltakspengerArenaUrl = UBRUKT_URL
     override val tiltakspengerArenaScope = "localhost"
 
+    override val dpDatadelingUrl = UBRUKT_URL
+    override val dpDatadelingScope = "localhost"
+
     override val safUrl = UBRUKT_URL
     override val safScope = "localhost"
 

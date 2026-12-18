@@ -8,6 +8,7 @@ import no.nav.tiltakspenger.saksbehandling.lokal.behandling.infra.route.nyUbeste
 import no.nav.tiltakspenger.saksbehandling.lokal.klage.infra.route.nyKlagehendelseDevRoute
 import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.route.nySøknadDevRoute
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.route.oppdaterTiltaksdeltakelseDevRoute
+import no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.route.settDagpengeperioderDevRoute
 
 const val DEV_ROUTE = "/dev"
 
@@ -27,6 +28,10 @@ class LokaleRuter(private val applicationContext: LocalApplicationContext) : Til
             sakService = applicationContext.sakContext.sakService,
             startRevurderingService = applicationContext.behandlingContext.startRevurderingService,
             clock = applicationContext.clock,
+        )
+        route.settDagpengeperioderDevRoute(
+            sakRepo = applicationContext.sakContext.sakRepo,
+            dagpengerKlient = applicationContext.dagpengerKlient,
         )
     }
 }

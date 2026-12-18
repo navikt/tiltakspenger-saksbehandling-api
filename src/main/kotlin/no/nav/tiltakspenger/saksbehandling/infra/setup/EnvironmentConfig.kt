@@ -99,6 +99,9 @@ interface EnvironmentConfig {
     val tiltakspengerArenaScope: String
     val tiltakspengerArenaUrl: String
 
+    val dpDatadelingScope: String
+    val dpDatadelingUrl: String
+
     val safScope: String
     val safUrl: String
 
@@ -231,6 +234,9 @@ data object ProdConfig : EnvironmentConfig {
 
     override val tiltakspengerArenaUrl = "https://tiltakspenger-arena.prod-fss-pub.nais.io"
     override val tiltakspengerArenaScope = "prod-fss:tpts:tiltakspenger-arena"
+
+    override val dpDatadelingUrl = "http://dp-datadeling.teamdagpenger"
+    override val dpDatadelingScope = "api://prod-gcp.teamdagpenger.dp-datadeling/.default"
 
     override val safUrl = "https://saf.prod-fss-pub.nais.io"
     override val safScope = "api://prod-fss.teamdokumenthandtering.saf/.default"

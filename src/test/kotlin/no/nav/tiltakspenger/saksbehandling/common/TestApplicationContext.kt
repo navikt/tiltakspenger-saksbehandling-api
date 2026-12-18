@@ -102,6 +102,9 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utbetalingsover
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.UtbetalingFakeProducer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingContext
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.DagpengerFakeKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UngSakFakeKlient
 import java.time.LocalDateTime
@@ -174,6 +177,7 @@ sealed class TestApplicationContext(
     protected open val sokosUtbetaldataFakeClient by lazy { SokosUtbetaldataFakeClient() }
     protected open val ungSakFakeKlient by lazy { UngSakFakeKlient() }
     protected open val tiltakspengerArenaFakeClient by lazy { TiltakspengerArenaFakeClient() }
+    protected open val dagpengerFakeKlient by lazy { DagpengerFakeKlient() }
     open val genererFakeVedtaksbrevForMeldekortKlient by lazy { GenererFakeVedtaksbrevForMeldekortKlient() }
     protected open val genererFakeVedtaksbrevKlient by lazy { GenererFakeVedtaksbrevKlient() }
     protected open val journalførFakeMeldekortKlient by lazy { JournalførFakeMeldekortKlient(journalpostIdGenerator) }
@@ -202,6 +206,7 @@ sealed class TestApplicationContext(
     override val sokosUtbetaldataClient by lazy { sokosUtbetaldataFakeClient }
     override val ungSakKlient by lazy { ungSakFakeKlient }
     override val tiltakspengerArenaClient by lazy { tiltakspengerArenaFakeClient }
+    override val dagpengerKlient by lazy { dagpengerFakeKlient }
 
     /**
      * Lager et unikt token som knyttes til en bruker med [leggTilBruker].
@@ -442,6 +447,7 @@ sealed class TestApplicationContext(
             økonomisystemÅpningstider = utbetalingContext.økonomisystemÅpningstider,
             oppgaveKlient = oppgaveKlient,
             tiltakspengerArenaClient = tiltakspengerArenaFakeClient,
+            dagpengerKlient = dagpengerFakeKlient,
             tiltaksdeltakerRepo = tiltakContext.tiltaksdeltakerRepo,
             tiltakshistorikkRepo = tiltakContext.tiltakshistorikkRepo,
             sakRepo = sakContext.sakRepo,
@@ -697,6 +703,16 @@ sealed class TestApplicationContext(
     /** Registrerer utbetalingene [TiltakspengerArenaFakeClient] skal svare med for [år]. */
     fun leggTilUtbetalingerFraArena(år: Int, utbetalinger: List<ArenaUtbetalingerForMåned>) {
         tiltakspengerArenaFakeClient.leggTilUtbetalinger(år = år, utbetalinger = utbetalinger)
+    }
+
+    /** Registrerer dagpengeperiodene [DagpengerFakeKlient] skal svare med for [fnr]. */
+    fun leggTilDagpengeperioder(fnr: Fnr, perioder: List<Dagpengeperiode>) {
+        dagpengerFakeKlient.leggTilDagpengeperioder(fnr = fnr, perioder = perioder)
+    }
+
+    /** Registrerer dagpengesøknadene [DagpengerFakeKlient] skal svare med for [fnr]. */
+    fun leggTilDagpengesøknader(fnr: Fnr, søknader: List<Dagpengesøknad>) {
+        dagpengerFakeKlient.leggTilDagpengesøknader(fnr = fnr, søknader = søknader)
     }
 
     /** Registrerer ytelsene [SokosUtbetaldataFakeClient] skal svare med for [fnr]. */

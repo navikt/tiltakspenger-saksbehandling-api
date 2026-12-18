@@ -87,6 +87,9 @@ data object DevConfig : EnvironmentConfig {
     override val tiltakspengerArenaUrl = "https://tiltakspenger-arena.dev-fss-pub.nais.io"
     override val tiltakspengerArenaScope = "dev-fss:tpts:tiltakspenger-arena"
 
+    override val dpDatadelingUrl = "http://dp-datadeling.teamdagpenger"
+    override val dpDatadelingScope = "api://dev-gcp.teamdagpenger.dp-datadeling/.default"
+
     override val safUrl = "https://saf-q2.dev-fss-pub.nais.io"
     override val safScope = "api://dev-fss.teamdokumenthandtering.saf/.default"
 
