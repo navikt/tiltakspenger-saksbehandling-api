@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http
+package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http
 
 import arrow.core.right
 import io.kotest.assertions.json.shouldEqualJson
@@ -16,10 +16,11 @@ import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.httpklient.infra.kall.AuthTokenProvider
 import no.nav.tiltakspenger.libs.httpklient.infra.transport.FakeHttpTransport
 import no.nav.tiltakspenger.libs.periode.til
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeopplysninger
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
 import no.nav.tiltakspenger.saksbehandling.objectmothers.ObjectMother
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeopplysninger
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.dpDatadeling.DpDatadelingHttpClient
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate

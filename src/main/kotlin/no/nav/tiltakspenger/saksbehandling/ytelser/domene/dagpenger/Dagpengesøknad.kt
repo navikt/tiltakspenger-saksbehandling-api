@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.dagpenger.domene
+package no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger
 
 import java.time.LocalDateTime
 import java.util.UUID

@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.lokal.dagpenger.infra.route
+package no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.route
 
 import arrow.core.Either
 import io.ktor.http.HttpStatusCode
@@ -10,9 +10,9 @@ import no.nav.tiltakspenger.libs.ktor.common.respondJson
 import no.nav.tiltakspenger.libs.ktor.common.withBody
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.SakRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.route.dto.toDto
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
-import no.nav.tiltakspenger.saksbehandling.lokal.dagpenger.infra.http.DagpengerFakeLokalKlient
 import no.nav.tiltakspenger.saksbehandling.lokal.infra.route.DEV_ROUTE
+import no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.http.DagpengerFakeLokalKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
 import java.time.LocalDate
 
 private const val PATH = "$DEV_ROUTE/dagpenger"

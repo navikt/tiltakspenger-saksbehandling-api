@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.dagpenger.domene
+package no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger
 
 /**
  * Rettighetsperiodene og søknadene om dagpenger som dp-datadeling har for en person.

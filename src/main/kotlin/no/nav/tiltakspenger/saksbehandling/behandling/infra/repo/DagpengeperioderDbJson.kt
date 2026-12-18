@@ -2,9 +2,9 @@ package no.nav.tiltakspenger.saksbehandling.behandling.infra.repo
 
 import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengeperioder
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
 import no.nav.tiltakspenger.saksbehandling.infra.repo.dto.PeriodeDbJson
 import no.nav.tiltakspenger.saksbehandling.infra.repo.dto.toDbJson
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
 import java.time.LocalDate
 import java.time.LocalDateTime
 

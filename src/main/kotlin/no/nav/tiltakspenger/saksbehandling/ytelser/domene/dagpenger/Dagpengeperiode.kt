@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.dagpenger.domene
+package no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger
 
 import no.nav.tiltakspenger.libs.periode.Overlapp
 import no.nav.tiltakspenger.libs.periode.Periode

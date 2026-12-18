@@ -3,7 +3,7 @@ package no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger
 import arrow.core.Nel
 import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.libs.periode.Periode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
 import java.time.LocalDateTime
 
 /**

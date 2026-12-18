@@ -4,7 +4,7 @@ import arrow.core.nonEmptyListOf
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengesøknader
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengesøknad
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import java.util.UUID

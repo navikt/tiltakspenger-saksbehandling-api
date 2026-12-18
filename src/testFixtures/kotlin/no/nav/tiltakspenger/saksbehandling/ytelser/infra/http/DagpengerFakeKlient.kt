@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http
+package no.nav.tiltakspenger.saksbehandling.ytelser.infra.http
 
 import arrow.atomic.Atomic
 import arrow.core.Either
@@ -6,9 +6,10 @@ import no.nav.tiltakspenger.libs.common.CorrelationId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.periode.Periode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeopplysninger
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeopplysninger
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.DagpengerKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengesøknad
 
 /**
  * Svarer med tom liste til en test har seedet dagpengeperioder eller dagpengesøknader for fnr-et med [leggTilDagpengeperioder] og [leggTilDagpengesøknader].

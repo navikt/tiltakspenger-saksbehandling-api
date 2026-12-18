@@ -31,9 +31,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.domene.SøknadRepo
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.setup.BehandlingOgVedtakContext
 import no.nav.tiltakspenger.saksbehandling.benk.domene.BenkRepo
 import no.nav.tiltakspenger.saksbehandling.benk.infra.setup.BenkContext
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
-import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerFakeKlient
 import no.nav.tiltakspenger.saksbehandling.datadeling.DatadelingClient
 import no.nav.tiltakspenger.saksbehandling.datadeling.infra.client.DatadelingFakeKlient
 import no.nav.tiltakspenger.saksbehandling.datadeling.infra.setup.DatadelingContext
@@ -105,6 +102,9 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.http.utbetalingsover
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.UtbetalingFakeProducer
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingContext
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.Ytelse
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.DagpengerFakeKlient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.SokosUtbetaldataFakeClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.UngSakFakeKlient
 import java.time.LocalDateTime

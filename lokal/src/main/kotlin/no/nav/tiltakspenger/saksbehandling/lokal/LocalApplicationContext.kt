@@ -45,7 +45,6 @@ import no.nav.tiltakspenger.saksbehandling.klage.domene.KabalClient
 import no.nav.tiltakspenger.saksbehandling.klage.infra.http.KabalClientFake
 import no.nav.tiltakspenger.saksbehandling.klage.infra.setup.KlagebehandlingContext
 import no.nav.tiltakspenger.saksbehandling.lokal.auth.tilgangskontroll.infra.TilgangsmaskinFakeLokalClient
-import no.nav.tiltakspenger.saksbehandling.lokal.dagpenger.infra.http.DagpengerFakeLokalKlient
 import no.nav.tiltakspenger.saksbehandling.lokal.infra.repo.lokalFlywayMigrate
 import no.nav.tiltakspenger.saksbehandling.lokal.journalføring.DokumentInfoIdGeneratorRandom
 import no.nav.tiltakspenger.saksbehandling.lokal.journalføring.JournalpostIdGeneratorRandom
@@ -55,6 +54,7 @@ import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.repo.LokalSøknad
 import no.nav.tiltakspenger.saksbehandling.lokal.søknad.service.LokalSøknadService
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.LokalTiltaksdeltakelseService
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.http.TiltaksdeltakelseFakeLokalKlient
+import no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.http.DagpengerFakeLokalKlient
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.GenererVedtaksbrevForMeldekortKlient
 import no.nav.tiltakspenger.saksbehandling.meldekort.domene.MeldekortApiKlient
 import no.nav.tiltakspenger.saksbehandling.meldekort.infra.http.MeldekortApiFakeKlient

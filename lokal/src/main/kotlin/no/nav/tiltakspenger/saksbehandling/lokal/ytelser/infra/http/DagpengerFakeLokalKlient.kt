@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.lokal.dagpenger.infra.http
+package no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.http
 
 import arrow.core.Either
 import arrow.core.right
@@ -8,10 +8,10 @@ import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.httpklient.HttpKlientError
 import no.nav.tiltakspenger.libs.periode.Periode
 import no.nav.tiltakspenger.libs.persistering.infra.PostgresSessionFactory
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeopplysninger
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
-import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerKlient
-import no.nav.tiltakspenger.saksbehandling.lokal.dagpenger.infra.repo.LokalDagpengerPostgresRepo
+import no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.repo.LokalDagpengerPostgresRepo
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeopplysninger
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.DagpengerKlient
 import java.time.Clock
 
 /**
@@ -20,7 +20,7 @@ import java.time.Clock
  * Personer uten satte perioder får tom liste.
  * Dagpengesøknader kan ikke settes lokalt, så alle får tom liste.
  * Faken filtrerer ikke på perioden den blir spurt om.
- * Testene bruker [no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerFakeKlient].
+ * Testene bruker [no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.DagpengerFakeKlient].
  */
 class DagpengerFakeLokalKlient(
     private val sessionFactory: PostgresSessionFactory,

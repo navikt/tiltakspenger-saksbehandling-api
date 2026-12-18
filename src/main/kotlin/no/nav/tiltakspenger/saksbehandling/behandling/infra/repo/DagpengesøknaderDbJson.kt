@@ -2,7 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.behandling.infra.repo
 
 import arrow.core.toNonEmptyListOrNull
 import no.nav.tiltakspenger.saksbehandling.behandling.domene.saksopplysninger.Dagpengesøknader
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengesøknad
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengesøknad
 import java.time.LocalDateTime
 import java.util.UUID
 

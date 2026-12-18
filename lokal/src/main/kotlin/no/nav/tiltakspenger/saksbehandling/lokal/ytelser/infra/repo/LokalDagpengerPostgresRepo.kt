@@ -1,4 +1,4 @@
-package no.nav.tiltakspenger.saksbehandling.lokal.dagpenger.infra.repo
+package no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.repo
 
 import kotliquery.Session
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
@@ -7,7 +7,7 @@ import no.nav.tiltakspenger.libs.json.serialize
 import no.nav.tiltakspenger.libs.persistering.infra.sqlQuery
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.repo.DagpengeperioderDbJson
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.repo.toDbJson
-import no.nav.tiltakspenger.saksbehandling.dagpenger.domene.Dagpengeperiode
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.Dagpengeperiode
 import java.time.LocalDateTime
 
 /**

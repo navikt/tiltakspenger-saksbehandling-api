@@ -5,10 +5,10 @@ import no.nav.tiltakspenger.saksbehandling.dev.sak.infra.route.oppdragstilstand.
 import no.nav.tiltakspenger.saksbehandling.infra.route.Tilleggsruter
 import no.nav.tiltakspenger.saksbehandling.lokal.LocalApplicationContext
 import no.nav.tiltakspenger.saksbehandling.lokal.behandling.infra.route.nyUbestemtRevurderingDevRoute
-import no.nav.tiltakspenger.saksbehandling.lokal.dagpenger.infra.route.settDagpengeperioderDevRoute
 import no.nav.tiltakspenger.saksbehandling.lokal.klage.infra.route.nyKlagehendelseDevRoute
 import no.nav.tiltakspenger.saksbehandling.lokal.søknad.infra.route.nySøknadDevRoute
 import no.nav.tiltakspenger.saksbehandling.lokal.tiltaksdeltakelse.infra.route.oppdaterTiltaksdeltakelseDevRoute
+import no.nav.tiltakspenger.saksbehandling.lokal.ytelser.infra.route.settDagpengeperioderDevRoute
 
 const val DEV_ROUTE = "/dev"
 

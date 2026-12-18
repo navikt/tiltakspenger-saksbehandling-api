@@ -24,8 +24,6 @@ import no.nav.tiltakspenger.saksbehandling.behandling.infra.setup.AvbrytSøknadO
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.setup.BehandlingOgVedtakContext
 import no.nav.tiltakspenger.saksbehandling.behandling.infra.setup.GjenåpneSøknadsbehandlingContext
 import no.nav.tiltakspenger.saksbehandling.benk.infra.setup.BenkContext
-import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DagpengerKlient
-import no.nav.tiltakspenger.saksbehandling.dagpenger.infra.http.DpDatadelingHttpClient
 import no.nav.tiltakspenger.saksbehandling.datadeling.infra.setup.DatadelingContext
 import no.nav.tiltakspenger.saksbehandling.dokument.infra.setup.DokumentContext
 import no.nav.tiltakspenger.saksbehandling.infra.repo.DataSourceSetup
@@ -65,6 +63,8 @@ import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.kafka.HelvedStatusCo
 import no.nav.tiltakspenger.saksbehandling.utbetaling.infra.setup.UtbetalingContext
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.SokosUtbetaldataClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.domene.UngSakKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.domene.dagpenger.DagpengerKlient
+import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.dpDatadeling.DpDatadelingHttpClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.sokosUtbetaldata.SokosUtbetaldataHttpClient
 import no.nav.tiltakspenger.saksbehandling.ytelser.infra.http.ungSak.UngSakHttpKlient
 import java.time.Clock
