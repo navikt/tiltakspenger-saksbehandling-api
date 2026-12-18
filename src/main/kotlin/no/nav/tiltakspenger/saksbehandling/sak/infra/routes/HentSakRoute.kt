@@ -10,7 +10,6 @@ import io.ktor.server.routing.post
 import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.Saksnummer
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
-import no.nav.tiltakspenger.libs.common.personopplysning.UgyldigFnrException
 import no.nav.tiltakspenger.libs.ktor.common.respond400BadRequest
 import no.nav.tiltakspenger.libs.ktor.common.respond404NotFound
 import no.nav.tiltakspenger.libs.ktor.common.respondJson
@@ -22,22 +21,23 @@ import no.nav.tiltakspenger.saksbehandling.auditlog.AuditService
 import no.nav.tiltakspenger.saksbehandling.auth.infra.autoriserteBrukerroller
 import no.nav.tiltakspenger.saksbehandling.auth.tilgangskontroll.TilgangskontrollService
 import no.nav.tiltakspenger.saksbehandling.behandling.service.sak.SakService
+import no.nav.tiltakspenger.saksbehandling.felles.exceptions.IkkeFunnetException
 import no.nav.tiltakspenger.saksbehandling.infra.route.Standardfeil
 import no.nav.tiltakspenger.saksbehandling.infra.route.correlationId
 import no.nav.tiltakspenger.saksbehandling.infra.route.harPersoninnsyn
 import no.nav.tiltakspenger.saksbehandling.infra.route.loggOgSvarFeil
 import no.nav.tiltakspenger.saksbehandling.person.infra.route.FnrDTO
 import no.nav.tiltakspenger.saksbehandling.sak.Sak
-import java.time.Clock
 
 /**
  * Brukes i hovedsak til å slå opp sak på fnr fra frontend, men vi støtter også søk på saksnummer eller sak-id.
- * Søk på et historisk fnr gir saken som ligger på personens gjeldende fnr i PDL.
+ * Svaret er bare saksnummeret, som frontend bruker til å hente saken.
+ * Søk på et historisk fnr gir saken som ligger på personens gjeldende fnr i PDL, og da er [SakSøketreffDTO.treffPåHistoriskFnr] true.
+ * Hver søketype har sin egen feilkode når saken ikke finnes, og en søketekst som ikke er noen av dem gir 400.
  */
 fun Route.søkFnrSaksnummerOgSakIdRoute(
     sakService: SakService,
     auditService: AuditService,
-    clock: Clock,
     tilgangskontrollService: TilgangskontrollService,
 ) {
     val logger = KotlinLogging.logger {}
@@ -47,10 +47,18 @@ fun Route.søkFnrSaksnummerOgSakIdRoute(
         val token = call.principal<TexasPrincipalInternal>()?.token ?: return@post
         val saksbehandler = call.saksbehandler(autoriserteBrukerroller()) ?: return@post
         call.withBody<FnrDTO> { body ->
-            val fnrEllerSakIdEllerSaksnummer = body.fnr
+            val søk = body.fnr.tilSøk()
 
-            val sak: Sak? = Either.catch { Fnr.fromString(fnrEllerSakIdEllerSaksnummer) }.fold(
-                ifRight = { fnr ->
+            val sak: Sak = when (søk) {
+                null -> {
+                    call.respond400BadRequest(
+                        melding = "Søket må være et fødselsnummer (11 siffer), et saksnummer eller en sak-id",
+                        kode = "ugyldig_søk",
+                    )
+                    return@withBody
+                }
+
+                is Søk.PåFnr -> {
                     if (!harPersoninnsyn(saksbehandler)) {
                         call.respond400BadRequest(
                             melding = "Rollen din har ikke innsyn i personopplysninger, og skal ikke kunne søke opp fødselsnummer. Bruk saksnummer eller sak-id for å hente sak.",
@@ -58,7 +66,7 @@ fun Route.søkFnrSaksnummerOgSakIdRoute(
                         )
                         return@withBody
                     }
-                    sakService.hentForFnrInkludertHistoriske(fnr).getOrElse { feil ->
+                    val funnet = sakService.hentForFnrInkludertHistoriske(søk.fnr).getOrElse { feil ->
                         call.loggOgSvarFeil(
                             logger = logger,
                             operasjon = "Søk på sak med fødselsnummer",
@@ -68,29 +76,22 @@ fun Route.søkFnrSaksnummerOgSakIdRoute(
                         )
                         return@withBody
                     }
-                },
-                ifLeft = {
-                    Either.catch {
-                        return@fold sakService.hentForSakId(SakId.fromString(fnrEllerSakIdEllerSaksnummer))
+                    if (funnet == null) {
+                        call.respond404NotFound(melding = "Fant ingen sak for fødselsnummeret", kode = "fant_ikke_sak_for_fnr")
+                        return@withBody
                     }
+                    funnet
+                }
 
-                    Either.catch {
-                        return@fold sakService.hentForSaksnummer(Saksnummer(fnrEllerSakIdEllerSaksnummer))
-                    }
-
-                    when (it) {
-                        is UgyldigFnrException -> call.respond400BadRequest(
-                            melding = "Forventer at fødselsnummeret er 11 siffer",
-                            kode = "ugyldig_fnr",
-                        )
-                    }
+                is Søk.PåSakId -> Either.catchOrThrow<IkkeFunnetException, Sak> { sakService.hentForSakId(søk.sakId) }.getOrElse {
+                    call.respond404NotFound(melding = "Fant ingen sak med sak-id'en", kode = "fant_ikke_sak_id")
                     return@withBody
-                },
-            )
+                }
 
-            if (sak == null) {
-                call.respond404NotFound(Standardfeil.fantIkkeFnr())
-                return@withBody
+                is Søk.PåSaksnummer -> Either.catchOrThrow<IkkeFunnetException, Sak> { sakService.hentForSaksnummer(søk.saksnummer) }.getOrElse {
+                    call.respond404NotFound(melding = "Fant ingen sak med saksnummeret", kode = "fant_ikke_saksnummer")
+                    return@withBody
+                }
             }
 
             val correlationId = call.correlationId()
@@ -106,7 +107,26 @@ fun Route.søkFnrSaksnummerOgSakIdRoute(
                 correlationId = correlationId,
             )
 
-            call.respondJson(value = sak.toSakDTO(saksbehandler, clock))
+            call.respondJson(
+                value = SakSøketreffDTO(
+                    saksnummer = sak.saksnummer.verdi,
+                    treffPåHistoriskFnr = søk is Søk.PåFnr && søk.fnr != sak.fnr,
+                ),
+            )
         }
     }
 }
+
+private sealed interface Søk {
+    data class PåFnr(val fnr: Fnr) : Søk
+
+    data class PåSakId(val sakId: SakId) : Søk
+
+    data class PåSaksnummer(val saksnummer: Saksnummer) : Søk
+}
+
+/** Gir null når søketeksten verken er et fødselsnummer, en sak-id eller et saksnummer. */
+private fun String.tilSøk(): Søk? =
+    Either.catch { Søk.PåFnr(Fnr.fromString(this)) }.getOrNull()
+        ?: Either.catch { Søk.PåSakId(SakId.fromString(this)) }.getOrNull()
+        ?: Either.catch { Søk.PåSaksnummer(Saksnummer(this)) }.getOrNull()

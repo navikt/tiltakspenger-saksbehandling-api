@@ -27,7 +27,7 @@ fun Route.sakRoutes(
     migrerTilOppdragsversjon3Service: MigrerTilOppdragsversjon3Service,
     tillaterIdent: (Fnr) -> Boolean = Configuration::tillaterIdent,
 ) {
-    søkFnrSaksnummerOgSakIdRoute(sakService, auditService, clock, tilgangskontrollService)
+    søkFnrSaksnummerOgSakIdRoute(sakService, auditService, tilgangskontrollService)
     hentSakForSaksnummerRoute(sakService, rutetilgangService)
     hentEllerOpprettSakSystembrukerRoute(sakService)
     hentEllerOpprettSakRoute(sakService, auditService, tilgangskontrollService, personService, erProd, tillaterIdent)

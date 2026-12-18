@@ -2,7 +2,7 @@ package no.nav.tiltakspenger.saksbehandling.sak.infra.routes
 
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
+import no.nav.tiltakspenger.libs.common.SakId
 import no.nav.tiltakspenger.libs.common.personopplysning.Fnr
 import no.nav.tiltakspenger.libs.common.random
 import no.nav.tiltakspenger.libs.ktor.test.common.ForventetRespons
@@ -29,13 +29,12 @@ class HentSakRouteTest {
         withTestApplicationContextAndPostgres { tac ->
             val (sak) = opprettSøknadsbehandlingKlarTilBehandling(tac = tac)
 
-            val sakJson = søkFnrSaksnummerOgSakIdRoute(
+            søkFnrSaksnummerOgSakIdRoute(
                 tac = tac,
                 id = sak.fnr.verdi,
                 saksbehandler = ObjectMother.veileder(),
-            )
-            sakJson shouldNotBe null
-            sakJson!!.getString("saksnummer") shouldBe sak.saksnummer.verdi
+                forventet = ForventetRespons.json(200, """{"saksnummer":"${sak.saksnummer.verdi}","treffPåHistoriskFnr":false}"""),
+            ).shouldNotBeNull()
         }
     }
 
@@ -46,23 +45,45 @@ class HentSakRouteTest {
             val historiskFnr = Fnr.random()
             tac.leggTilHistoriskFnr(historisk = historiskFnr, gjeldende = sak.fnr)
 
-            val sakJson = søkFnrSaksnummerOgSakIdRoute(
+            søkFnrSaksnummerOgSakIdRoute(
                 tac = tac,
                 id = historiskFnr.verdi,
+                forventet = ForventetRespons.json(200, """{"saksnummer":"${sak.saksnummer.verdi}","treffPåHistoriskFnr":true}"""),
             ).shouldNotBeNull()
-
-            sakJson.getString("saksnummer") shouldBe sak.saksnummer.verdi
         }
     }
 
     @Test
-    fun `søk på et fnr uten sak gir 404`() {
-        withTestApplicationContextAndPostgres { tac ->
-            søkFnrSaksnummerOgSakIdRoute(
-                tac = tac,
-                id = Fnr.random().verdi,
-                forventet = ForventetRespons(404, contentType = "application/json; charset=UTF-8"),
-            ) shouldBe null
+    fun `søk uten treff gir egen feil for hver søketype`() {
+        withTestApplicationContext { tac ->
+            listOf(
+                Fnr.random().verdi to """{"melding":"Fant ingen sak for fødselsnummeret","kode":"fant_ikke_sak_for_fnr"}""",
+                SakId.random().toString() to """{"melding":"Fant ingen sak med sak-id'en","kode":"fant_ikke_sak_id"}""",
+                "202501011001" to """{"melding":"Fant ingen sak med saksnummeret","kode":"fant_ikke_saksnummer"}""",
+            ).forEach { (id, feil) ->
+                søkFnrSaksnummerOgSakIdRoute(
+                    tac = tac,
+                    id = id,
+                    forventet = ForventetRespons.json(404, feil, contentType = "application/json; charset=UTF-8"),
+                ) shouldBe null
+            }
+        }
+    }
+
+    @Test
+    fun `søketekst som verken er fnr, sak-id eller saksnummer gir 400`() {
+        withTestApplicationContext { tac ->
+            listOf("1234", "abc", "sak_ugyldig", "20251301100x").forEach { id ->
+                søkFnrSaksnummerOgSakIdRoute(
+                    tac = tac,
+                    id = id,
+                    forventet = ForventetRespons.json(
+                        400,
+                        """{"melding":"Søket må være et fødselsnummer (11 siffer), et saksnummer eller en sak-id","kode":"ugyldig_søk"}""",
+                        contentType = "application/json; charset=UTF-8",
+                    ),
+                ) shouldBe null
+            }
         }
     }
 
@@ -73,14 +94,12 @@ class HentSakRouteTest {
 
             listOf(ObjectMother.veileder(), ObjectMother.utvikler()).forEach { leserolle ->
                 listOf(sak.id.toString(), sak.saksnummer.verdi).forEach { id ->
-                    val sakJson = søkFnrSaksnummerOgSakIdRoute(
+                    søkFnrSaksnummerOgSakIdRoute(
                         tac = tac,
                         id = id,
                         saksbehandler = leserolle,
+                        forventet = ForventetRespons.json(200, """{"saksnummer":"${sak.saksnummer.verdi}","treffPåHistoriskFnr":false}"""),
                     ).shouldNotBeNull()
-
-                    sakJson.getString("saksnummer") shouldBe sak.saksnummer.verdi
-                    sakJson.getJSONObject("fnr").getBoolean("erSladdet") shouldBe leserolle.roller.erUtvikler
                 }
             }
         }
