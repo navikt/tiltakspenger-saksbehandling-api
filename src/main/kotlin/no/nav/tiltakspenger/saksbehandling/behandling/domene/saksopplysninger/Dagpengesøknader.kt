@@ -32,7 +32,10 @@ sealed interface Dagpengesøknader : List<Dagpengesøknad> {
         override val oppslagstidspunkt = null
     }
 
-    /** Oppslaget av dagpengesøknader ble lagt til i 2026, og behandlinger før dette har ikke gjort oppslaget. */
+    /**
+     * Oppslaget av dagpengesøknader ble lagt til i 2026, og behandlinger før dette har ikke gjort oppslaget.
+     * Brukes også så lenge oppslaget er avslått, slik det er i prod.
+     */
     object BehandletFørFeature : Dagpengesøknader, List<Dagpengesøknad> by emptyList() {
         override val value = emptyList<Dagpengesøknad>()
         override val oppslagstidspunkt = null

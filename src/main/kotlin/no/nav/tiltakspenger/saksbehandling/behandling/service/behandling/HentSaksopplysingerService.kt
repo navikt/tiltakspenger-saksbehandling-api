@@ -55,6 +55,8 @@ class HentSaksopplysingerService(
     private val ungSakKlient: UngSakKlient,
     private val ungSakErPåslått: Boolean,
     private val dagpengerKlient: DagpengerKlient,
+    // Er avslått i prod, slik at vi ikke gjør oppslag mot dp-datadeling der før dagpengene skal vises til saksbehandler.
+    private val dagpengerErPåslått: Boolean,
     private val clock: Clock,
     private val tiltaksdeltakerRepo: TiltaksdeltakerRepo,
 ) {
@@ -109,9 +111,19 @@ class HentSaksopplysingerService(
         //  Dette er mest aktuelt ved revurdering av to eller flere tiltaksdeltakelser som ikke overlapper.
         //  TODO 2 jah + Bente: Vi bør nok også krympe perioden basert på kravtidspunktet, slik at vi ikke henter for langt tilbake i tid.
         val saksopplysningsperiode = aktuelleTiltaksdeltakelser.totalPeriode
-        val dagpenger = saksopplysningsperiode?.let {
-            hentDagpenger(
-                saksopplysningsperiode = it,
+        val dagpenger = when {
+            !dagpengerErPåslått -> DagpengerFraDatadeling(
+                perioder = Dagpengeperioder.BehandletFørFeature,
+                søknader = Dagpengesøknader.BehandletFørFeature,
+            )
+
+            saksopplysningsperiode == null -> DagpengerFraDatadeling(
+                perioder = Dagpengeperioder.IkkeBehandlingsgrunnlag,
+                søknader = Dagpengesøknader.IkkeBehandlingsgrunnlag,
+            )
+
+            else -> hentDagpenger(
+                saksopplysningsperiode = saksopplysningsperiode,
                 fnr = fnr,
                 correlationId = correlationId,
                 sakId = sakId,
@@ -155,8 +167,8 @@ class HentSaksopplysingerService(
                     )
                 }
                 ?: TiltakspengevedtakFraArena.IkkeBehandlingsgrunnlag,
-            dagpenger = dagpenger?.perioder ?: Dagpengeperioder.IkkeBehandlingsgrunnlag,
-            dagpengesøknader = dagpenger?.søknader ?: Dagpengesøknader.IkkeBehandlingsgrunnlag,
+            dagpenger = dagpenger.perioder,
+            dagpengesøknader = dagpenger.søknader,
             oppslagstidspunkt = oppslagstidspunkt,
         )
     }
@@ -442,7 +454,7 @@ class HentSaksopplysingerService(
             oppslagsperiode,
             correlationId,
         ).getOrElse { error ->
-            // Et tomt svar ville blitt lagret som IngenTreff, og da kunne en automatisk behandling gått videre uten at dagpenger var sjekket.
+            // Et tomt svar ville blitt lagret som IngenTreff, og da ville saksbehandler ikke sett at oppslaget feilet.
             val loggkontekst = lagLoggcontext(
                 correlationId = correlationId,
                 sakId = sakId,

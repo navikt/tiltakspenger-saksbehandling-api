@@ -185,6 +185,7 @@ open class BehandlingOgVedtakContext(
             clock = clock,
             tiltakspengerArenaClient = tiltakspengerArenaClient,
             dagpengerKlient = dagpengerKlient,
+            dagpengerErPåslått = !erProd,
             tiltaksdeltakerRepo = tiltaksdeltakerRepo,
         )
     }

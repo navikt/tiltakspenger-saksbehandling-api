@@ -35,7 +35,10 @@ sealed interface Dagpengeperioder : List<Dagpengeperiode> {
         override val oppslagstidspunkt = null
     }
 
-    /** Oppslaget mot dp-datadeling ble lagt til i 2026, og behandlinger før dette har ikke gjort oppslaget. */
+    /**
+     * Oppslaget mot dp-datadeling ble lagt til i 2026, og behandlinger før dette har ikke gjort oppslaget.
+     * Brukes også så lenge oppslaget er avslått, slik det er i prod.
+     */
     object BehandletFørFeature : Dagpengeperioder, List<Dagpengeperiode> by emptyList() {
         override val oppslagsperiode = null
         override val value = emptyList<Dagpengeperiode>()

@@ -210,6 +210,7 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
                 dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
@@ -378,6 +379,7 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
                 dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
@@ -541,6 +543,7 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
                 dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
@@ -741,6 +744,7 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
                 dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
@@ -935,6 +939,7 @@ class HentSaksopplysingerServiceTest {
                 sokosUtbetaldataClient = sokosUtbetaldataClient,
                 ungSakKlient = ungSakKlient,
                 ungSakErPåslått = false,
+                dagpengerErPåslått = true,
                 dagpengerKlient = DagpengerFakeKlient(),
                 clock = clock,
                 tiltakspengerArenaClient = tiltakspengerArenaClient,
@@ -1367,6 +1372,34 @@ class HentSaksopplysingerServiceTest {
     }
 
     @Test
+    fun `dagpenger hentes ikke når oppslaget er avslått`() {
+        runBlocking {
+            val periode: Periode = 2.januar(2023) til 30.januar(2023)
+            val tiltak = ObjectMother.tiltakOgSøknadstiltak(søknadFraOgMed = periode.fraOgMed, søknadTilOgMed = periode.tilOgMed)
+            val dagpengerKlient = object : DagpengerKlient {
+                override suspend fun hentDagpenger(
+                    fnr: Fnr,
+                    periode: Periode,
+                    correlationId: CorrelationId,
+                ): Either<HttpKlientError, Dagpengeopplysninger> = throw IllegalStateException("Skal ikke kalle dp-datadeling når oppslaget er avslått")
+            }
+            val service = serviceMedTiltakshistorikk(tiltak.first, dagpengerKlient = dagpengerKlient, dagpengerErPåslått = false)
+
+            val result = service.hentSaksopplysningerFraRegistre(
+                fnr = Fnr.random(),
+                correlationId = CorrelationId.generate(),
+                tiltaksdeltakelserDetErSøktTiltakspengerFor = TiltaksdeltakelserDetErSøktTiltakspengerFor(tiltak.second, periode.fraOgMed.atStartOfDay()),
+                aktuelleTiltaksdeltakelserForBehandlingen = listOf(tiltak.first.internDeltakelseId),
+                sakId = SakId.random(),
+                inkluderOverlappendeTiltaksdeltakelserDetErSøktOm = false,
+            )
+
+            result.dagpenger shouldBe Dagpengeperioder.BehandletFørFeature
+            result.dagpengesøknader shouldBe Dagpengesøknader.BehandletFørFeature
+        }
+    }
+
+    @Test
     fun `dagpengesøknader hentes og sorteres med nyeste først`() {
         runBlocking {
             val fnr = Fnr.random()
@@ -1464,6 +1497,7 @@ class HentSaksopplysingerServiceTest {
         ungSakKlient: UngSakKlient = UngSakFakeKlient(),
         ungSakErPåslått: Boolean = false,
         dagpengerKlient: DagpengerKlient = DagpengerFakeKlient(),
+        dagpengerErPåslått: Boolean = true,
         clock: Clock = Clock.fixed(1.februar(2023).atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
     ): HentSaksopplysingerService {
         val tiltaksdeltakerRepo = TiltaksdeltakerFakeRepo().apply {
@@ -1518,6 +1552,7 @@ class HentSaksopplysingerServiceTest {
             ungSakKlient = ungSakKlient,
             ungSakErPåslått = ungSakErPåslått,
             dagpengerKlient = dagpengerKlient,
+            dagpengerErPåslått = dagpengerErPåslått,
             clock = clock,
             tiltaksdeltakerRepo = tiltaksdeltakerRepo,
         )
