@@ -65,7 +65,10 @@ class PersonFakeKlient(private val clock: Clock) : PersonKlient {
         return emptyList()
     }
 
-    /** Historisk fnr mot gjeldende fnr. Alle andre fnr regnes som gjeldende. */
+    /**
+     * Historisk fnr mot gjeldende fnr.
+     * Alle andre fnr regnes som gjeldende.
+     */
     private val gjeldendeForHistorisk = ConcurrentHashMap<Fnr, Fnr>()
 
     /** Gjør [historisk] til et tidligere fnr for personen med [gjeldende]. */

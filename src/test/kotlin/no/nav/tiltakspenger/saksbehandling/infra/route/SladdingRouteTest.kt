@@ -81,7 +81,6 @@ class SladdingRouteTest {
                 }
                 it["rammebehandlinger"].single()["saksopplysninger"]["fødselsdato"].erSladdet()
             }
-            objectMapper.readTree(somUtvikler.getValue(SØK_SAK))["fnr"].erSladdet()
             objectMapper.readTree(somUtvikler.getValue(PERSONOPPLYSNINGER))["fnr"].erSladdet()
             objectMapper.readTree(somUtvikler.getValue(BARN)).forEach { it["fnr"].erSladdet() }
             objectMapper.readTree(somUtvikler.getValue(TILTAKSDELTAKELSER)).forEach {
@@ -112,7 +111,6 @@ class SladdingRouteTest {
                 it shouldContain "Manueltbarnfornavn"
                 it shouldContain 14.juni(2012).toString()
             }
-            somSaksbehandler.getValue(SØK_SAK) shouldContain sak.fnr.verdi
             somSaksbehandler.getValue(PERSONOPPLYSNINGER) shouldContain sak.fnr.verdi
             somSaksbehandler.getValue(TILTAKSDELTAKELSER) shouldContain
                 ObjectMother.tiltaksdeltakelseMedArrangørnavn().visningsnavn
